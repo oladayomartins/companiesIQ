@@ -14,6 +14,11 @@
 // Reads NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and
 // COMPANIES_HOUSE_API_KEY from the environment or .env.local. Respects CH's
 // 600-req/5-min limit (concurrency 4).
+//
+// A request that fails (429, 5xx, timeout, refused key) says nothing about the
+// company, so nothing is saved: the site trusts a saved row for 120 days. The
+// company stays unchecked for a later run, and the run stops early, with a
+// non-zero exit, once Companies House is clearly not answering.
 import { readFileSync } from "node:fs";
 import { parseIxbrlConcepts } from "../lib/enrichment/ixbrl-parse.ts";
 import { QuotaGuard } from "../lib/ch-quota.ts";
@@ -44,6 +49,10 @@ const LIMIT = Number(args[args.indexOf("--limit") + 1]) || 500;
 const STALE_DAYS = args.includes("--stale") ? Number(args[args.indexOf("--stale") + 1]) || 180 : null;
 const CONCURRENCY = 4;
 const PAGE = 200;
+/** Failures in a row that mean Companies House is down, not one bad document. */
+const STOP_AFTER = 20;
+/** Failures in one run before giving up anyway (they are re-read with each page). */
+const MAX_LEFT = 500;
 
 const REST = `${SUPABASE_URL.replace(/\/$/, "")}/rest/v1/companies`;
 const sbHeaders = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" };
@@ -62,11 +71,15 @@ function selectFilter(): string {
   return `&fin_checked_at=is.null${ELIGIBLE}`;
 }
 
+// Companies this run couldn't check. They still match the filter and sort first,
+// so without this every page would be the same failures again.
+const left = new Set<string>();
+
 async function selectBatch(): Promise<{ number: string }[]> {
-  const url = `${REST}?select=number&order=incorporated.desc.nullslast&limit=${PAGE}${selectFilter()}`;
+  const url = `${REST}?select=number&order=incorporated.desc.nullslast,number&limit=${PAGE + left.size}${selectFilter()}`;
   const res = await fetch(url, { headers: sbHeaders });
   if (!res.ok) throw new Error(`select ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  return res.json();
+  return ((await res.json()) as { number: string }[]).filter((c) => !left.has(c.number));
 }
 
 // On the live site's key (no COMPANIES_HOUSE_BATCH_API_KEY), never dip into the
@@ -77,7 +90,17 @@ const SHARED_KEY = !env("COMPANIES_HOUSE_BATCH_API_KEY");
 const guard = new QuotaGuard(Number(env("CH_LOW_RESERVE")) || undefined);
 const sleepMs = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function chFetch(url: string, accept: string): Promise<Response> {
+/** Companies House couldn't be asked. `fatal`: it refused our key, so no company will work. */
+class Unavailable extends Error {
+  fatal: boolean;
+  constructor(status: number) {
+    super(`Companies House returned ${status}`);
+    this.fatal = status === 401;
+  }
+}
+
+/** The response, or null when the thing genuinely isn't there; throws for anything that may work later. */
+async function chFetch(url: string, accept: string): Promise<Response | null> {
   if (SHARED_KEY) {
     const wait = guard.waitMsForLow();
     if (wait > 0) {
@@ -85,20 +108,19 @@ async function chFetch(url: string, accept: string): Promise<Response> {
       await sleepMs(wait);
     }
   }
-  const res = await fetch(url, { headers: { Authorization: chAuth, Accept: accept } });
+  const res = await fetch(url, { headers: { Authorization: chAuth, Accept: accept }, signal: AbortSignal.timeout(15_000) });
   if (SHARED_KEY) {
     const num = (n: string) => (res.headers.get(n) == null ? null : Number(res.headers.get(n)));
     if (res.status === 429) guard.exhausted(num("x-ratelimit-reset"));
     else guard.observe(num("x-ratelimit-remain"), num("x-ratelimit-reset"));
   }
-  return res;
+  if (res.ok) return res;
+  if (res.status === 404 || res.status === 406 || res.status === 410) return null;
+  throw new Unavailable(res.status);
 }
 
 async function chJson(url: string): Promise<any | null> {
-  const res = await chFetch(url, "application/json");
-  if (res.status === 429) return { __retry: true };
-  if (!res.ok) return null;
-  return res.json();
+  return (await chFetch(url, "application/json"))?.json() ?? null;
 }
 
 function accountsTypeOf(d?: string): string | null {
@@ -126,11 +148,10 @@ interface FinRow {
   fin_checked_at: string;
 }
 
-async function computeFinancials(number: string): Promise<FinRow | "retry"> {
+async function computeFinancials(number: string): Promise<FinRow> {
   const nowIso = new Date().toISOString();
   const empty: FinRow = { fin_turnover: null, fin_net_assets: null, fin_cash: null, fin_employees: null, fin_accounts_type: null, fin_period_end: null, fin_prev_turnover: null, fin_prev_net_assets: null, fin_prev_employees: null, fin_prev_period_end: null, fin_checked_at: nowIso };
   const fh = await chJson(`${CH}/company/${encodeURIComponent(number)}/filing-history?category=accounts&items_per_page=10`);
-  if (fh?.__retry) return "retry";
   const acc = (fh?.items || []).find((f: any) => (f.category === "accounts" || (f.type || "").startsWith("AA")) && f.links?.document_metadata);
   if (!acc?.links?.document_metadata) return empty;
   const accountsType = accountsTypeOf(acc.description);
@@ -138,15 +159,12 @@ async function computeFinancials(number: string): Promise<FinRow | "retry"> {
   if (accountsType === "dormant") return row;
 
   const meta = await chJson(acc.links.document_metadata);
-  if (meta?.__retry) return "retry";
   const contentUrl = meta?.links?.document || `${acc.links.document_metadata}/content`;
   const hasXhtml = !meta?.resources || Object.keys(meta.resources).some((k: string) => k.includes("xhtml") || k.includes("xml"));
   if (!hasXhtml) return row;
 
   const res = await chFetch(contentUrl, "application/xhtml+xml");
-  if (res.status === 429) return "retry";
-  if (!res.ok) return row;
-  if ((res.headers.get("content-type") || "").includes("pdf")) return row;
+  if (!res || (res.headers.get("content-type") || "").includes("pdf")) return row;
   const xhtml = await res.text();
   if (!/<ix:nonfraction/i.test(xhtml)) return row;
   const p = parseIxbrlConcepts(xhtml);
@@ -171,42 +189,50 @@ async function patch(number: string, row: FinRow): Promise<boolean> {
 
 async function main() {
   console.log(`Backfilling financials — limit ${LIMIT}, ${STALE_DAYS ? `stale > ${STALE_DAYS}d` : "unchecked only"}`);
-  let processed = 0;
+  let started = 0;
+  let saved = 0;
   let withFigures = 0;
+  let inARow = 0;
+  let stop: string | null = null;
 
-  while (processed < LIMIT) {
+  while (started < LIMIT && !stop) {
     const batch = await selectBatch();
     if (!batch.length) break;
     let i = 0;
     async function worker() {
-      while (i < batch.length && processed < LIMIT) {
-        const idx = i++;
-        const number = batch[idx].number;
-        processed++;
+      while (i < batch.length && started < LIMIT && !stop) {
+        const { number } = batch[i++];
+        started++;
         try {
-          let r = await computeFinancials(number);
-          if (r === "retry") {
-            await new Promise((res) => setTimeout(res, 5000));
-            const again = await computeFinancials(number);
-            if (again === "retry") continue;
-            r = again;
-          }
-          if (await patch(number, r)) {
-            if (r.fin_net_assets != null || r.fin_turnover != null) withFigures++;
-          }
+          const row = await computeFinancials(number).catch(async (e) => {
+            if (e instanceof Unavailable && e.fatal) throw e;
+            await sleepMs(5000);
+            return computeFinancials(number);
+          });
+          if (!(await patch(number, row))) throw new Error("could not be saved");
+          inARow = 0;
+          saved++;
+          if (row.fin_net_assets != null || row.fin_turnover != null) withFigures++;
         } catch (e) {
-          console.warn(`  ! ${number}: ${(e as Error).message}`);
+          left.add(number);
+          console.warn(`  ! ${number}: ${(e as Error).message} — left for a later run`);
+          if (e instanceof Unavailable && e.fatal) stop = "Companies House refused the API key";
+          else if (++inARow >= STOP_AFTER) stop = `${STOP_AFTER} companies in a row failed`;
+          else if (left.size >= MAX_LEFT) stop = `${MAX_LEFT} companies failed`;
         }
       }
     }
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-    console.log(`  …${processed} processed, ${withFigures} with figures`);
+    console.log(`  …${saved} saved, ${withFigures} with figures, ${left.size} left unchecked`);
     if (batch.length < PAGE) break;
   }
-  console.log(`✓ Done. ${processed} checked, ${withFigures} had parseable figures.`);
+  console.log(`${stop ? `✗ Stopped early: ${stop}.` : "✓ Done."} ${saved} saved, ${withFigures} had parseable figures, ${left.size} left for a later run.`);
+  if (stop) process.exitCode = 1;
 }
 
-main().catch((e) => {
+try {
+  await main();
+} catch (e) {
   console.error("✗", e);
-  process.exit(1);
-});
+  process.exitCode = 1;
+}
