@@ -57,7 +57,12 @@ export function UpgradeScreen() {
         window.location.href = "/sign-in?next=/app/upgrade";
         return;
       }
-      const d = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      const d = (await res.json().catch(() => ({}))) as { url?: string; error?: string; planChange?: boolean };
+      if (d.url && d.planChange) {
+        // Existing subscriber: Stripe's confirm page, not a new checkout.
+        window.location.href = d.url;
+        return;
+      }
       if (d.url) {
         // Funnel event: intent to pay. Value = yearly total (annual is £/mo billed annually).
         const value = annualChoice ? (t.annual ?? 0) * 12 : t.monthly ?? 0;

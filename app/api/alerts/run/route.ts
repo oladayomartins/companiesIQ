@@ -1,88 +1,106 @@
 // ============================================================
-// Alerts run endpoint (daily cron target — pair with /api/ingest).
-// Evaluates active alert rules against recently incorporated companies, then:
-//   · de-duplicates against alert_hits (only genuinely NEW matches),
-//   · delivers webhook / slack matches immediately (per alert),
-//   · batches email matches into ONE branded "morning digest" per recipient,
-//   · records the new matches in alert_hits so they're never re-sent.
-// Auth: INGEST_SECRET (manual) or CRON_SECRET (Vercel Cron).
-// Dev: POST a { alerts: AlertRule[] } body to dry-run rules (no dedup/send).
+// Alerts run endpoint (daily cron target).
+// For each active rule whose owner's plan includes alerts:
+//   · asks Companies House that rule's own question (lib/alert-search.ts),
+//   · drops companies already delivered for it (alert_hits),
+//   · delivers: webhook / Slack per alert, email as ONE digest per recipient,
+//   · records what was delivered — only AFTER the send was accepted, so a
+//     failed send is retried on the next run instead of being lost.
+// One rule failing never stops the others. Any failure makes the response a
+// 502 so the run shows as failed in Vercel.
+// Auth: INGEST_SECRET (manual) or CRON_SECRET (Vercel Cron). The on-page
+// "Test run" uses /api/alerts/test, which never delivers.
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
-import { explore, LIVE } from "@/lib/data";
-import { matchAll, ruleSummary, type AlertRule } from "@/lib/alerts";
-import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isSafeWebhookUrl, ruleSummary, type AlertRule } from "@/lib/alerts";
+import { searchForRule } from "@/lib/alert-search";
+import { planForJob } from "@/lib/access";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { cronAuth } from "@/lib/cron-auth";
+import { sendProductEmail } from "@/lib/send-email";
 import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
-const IS_PROD = process.env.NODE_ENV === "production";
+export const maxDuration = 300;
 
-function isoDaysAgo(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
-}
+/** Stop starting new rules here, leaving time to send what was found. */
+const SEARCH_BUDGET_MS = 220_000;
+const PUSH_TIMEOUT_MS = 10_000;
+/** Companies listed per rule in one email; the rest are counted, not listed. */
+const EMAIL_ROWS = 100;
+
 function esc(s: string): string {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
 type Match = { number: string; name: string };
+type StoredRule = AlertRule & { user_id: string | null };
 
-async function loadRules(req: NextRequest): Promise<AlertRule[]> {
-  // Body-provided rules honoured ONLY outside production (SSRF/abuse guard).
-  if (!IS_PROD) {
-    try {
-      const body = await req.json();
-      if (Array.isArray(body?.alerts)) return body.alerts as AlertRule[];
-    } catch {
-      /* no body */
+const chunks = <T,>(xs: T[], n: number): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+
+async function undelivered(db: SupabaseClient, alertId: string, matched: Match[]): Promise<Match[]> {
+  const seen = new Set<string>();
+  for (const part of chunks(matched, 200)) {
+    const { data, error } = await db
+      .from("alert_hits")
+      .select("company_number")
+      .eq("alert_id", alertId)
+      .eq("delivered", true)
+      .in("company_number", part.map((m) => m.number));
+    // Never guess here: treating an error as "none seen" re-sends everything.
+    if (error) throw new Error("could not read delivery history");
+    for (const row of data ?? []) seen.add(row.company_number as string);
+  }
+  return matched.filter((m) => !seen.has(m.number));
+}
+
+async function recordDelivered(db: SupabaseClient, alertId: string, matches: Match[]): Promise<boolean> {
+  for (const part of chunks(matches, 500)) {
+    const { error } = await db
+      .from("alert_hits")
+      .insert(part.map((m) => ({ alert_id: alertId, company_number: m.number, company_name: m.name, delivered: true })));
+    if (error) {
+      console.error(`[alerts] delivered but not recorded, may repeat tomorrow: alert ${alertId}`, error.message);
+      return false;
     }
   }
-  const supabase = getSupabaseAdmin();
-  if (!isSupabaseConfigured() || !supabase) return [];
-  const { data } = await supabase.from("alerts").select("*").eq("active", true);
-  return (data ?? []) as AlertRule[];
+  return true;
 }
 
 // ---- webhook / slack delivery (per alert, immediate) ----------------------
-function isSafeUrl(raw: string): boolean {
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== "https:") return false;
-    const h = u.hostname.toLowerCase();
-    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return false;
-    if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h)) return false;
-    if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return false;
-    if (h === "::1" || h.startsWith("fc") || h.startsWith("fd")) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function deliverPush(rule: AlertRule, matches: Match[]): Promise<{ ok: boolean; detail: string }> {
-  if (!rule.destination || !isSafeUrl(rule.destination)) return { ok: false, detail: "blocked/empty destination" };
+  if (!rule.destination || !isSafeWebhookUrl(rule.destination)) return { ok: false, detail: "blocked/empty destination" };
+  const shown = matches.slice(0, 50);
+  const rest = matches.length - shown.length;
+  const payload =
+    rule.channel === "webhook"
+      ? { alert: rule.name, rule: ruleSummary(rule), matches, count: matches.length }
+      : {
+          text:
+            `*${rule.name}* — ${matches.length} new match(es):\n` +
+            shown.map((m) => `• ${m.name} (${m.number})`).join("\n") +
+            (rest ? `\n…and ${rest} more` : ""),
+        };
   try {
-    if (rule.channel === "webhook") {
-      const res = await fetch(rule.destination, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ alert: rule.name, rule: ruleSummary(rule), matches, count: matches.length }),
-      });
-      return { ok: res.ok, detail: `webhook ${res.status}` };
-    }
-    const text = `*${rule.name}* — ${matches.length} new match(es):\n` + matches.map((m) => `• ${m.name} (${m.number})`).join("\n");
-    const res = await fetch(rule.destination, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
-    return { ok: res.ok, detail: `slack ${res.status}` };
+    const res = await fetch(rule.destination, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      // A redirect could point anywhere, including somewhere the URL check
+      // above would have refused.
+      redirect: "manual",
+      signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
+    });
+    return { ok: res.ok, detail: `${rule.channel} ${res.status}` };
   } catch (e) {
     return { ok: false, detail: e instanceof Error ? e.message : "delivery error" };
   }
 }
 
 // ---- branded morning digest (one email per recipient) ---------------------
-function digestHtml(sections: { name: string; summary: string; matches: Match[] }[]): string {
-  const total = sections.reduce((n, s) => n + s.matches.length, 0);
+function digestHtml(sections: { name: string; summary: string; matches: Match[]; more: number }[]): string {
+  const total = sections.reduce((n, s) => n + s.matches.length + s.more, 0);
   const blocks = sections
     .map((s) => {
       const rows = s.matches
@@ -97,7 +115,7 @@ function digestHtml(sections: { name: string; summary: string; matches: Match[] 
         .join("");
       return `<div style="margin:0 0 24px"><div style="font-size:13px;color:#8a8178;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">${esc(
         s.name
-      )}</div><div style="font-size:13px;color:#8a8178;margin-bottom:10px">${esc(s.summary)} · ${s.matches.length} new</div><table style="width:100%;border-collapse:collapse">${rows}</table></div>`;
+      )}</div><div style="font-size:13px;color:#8a8178;margin-bottom:10px">${esc(s.summary)} · ${s.matches.length + s.more} new${s.more ? `, showing ${s.matches.length}` : ""}</div><table style="width:100%;border-collapse:collapse">${rows}</table></div>`;
     })
     .join("");
   return `<div style="background:#FAF6EF;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1C1815">
@@ -112,89 +130,102 @@ function digestHtml(sections: { name: string; summary: string; matches: Match[] 
   </div>`;
 }
 
-async function sendDigest(to: string, sections: { name: string; summary: string; matches: Match[] }[]): Promise<{ ok: boolean; detail: string }> {
-  const total = sections.reduce((n, s) => n + s.matches.length, 0);
-  const resendKey = process.env.RESEND_API_KEY;
-  const from = process.env.ALERTS_FROM_EMAIL;
-  if (!resendKey || !from) {
-    console.log(`[digest] to=${to} new=${total} (set RESEND_API_KEY + ALERTS_FROM_EMAIL to send)`);
-    return { ok: true, detail: "logged (no email provider configured)" };
-  }
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, subject: `CompaniesIQ · ${total} new compan${total === 1 ? "y" : "ies"} matched your alerts`, html: digestHtml(sections) }),
-    });
-    return { ok: res.ok, detail: `digest ${res.status}` };
-  } catch (e) {
-    return { ok: false, detail: e instanceof Error ? e.message : "digest error" };
-  }
+interface DigestSection {
+  alertId: string;
+  name: string;
+  summary: string;
+  matches: Match[]; // listed in the email
+  more: number; // matched beyond the listed ones
+  all: Match[]; // recorded as delivered once the email is accepted
 }
 
 async function handle(req: NextRequest) {
   const { ok, configured } = cronAuth(req.headers.get("authorization"));
-  if (IS_PROD && !configured) return NextResponse.json({ error: "INGEST_SECRET or CRON_SECRET must be set in production" }, { status: 503 });
-  if (configured && !ok) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
+  if (!configured) return NextResponse.json({ error: "INGEST_SECRET or CRON_SECRET must be set" }, { status: 503 });
+  if (!ok) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
 
-  const rules = await loadRules(req);
+  const db = getSupabaseAdmin();
+  if (!db) return NextResponse.json({ error: "Supabase service role is not configured." }, { status: 503 });
+  const { data, error } = await db.from("alerts").select("*").eq("active", true).order("created_at", { ascending: true });
+  if (error) {
+    console.error("[alerts] could not load rules", error.message);
+    return NextResponse.json({ error: "Could not load alert rules." }, { status: 502 });
+  }
+  const rules = (data ?? []) as StoredRule[];
   if (!rules.length) return NextResponse.json({ evaluated: 0, note: "No active alert rules." });
 
-  const supabase = getSupabaseAdmin();
-  const recent = (await explore({ incorporatedFrom: LIVE ? isoDaysAgo(7) : undefined, status: ["active"], size: 100 })).results;
-
-  // recipient email → digest sections
-  const digests = new Map<string, { name: string; summary: string; matches: Match[] }[]>();
+  const started = Date.now();
+  const allowed = new Map<string, boolean>();
+  const digests = new Map<string, DigestSection[]>();
   const report: { alert: string; new: number; delivery?: string }[] = [];
+  let failed = 0;
+  const fail = (rule: AlertRule, found: number, why: string) => {
+    failed++;
+    console.error(`[alerts] alert ${rule.id} failed: ${why}`);
+    report.push({ alert: rule.id, new: found, delivery: `failed: ${why}` });
+  };
 
   for (const rule of rules) {
-    if (rule.active === false) continue;
-    const matched = matchAll(rule, recent).map((m) => ({ number: m.number, name: m.name }));
-    if (!matched.length) {
-      report.push({ alert: rule.name, new: 0 });
+    if (Date.now() - started > SEARCH_BUDGET_MS) {
+      fail(rule, 0, "run out of time");
       continue;
     }
+    try {
+      // The plan is checked on every run: a rule outlives a cancelled plan, and
+      // row-level security lets an account write to `alerts` directly.
+      const owner = rule.user_id;
+      if (owner && !allowed.has(owner)) allowed.set(owner, (await planForJob(owner)).caps.alerts);
+      if (!owner || !allowed.get(owner)) {
+        report.push({ alert: rule.id, new: 0, delivery: "skipped: plan has no alerts" });
+        continue;
+      }
 
-    // De-dupe against companies already reported for this alert.
-    let fresh = matched;
-    if (supabase && rule.id) {
-      const { data: seen } = await supabase
-        .from("alert_hits")
-        .select("company_number")
-        .eq("alert_id", rule.id)
-        .in("company_number", matched.map((m) => m.number));
-      const seenSet = new Set((seen ?? []).map((s) => s.company_number as string));
-      fresh = matched.filter((m) => !seenSet.has(m.number));
-    }
-    if (!fresh.length) {
-      report.push({ alert: rule.name, new: 0 });
-      continue;
-    }
+      const { matches, capped } = await searchForRule(rule);
+      if (capped) console.warn(`[alerts] alert ${rule.id} matches more companies than one run reads`);
+      const fresh = await undelivered(db, rule.id, matches.map((m) => ({ number: m.number, name: m.name })));
+      if (!fresh.length) {
+        report.push({ alert: rule.id, new: 0 });
+        continue;
+      }
 
-    // Record the new hits so they're never re-sent.
-    if (supabase && rule.id) {
-      await supabase.from("alert_hits").insert(fresh.map((m) => ({ alert_id: rule.id, company_number: m.number, company_name: m.name, delivered: true })));
-    }
+      if (rule.channel === "email") {
+        if (!rule.destination) {
+          fail(rule, fresh.length, "no email address");
+          continue;
+        }
+        const sections = digests.get(rule.destination) ?? [];
+        const listed = fresh.slice(0, EMAIL_ROWS);
+        sections.push({ alertId: rule.id, name: rule.name, summary: ruleSummary(rule), matches: listed, more: fresh.length - listed.length, all: fresh });
+        digests.set(rule.destination, sections);
+        continue;
+      }
 
-    if (rule.channel === "email" && rule.destination) {
-      const arr = digests.get(rule.destination) ?? [];
-      arr.push({ name: rule.name, summary: ruleSummary(rule), matches: fresh });
-      digests.set(rule.destination, arr);
-      report.push({ alert: rule.name, new: fresh.length, delivery: "queued for digest" });
-    } else {
       const d = await deliverPush(rule, fresh);
-      report.push({ alert: rule.name, new: fresh.length, delivery: d.detail });
+      if (!d.ok) {
+        fail(rule, fresh.length, d.detail);
+        continue;
+      }
+      if (!(await recordDelivered(db, rule.id, fresh))) failed++;
+      report.push({ alert: rule.id, new: fresh.length, delivery: d.detail });
+    } catch (e) {
+      fail(rule, 0, e instanceof Error ? e.message : "error");
     }
   }
 
-  // Send one digest per recipient.
-  const digestResults = [];
+  // One digest per recipient.
+  let sent = 0;
   for (const [to, sections] of digests) {
-    const r = await sendDigest(to, sections);
-    digestResults.push({ to, new: sections.reduce((n, s) => n + s.matches.length, 0), detail: r.detail });
+    const total = sections.reduce((n, s) => n + s.all.length, 0);
+    const r = await sendProductEmail("alert digest", to, `CompaniesIQ · ${total} new compan${total === 1 ? "y" : "ies"} matched your alerts`, digestHtml(sections));
+    if (r.ok) sent++;
+    else failed++;
+    for (const s of sections) {
+      if (r.ok && !(await recordDelivered(db, s.alertId, s.all))) failed++;
+      report.push({ alert: s.alertId, new: s.all.length, delivery: r.ok ? r.detail : `failed: ${r.detail}` });
+    }
   }
 
-  return NextResponse.json({ evaluated: rules.length, candidates: recent.length, digests: digestResults.length, report, digestResults });
+  return NextResponse.json({ ok: failed === 0, evaluated: rules.length, digests: sent, failed, report }, { status: failed ? 502 : 200 });
 }
 
 export async function POST(req: NextRequest) {

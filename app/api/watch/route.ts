@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { WATCHLIST_COMPANY_LIMIT } from "@/lib/access";
+import { ENTRY_PAID_PLAN } from "@/lib/subscription";
 import { audit } from "@/lib/audit";
 import { addWatchChecked, removeWatch } from "@/lib/watchlist";
 
@@ -22,6 +23,9 @@ export async function POST(req: NextRequest) {
       req,
     });
     return NextResponse.json({ ok: true, watched: true });
+  }
+  if (res.reason === "plan") {
+    return NextResponse.json({ error: `Watchlists are included from the ${ENTRY_PAID_PLAN.name} plan.`, limit: true }, { status: 403 });
   }
   if (res.reason === "limit") {
     return NextResponse.json(

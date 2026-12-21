@@ -68,7 +68,7 @@ export async function getWatchedCompanies(): Promise<WatchedCompany[]> {
   });
 }
 
-export type WatchResult = { ok: true } | { ok: false; reason: "auth" | "limit" };
+export type WatchResult = { ok: true } | { ok: false; reason: "auth" | "limit" | "plan" };
 
 /**
  * Add a company to the user's default watchlist.
@@ -81,10 +81,13 @@ export async function addWatchChecked(companyNumber: string): Promise<WatchResul
   const sb = await getSupabaseServer();
   const user = await getCurrentUser();
   if (!sb || !user) return { ok: false, reason: "auth" };
+  const limit = await watchlistLimit(user);
+  // Free has no watchlist. Saving anyway put the company on a page the account
+  // can't open, with none of the change emails that watching implies.
+  if (limit === 0) return { ok: false, reason: "plan" };
   const listId = await defaultListId(sb, user.id);
   if (!listId) return { ok: false, reason: "auth" };
 
-  const limit = await watchlistLimit(user);
   if (limit !== -1) {
     const { count } = await sb
       .from("watchlist_companies")

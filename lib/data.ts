@@ -35,6 +35,10 @@ export interface ExploreParams extends ch.AdvancedSearchParams {
    *  location sample — gives Companies House's real total. Opt-in (on-site
    *  search) so pages built on the sampled behaviour don't change silently. */
   sectorBySic?: boolean;
+  /** Rows to read per location term when sweeping a region (default 100).
+   *  Alerts read deeper: a term's rows arrive oldest first, so a short page
+   *  silently misses the newest companies. */
+  regionTermSize?: number;
 }
 
 // Region (ONS) isn't a Companies House search field, so we approximate it with
@@ -108,8 +112,8 @@ async function sweepRegions(
     .sort((a, b) => (b.incorporated ?? "").localeCompare(a.incorporated ?? ""));
 }
 
-export async function search(q: string, startIndex = 0): Promise<{ total: number; results: EnrichedResult[]; live: boolean }> {
-  const r = q.trim() ? await ch.searchCompanies(q, { perPage: 40, startIndex }) : await ch.advancedSearch({ size: 40, startIndex });
+export async function search(q: string, startIndex = 0, perPage = 40): Promise<{ total: number; results: EnrichedResult[]; live: boolean }> {
+  const r = q.trim() ? await ch.searchCompanies(q, { perPage, startIndex }) : await ch.advancedSearch({ size: perPage, startIndex });
   return { total: r.total, results: r.results, live: true };
 }
 
@@ -132,7 +136,7 @@ export async function explore(params: ExploreParams): Promise<{ total: number; r
         return { total: r.total, results, live: true, exact: true };
       }
       const inRegion = await sweepRegions(regions, (location) =>
-        ch.advancedSearchAcross({ ...params, sicCodes, location, startIndex: 0, size: REGION_TERM_SIZE })
+        ch.advancedSearchAcross({ ...params, sicCodes, location, startIndex: 0, size: params.regionTermSize ?? REGION_TERM_SIZE })
       );
       const start = params.startIndex ?? 0;
       return { total: inRegion.length, results: inRegion.slice(start, start + (params.size ?? 40)), live: true, exact: false };
@@ -158,7 +162,7 @@ export async function explore(params: ExploreParams): Promise<{ total: number; r
     return { total: r.total, results: r.results.filter(inNamedRegion(regions[0])), live: true, exact: true };
   }
 
-  const base: ch.AdvancedSearchParams = { ...params, startIndex: 0, size: REGION_TERM_SIZE };
+  const base: ch.AdvancedSearchParams = { ...params, startIndex: 0, size: params.regionTermSize ?? REGION_TERM_SIZE };
   let results: EnrichedResult[];
   if (regions.length && !base.location) {
     results = await sweepRegions(regions, (location) => ch.advancedSearch({ ...base, location }));

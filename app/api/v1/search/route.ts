@@ -21,8 +21,8 @@ export async function GET(req: Request) {
   const sector = sp.get("sector") || undefined;
   const region = sp.get("region") || undefined;
   const status = sp.getAll("status");
-  const size = Math.min(Number(sp.get("size") || 20) || 20, MAX_SIZE);
-  const start = Math.max(Number(sp.get("start") || 0) || 0, 0);
+  const size = Math.max(1, Math.min(Math.floor(Number(sp.get("size"))) || 20, MAX_SIZE));
+  const start = Math.max(Math.floor(Number(sp.get("start"))) || 0, 0);
 
   try {
     // A bare q with no facets is a name search; anything else needs the
@@ -32,12 +32,13 @@ export async function GET(req: Request) {
       ? await explore({
           q: q || undefined,
           sector,
+          sectorBySic: true, // the real sector total, not a sample of 100
           region,
           status: status.length ? status : undefined,
           size,
           startIndex: start,
         })
-      : await search(q, start);
+      : await search(q, start, size);
 
     const results = r.results.slice(0, size).map((c) => ({
       company_number: c.number,

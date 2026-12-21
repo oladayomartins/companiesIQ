@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
 
   const key = process.env.STRIPE_SECRET_KEY;
-  const customer = await getStripeCustomerId(user.id);
+  const customer = await getStripeCustomerId(user.id).catch(() => null);
   if (!key || !customer) {
     return NextResponse.json({ error: "No active subscription to manage." }, { status: 503 });
   }
