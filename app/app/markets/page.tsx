@@ -29,7 +29,7 @@ function RankList({ items, suffix }: { items: { key: string; label: string; coun
         ))
       ) : (
         <div className="alert-row">
-          <span className="muted">No sample available.</span>
+          <span className="muted">The register is busy. Refresh in a few minutes.</span>
         </div>
       )}
     </CardBody>
@@ -60,7 +60,7 @@ export default async function MarketsPage() {
     [kpis, trendData, activity, nomis] = await Promise.all([
       getRegisterKpis(30),
       getIncorporationTrend(),
-      getActivityBreakdown(30),
+      getActivityBreakdown(30).catch(() => null),
       getRegionIndicators().catch(() => null),
     ]);
   } catch (e) {

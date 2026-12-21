@@ -35,6 +35,10 @@ jobs:
       - name: Unit tests (full lists and exports)
         run: npm run test:lists
 
+      # No network: rankings and the newest list count every company.
+      - name: Unit tests (dashboard figures)
+        run: npm run test:dashboard
+
       # The check itself runs on Vercel, before each production build.
       - name: Unit tests (database schema check)
         run: npm run test:db

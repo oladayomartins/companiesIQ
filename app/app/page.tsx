@@ -31,7 +31,7 @@ function RankList({ items, href, locked = false }: { items: RadarBucket[]; href?
     return (
       <CardBody flush>
         <div className="alert-row">
-          <span className="muted">No data in this window.</span>
+          <span className="muted">Nothing to rank in this window.</span>
         </div>
       </CardBody>
     );
@@ -119,10 +119,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const newCmp = pctDelta(kpis?.incorporations ?? 0, kpis?.prevIncorporations ?? 0);
   const disCmp = pctDelta(kpis?.dissolutions ?? 0, kpis?.prevDissolutions ?? 0);
   const activeGrowth = kpis && kpis.active ? (kpis.netNew / kpis.active) * 100 : 0;
-  const recent = (radar?.companies ?? [])
-    .slice()
-    .sort((a, b) => (b.incorporated || "").localeCompare(a.incorporated || ""))
-    .slice(0, 10);
+  const recent = radar?.newest ?? [];
 
   return (
     <div className="screen">
@@ -234,9 +231,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </Card>
             <Card>
               <CardHeader subtitle="Most-registered SIC activities" title="Business activities" />
-              <RankList items={(radar?.activities ?? []).slice(0, 6)} locked={locked} />
+              <RankList items={radar?.activities ?? []} locked={locked} />
             </Card>
           </div>
+
+          {radar?.basis ? <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>{radar.basis}</p> : null}
 
           {/* ---- Recent registrations ---- */}
           <Card style={{ marginTop: 18 }}>
@@ -283,7 +282,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     ))
                   ) : (
                     <tr className="empty-row">
-                      <td colSpan={4}>No recent registrations returned.</td>
+                      <td colSpan={4}>{radar?.newest ? "No registrations in this window." : "The register is busy. Refresh in a few minutes to see the newest companies."}</td>
                     </tr>
                   )}
                   {locked && recent.length > FREE_VISIBLE ? (
