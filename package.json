@@ -16,7 +16,8 @@
     "test:quota": "node --test scripts/test-ch-quota.mjs scripts/test-ch-telemetry.mjs scripts/test-ch-cache-policy.mjs scripts/test-agent-telemetry.mjs",
     "test:subscribers": "node --test scripts/test-subscriber-jobs.mjs",
     "test:lists": "node --test scripts/test-full-lists.mjs",
-    "test:dashboard": "node --test scripts/test-dashboard.mjs"
+    "test:dashboard": "node --test scripts/test-dashboard.mjs",
+    "test:financials": "node --test scripts/test-financials.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
