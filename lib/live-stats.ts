@@ -7,11 +7,10 @@
 // revalidate window, so repeated page loads don't re-hit the API.
 // ============================================================
 import "server-only";
-import { countCompanies, advancedSearch, isoDaysAgo } from "./companies-house";
-import { explore, type EnrichedResult } from "./data";
+import { countCompanies, isoDaysAgo } from "./companies-house";
+import { daysBetween, daysToRead, getDayTallies, rank, type NewCompany } from "./register-days";
 import { fastestGrowingSectors, regionBreakdown } from "./analytics";
 import { classifySic } from "./sic";
-import { keywordsForResult, aggregateKeywords } from "./keywords";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -104,6 +103,9 @@ export async function getIncorporationTrend(): Promise<{ month: string; value: n
 
 const DAY_MS = 86400000;
 
+/** The latest days are what "newest" means, so they may use the page reserve. */
+const URGENT_DAYS = 2;
+
 /**
  * Incorporation trend that adapts its granularity to the selected window:
  * daily for short ranges, weekly for medium, monthly for long. `toAnchor`
@@ -112,6 +114,12 @@ const DAY_MS = 86400000;
  */
 export async function getFormationTrend(days = 30, toAnchor?: string): Promise<{ month: string; value: number }[]> {
   const endIso = toAnchor ?? isoDaysAgo(0);
+  if (days <= 31) {
+    // Daily, at least a week so the line has shape. Same day tallies as the
+    // rankings, so this costs nothing extra. Unread days are left off the line.
+    const tallies = await getDayTallies(daysBetween(isoBefore(endIso, Math.max(days, 7) - 1), endIso), URGENT_DAYS);
+    return tallies.map((t) => ({ month: `${Number(t.date.slice(8))} ${MONTHS[Number(t.date.slice(5, 7)) - 1]}`, value: t.total }));
+  }
   const cacheKey = `${days}:${endIso}`;
   const hit = trendCache.get(cacheKey);
   if (hit && Date.now() - hit.at < TREND_TTL_MS) return hit.data;
@@ -119,14 +127,7 @@ export async function getFormationTrend(days = 30, toAnchor?: string): Promise<{
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const buckets: { label: string; from: string; to: string }[] = [];
 
-  if (days <= 31) {
-    // Daily — show at least a week so the line has shape.
-    const n = Math.max(days, 7);
-    for (let i = n - 1; i >= 0; i--) {
-      const d = new Date(end.getTime() - i * DAY_MS);
-      buckets.push({ label: `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`, from: iso(d), to: iso(d) });
-    }
-  } else if (days <= 183) {
+  if (days <= 183) {
     // Weekly.
     const weeks = Math.ceil(days / 7);
     for (let i = weeks - 1; i >= 0; i--) {
@@ -161,238 +162,125 @@ export async function getFormationTrend(days = 30, toAnchor?: string): Promise<{
 }
 
 // ---------------------------------------------------------------
-// Activity breakdowns from a live sample of recent incorporations.
-// Factual counts (region / SIC), not keyword guesses.
+// Activity breakdowns, counted from every company registered in the window
+// (lib/register-days.ts). Factual counts (region / SIC), not keyword guesses.
 // ---------------------------------------------------------------
 export interface CountItem {
   key: string;
   label: string;
   count: number;
-  share: number;
-}
-
-function topCounts(pairs: [string, number][], labels?: Record<string, string>, n = 6): CountItem[] {
-  const sorted = pairs.sort((a, b) => b[1] - a[1]).slice(0, n);
-  const max = sorted[0]?.[1] ?? 1;
-  return sorted.map(([key, count]) => ({ key, label: labels?.[key] ?? key, count, share: count / max }));
 }
 
 export interface ActivityBreakdown {
   regions: CountItem[];
   cities: CountItem[];
   sics: CountItem[];
-  sampleSize: number;
-  days: number;
 }
+
+const items = (ranked: [string, number][], label: (k: string) => string = (k) => k): CountItem[] =>
+  ranked.map(([key, count]) => ({ key, label: label(key), count }));
+
+/** Enough of the window to rank from: with half its days missing, say nothing. */
+const enough = (read: number, wanted: number) => read > 0 && read >= wanted / 2;
 
 /** Most active regions, towns/cities + most-registered SIC codes among recent incorporations. */
 export async function getActivityBreakdown(days = 30): Promise<ActivityBreakdown> {
-  const r = await advancedSearch({ incorporatedFrom: isoDaysAgo(Math.min(days, 30)), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 });
-  const regionCounts = new Map<string, number>();
-  const cityCounts = new Map<string, number>();
-  const sicCounts = new Map<string, number>();
-  const sicLabels: Record<string, string> = {};
-  for (const c of r.results) {
-    if (c.region && c.region !== "Unknown") regionCounts.set(c.region, (regionCounts.get(c.region) || 0) + 1);
-    if (c.locality) {
-      const city = titleCity(c.locality);
-      cityCounts.set(city, (cityCounts.get(city) || 0) + 1);
-    }
-    const s = c.sicCodes[0];
-    if (s) {
-      sicCounts.set(s, (sicCounts.get(s) || 0) + 1);
-      if (!sicLabels[s]) sicLabels[s] = classifySic(s).category;
-    }
-  }
+  const to = isoDaysAgo(0);
+  const dates = daysToRead(isoBefore(to, days), to).days;
+  const tallies = await getDayTallies(dates);
+  if (!enough(tallies.length, dates.length)) throw new Error("activity breakdown: too few days read");
   return {
-    regions: topCounts([...regionCounts.entries()]),
-    cities: topCounts([...cityCounts.entries()]),
-    sics: topCounts([...sicCounts.entries()], sicLabels),
-    sampleSize: r.results.length,
-    days,
+    regions: items(rank(tallies, "regions", 6)),
+    cities: items(rank(tallies, "towns", 6)),
+    sics: items(rank(tallies, "sics", 6), (k) => classifySic(k).category),
   };
 }
 
 export interface QuickInsights {
   fastestSector: { name: string; growth: number };
   fastestRegion: { name: string; index: number };
-  topRegion: CountItem | null;
   topSic: CountItem | null;
 }
 
-/** Headline insight cards for the dashboard. */
+/** Headline insight cards for the home page. */
 export async function getQuickInsights(days = 30): Promise<QuickInsights> {
   const sec = fastestGrowingSectors(1)[0];
   const reg = regionBreakdown()[0];
-  const breakdown = await getActivityBreakdown(days);
+  const breakdown = await getActivityBreakdown(days).catch(() => null); // that tile is simply left out
   return {
     fastestSector: { name: sec.sector, growth: sec.growth },
     fastestRegion: { name: reg.region, index: reg.growthIndex },
-    topRegion: breakdown.regions[0] ?? null,
-    topSic: breakdown.sics[0] ?? null,
+    topSic: breakdown?.sics[0] ?? null,
   };
 }
 
-// ===============================================================
-// Opportunity radar
 // ---------------------------------------------------------------
-// One live sample of recently incorporated companies, reduced into
-// the buckets the dashboard surfaces as "opportunity pockets":
-// activities (SIC), industries, regions, cities, legal types, and
-// commercial keyword signals. The same sample feeds the explorable
-// company table, so every tile a user clicks maps to real rows.
-// ===============================================================
-
-const RADAR_SAMPLE = 200;
-
-const COMPANY_TYPE_LABELS: Record<string, string> = {
-  ltd: "Private limited",
-  plc: "Public limited (PLC)",
-  llp: "Limited liability partnership",
-  "private-unlimited": "Private unlimited",
-  "old-public-company": "Old public company",
-  "private-limited-guarant-nsc": "Company limited by guarantee",
-  "private-limited-guarant-nsc-limited-exemption": "Company limited by guarantee",
-  "limited-partnership": "Limited partnership",
-  "private-limited-shares-section-30-exemption": "Private limited (s.30)",
-  "community-interest-company": "Community interest company",
-  "scottish-partnership": "Scottish partnership",
-  "charitable-incorporated-organisation": "Charitable incorporated org",
-};
-
-function typeLabel(t: string): string {
-  return COMPANY_TYPE_LABELS[t] ?? t.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-/** Title-case a registered-office town, e.g. "LONDON" → "London". */
-function titleCity(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/\b([a-z])/g, (m) => m.toUpperCase())
-    .replace(/\b(Of|The|And|Upon|On)\b/g, (m) => m.toLowerCase());
-}
-
+// The dashboard's rankings and newest registrations
+// ---------------------------------------------------------------
 export interface RadarBucket {
   key: string;
   label: string;
   sub?: string;
   count: number;
-  share: number; // 0..1 of the leading bucket
-}
-
-export interface RadarCompany {
-  number: string;
-  name: string;
-  status: string;
-  incorporated?: string;
-  sicCodes: string[];
-  region: string;
-  locality?: string;
-  postcode?: string;
-  sector?: string;
-  companyType?: string;
-  keywords: string[];
 }
 
 export interface RadarData {
-  totalActive: number;
-  newInWindow: number;
-  days: number;
-  sampleSize: number;
-  topCity: RadarBucket | null;
-  topActivity: RadarBucket | null;
   activities: RadarBucket[];
   industries: RadarBucket[];
   regions: RadarBucket[];
-  cities: RadarBucket[];
-  companyTypes: RadarBucket[];
-  keywords: { key: string; count: number; share: number }[];
-  companies: RadarCompany[];
+  /** Latest registrations, newest first; null when the latest days couldn't be read. */
+  newest: NewCompany[] | null;
+  /** Said under the rankings when they are not a full count; null when they are. */
+  basis: string | null;
 }
 
-function toBuckets(counts: Map<string, number>, label: (k: string) => string, sub: (k: string) => string | undefined, n: number): RadarBucket[] {
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
-  const max = sorted[0]?.[1] ?? 1;
-  return sorted.map(([key, count]) => ({ key, label: label(key), sub: sub(key), count, share: count / max }));
-}
+const NEWEST = 10;
 
 /**
- * Full opportunity-radar payload for the dashboard, from a single live
- * sample of recent incorporations plus the register-wide active count.
+ * Rankings and newest companies for a window. Up to a month is a full count.
+ * Longer (custom) windows are estimated from four whole weeks and scaled to the
+ * window's real total.
  */
 export async function getRadarData(days = 30, toAnchor?: string): Promise<RadarData> {
   const to = toAnchor ?? isoDaysAgo(0);
-  const from = isoBefore(to, Math.min(days, 365));
-  const [totalActive, sample] = await Promise.all([
-    countCompanies({ status: ["active"] }),
-    advancedSearch({ incorporatedFrom: from, incorporatedTo: to, status: ["active"], size: RADAR_SAMPLE }),
+  const from = isoBefore(to, days);
+  const { days: dates, every } = daysToRead(from, to);
+  const [tallies, total] = await Promise.all([
+    getDayTallies(dates, URGENT_DAYS),
+    every ? null : countCompanies({ incorporatedFrom: from, incorporatedTo: to }),
   ]);
-  const results = sample.results;
 
-  const sicC = new Map<string, number>();
-  const sectorC = new Map<string, number>();
-  const regionC = new Map<string, number>();
-  const cityC = new Map<string, number>();
-  const typeC = new Map<string, number>();
-  const kwItems: { keywords: string[] }[] = [];
-  const companies: RadarCompany[] = [];
+  const ranked = enough(tallies.length, dates.length);
+  const read = tallies.reduce((n, t) => n + t.total, 0);
+  const scale = total && read ? total / read : 1;
+  const count = (n: number) => (scale === 1 ? n : Math.round((n * scale) / 10) * 10);
+  const buckets = (kind: "sics" | "sectors" | "regions", n: number) => (ranked ? rank(tallies, kind, n).map(([key, v]) => ({ key, label: key, count: count(v) })) : []);
 
-  for (const c of results) {
-    const primary = c.sicCodes[0];
-    if (primary) sicC.set(primary, (sicC.get(primary) || 0) + 1);
-    const sector = c.classification?.sector;
-    if (sector) sectorC.set(sector, (sectorC.get(sector) || 0) + 1);
-    if (c.region && c.region !== "Unknown") regionC.set(c.region, (regionC.get(c.region) || 0) + 1);
-    const city = c.locality ? titleCity(c.locality) : null;
-    if (city) cityC.set(city, (cityC.get(city) || 0) + 1);
-    if (c.companyType) typeC.set(c.companyType, (typeC.get(c.companyType) || 0) + 1);
-
-    const keywords = keywordsForResult(c);
-    kwItems.push({ keywords });
-    companies.push({
-      number: c.number,
-      name: c.name,
-      status: c.status,
-      incorporated: c.incorporated,
-      sicCodes: c.sicCodes,
-      region: c.region ?? "Unknown",
-      locality: city ?? undefined,
-      postcode: c.postcode,
-      sector: sector ?? undefined,
-      companyType: c.companyType,
-      keywords,
-    });
+  // Newest first, never skipping an unread day: an older company must not be
+  // shown as the newest because the days after it failed to load.
+  const byDate = new Map(tallies.map((t) => [t.date, t]));
+  const newest: NewCompany[] = [];
+  let reached = true;
+  for (let i = dates.length - 1; i >= 0 && newest.length < NEWEST; i--) {
+    const t = byDate.get(dates[i]);
+    if (!t) {
+      reached = newest.length > 0;
+      break;
+    }
+    newest.push(...t.newest);
   }
 
-  const activities = toBuckets(sicC, (k) => classifySic(k).description, (k) => classifySic(k).sector, 8);
-  const industries = toBuckets(sectorC, (k) => k, () => undefined, 6);
-  const regions = toBuckets(regionC, (k) => k, () => undefined, 6);
-  const cities = toBuckets(cityC, (k) => k, () => undefined, 6);
-  const companyTypes = toBuckets(typeC, (k) => typeLabel(k), () => undefined, 5);
-  const keywords = aggregateKeywords(kwItems)
-    .slice(0, 6)
-    .map((k) => ({ key: k.key, count: k.count, share: k.share }));
-
-  const topCity = cities[0]
-    ? { ...cities[0], key: cities[0].key }
-    : null;
-  const topActivity = sicC.size
-    ? { key: activities[0].key, label: activities[0].key, sub: classifySic(activities[0].key).description, count: activities[0].count, share: 1 }
-    : null;
-
   return {
-    totalActive,
-    newInWindow: sample.total,
-    days,
-    sampleSize: results.length,
-    topCity,
-    topActivity,
-    activities,
-    industries,
-    regions,
-    cities,
-    companyTypes,
-    keywords,
-    companies,
+    activities: buckets("sics", 6).map((b) => ({ ...b, label: classifySic(b.key).description, sub: classifySic(b.key).sector })),
+    industries: buckets("sectors", 6),
+    regions: buckets("regions", 6),
+    newest: reached ? newest.slice(0, NEWEST) : null,
+    basis: !ranked
+      ? "The register is busy, so the rankings didn’t load. Refresh in a few minutes."
+      : !every
+        ? "Rankings are estimated from four full weeks spread across this range."
+        : tallies.length < dates.length
+          ? `Rankings cover ${tallies.length} of ${dates.length} days; the register is busy. Refresh in a few minutes for the rest.`
+          : null,
   };
 }

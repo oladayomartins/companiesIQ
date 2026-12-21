@@ -13,6 +13,7 @@ import { advancedSearch, getCompany, hasApiKey } from "@/lib/companies-house";
 import { cronAuth } from "@/lib/cron-auth";
 import { classifySic } from "@/lib/sic";
 import { resolveGeo } from "@/lib/geography";
+import { warmDayTallies } from "@/lib/register-days";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,9 @@ export async function GET(req: NextRequest) {
   if (!hasApiKey()) {
     return NextResponse.json({ error: "COMPANIES_HOUSE_API_KEY not configured" }, { status: 503 });
   }
+
+  // Dashboard rankings: independent of the ingest below, and never fatal to it.
+  const daysReady = await warmDayTallies().catch(() => 0);
 
   // Pull companies incorporated in the last 2 days (the sync window).
   let fetched;
@@ -103,6 +107,7 @@ export async function GET(req: NextRequest) {
       ingested: 0,
       discovered: rows.length,
       stored: false,
+      daysReady,
       note: "Supabase not configured — discovered companies were classified but not persisted.",
       sample: rows.slice(0, 5),
     });
@@ -116,5 +121,5 @@ export async function GET(req: NextRequest) {
   const { error } = await supabase.from("companies").upsert(rows, { onConflict: "number" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json({ ingested: rows.length, discovered: fetched.total, stored: true });
+  return NextResponse.json({ ingested: rows.length, discovered: fetched.total, stored: true, daysReady });
 }
