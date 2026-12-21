@@ -5,6 +5,7 @@ import { Card, CardBody, Checkbox, Tag, StatusPill, Badge, CompanyAvatar, Icon, 
 import { FactualTags } from "@/components/app/Tags";
 import { ExplorerGrid } from "@/components/app/ExplorerGrid";
 import { BulkAddToProspect } from "@/components/app/BulkAddToProspect";
+import { CheckProgress, useListCheck } from "@/components/search/CheckProgress";
 import { fmtNumber, ageLabel } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { ALL_SECTORS } from "@/lib/sic";
@@ -98,7 +99,7 @@ export function SearchScreen() {
   const [ctype, setCtype] = useState("");
   const [sort, setSort] = useState("inc");
   const [view, setView] = useState("table");
-  // Filing-status filters (the accountant queries) — answered by the register cache.
+  // Filing-status filters (the accountant queries).
   const [accountsOverdue, setAccountsOverdue] = useState(false);
   const [accountsDueSoon, setAccountsDueSoon] = useState(false);
   const [confirmationDue, setConfirmationDue] = useState(false);
@@ -107,10 +108,22 @@ export function SearchScreen() {
   const [minNetWorth, setMinNetWorth] = useState("0");
   const [minTurnover, setMinTurnover] = useState("0");
   const [hasAccounts, setHasAccounts] = useState(false);
-  const [data, setData] = useState<{ total: number; results: EnrichedResult[]; live: boolean; cache?: boolean; about?: boolean; sampled?: boolean; scan?: number }>({ total: 0, results: [], live: true });
-  // "Deep" filters (filing status, owner nationality) enrich each candidate
-  // live — answered by the register cache, not Companies House search directly.
+  const [data, setData] = useState<{ total: number; results: EnrichedResult[]; live: boolean; about?: boolean; sampled?: boolean; scan?: number }>({ total: 0, results: [], live: true });
+  // Companies House can't apply these filters, so companies are checked one by
+  // one, a step at a time (lib/checked-list.ts). Further steps add matches here.
   const deepMode = accountsOverdue || accountsDueSoon || confirmationDue || !!ownerNationality || minNetWorth !== "0" || minTurnover !== "0" || hasAccounts;
+  const list = useListCheck(
+    useCallback(
+      (more) =>
+        setData((prev) => {
+          const have = new Set(prev.results.map((r) => r.number));
+          const results = [...prev.results, ...more.filter((r) => !have.has(r.number))];
+          return { ...prev, results, total: results.length };
+        }),
+      []
+    )
+  );
+  const beginCheck = list.begin;
   const loadingMsg = deepMode ? "Checking the matching companies live…" : "Searching the register…";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -176,21 +189,24 @@ export function SearchScreen() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetch(`/api/search?${buildParams().toString()}`)
+    const query = buildParams().toString();
+    beginCheck(query, null);
+    fetch(`/api/search?${query}`)
       .then((r) => r.json())
       .then((d) => {
         if (cancelled) return;
         if (d.error) setError(d.error);
-        setData({ total: d.total ?? 0, results: d.results ?? [], live: d.live !== false, cache: !!d.cache, about: !!d.about, sampled: d.exact === false, scan: d.scan });
+        setData({ total: d.total ?? 0, results: d.results ?? [], live: d.live !== false, about: !!d.about, sampled: d.exact === false, scan: d.scan });
         setSelected(new Set()); // new search → reset selection + paging
         setPage(0);
+        beginCheck(query, d.check ?? null);
       })
       .catch((e) => !cancelled && setError(String(e)))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [buildParams]);
+  }, [buildParams, beginCheck]);
 
   // Append the next page of results (selection + loaded rows are preserved).
   async function loadMore() {
@@ -250,7 +266,7 @@ export function SearchScreen() {
     .filter((r) => selected.has(r.number))
     .map((r) => ({ number: r.number, name: r.name, sector: r.classification?.sector ?? null, region: r.region ?? null, score: null }));
 
-  // Deep filters check a set number of companies, so what is loaded is the list.
+  // With a checked filter, what is loaded is every match found so far.
   // An English region's first answer is a sample, so it is never the whole list.
   // A big town's total is an estimate, so paging runs on the offsets instead.
   const morePages = data.scan ? (page + 1) * PAGE_SIZE < data.scan : data.results.length < data.total;
@@ -259,10 +275,10 @@ export function SearchScreen() {
     if (exporting || loading || !rows.length) return;
     setExporting(true);
     try {
-      let list = selected.size ? rows.filter((r) => selected.has(r.number)) : rows;
+      let rowsOut = selected.size ? rows.filter((r) => selected.has(r.number)) : rows;
       if (!selected.size && partial) {
         const full = await fetchFullList(buildParams());
-        list = sortRows(full.results);
+        rowsOut = sortRows(full.results);
         if (full.capped) {
           toast(
             `${full.about ? "About " : ""}${fmtNumber(full.total)} companies match. An export holds the first ${fmtNumber(full.results.length)}; narrow by region, age or SIC code to get the rest.`,
@@ -270,15 +286,17 @@ export function SearchScreen() {
           );
         }
       }
-      const details = await fetchListDetails(list.map((r) => r.number));
-      downloadCSV(`companiesiq-companies-${new Date().toISOString().slice(0, 10)}.csv`, listCsv(list, details));
-      toast(exportMessage(list.length, details.directors), { tone: "info", duration: 6000 });
+      const details = await fetchListDetails(rowsOut.map((r) => r.number));
+      downloadCSV(`companiesiq-companies-${new Date().toISOString().slice(0, 10)}.csv`, listCsv(rowsOut, details));
+      toast(exportMessage(rowsOut.length, details.directors, selected.size ? null : list.check), { tone: "info", duration: 6000 });
     } catch (e) {
       toast((e as Error).message, { tone: "error" });
     } finally {
       setExporting(false);
     }
   }
+
+  const noMatches = list.check?.next ? "No matches yet. Check more of the list to keep looking." : "No companies match these filters.";
 
   function reset() {
     setStatus({ active: true, dormant: false, dissolved: false, liquidation: false });
@@ -388,7 +406,7 @@ export function SearchScreen() {
         <div className="results__bar">
           <div className="results__count">
             {data.about ? "About " : ""}
-            <span className="results__num mono">{fmtNumber(data.total)}</span> companies
+            <span className="results__num mono">{fmtNumber(data.total)}</span> companies{list.check?.next ? " so far" : ""}
             {query ? <span className="results__q"> for “{query}”</span> : null}
           </div>
           <div className="results__sort">
@@ -418,20 +436,11 @@ export function SearchScreen() {
           {sector ? <Tag onRemove={() => setSector("")}>{sector}</Tag> : null}
           {sicKey ? <Tag onRemove={() => setSic("")}>SIC {sicKey}</Tag> : null}
           <Badge tone={deepMode ? "neutral" : "pos"} dot>
-            {deepMode ? "Register cache" : "Live register"}
+            {deepMode ? "Checked one by one" : "Live register"}
           </Badge>
         </div>
 
-        {deepMode ? (
-          <div className="cache-note">
-            <Icon name="clock" size={14} />
-            <span>
-              Filing status and owner nationality are checked live (and cached) for the companies matching your
-              search. Narrow by region, sector or name first to refine <em>within</em> that set. Facts are from
-              Companies House.
-            </span>
-          </div>
-        ) : null}
+        {loading ? null : <CheckProgress list={list} matches={data.results.length} canContinue />}
 
         {selected.size > 0 ? (
           <div className="bulk-bar">
@@ -453,7 +462,7 @@ export function SearchScreen() {
           ) : rows.length === 0 ? (
             <Card variant="flat">
               <div className="empty-row" style={{ padding: 36, textAlign: "center" }}>
-                No companies match these filters.
+                {noMatches}
               </div>
             </Card>
           ) : (
@@ -488,7 +497,7 @@ export function SearchScreen() {
                     </tr>
                   ) : rows.length === 0 ? (
                     <tr className="empty-row">
-                      <td colSpan={8}>No companies match these filters.</td>
+                      <td colSpan={8}>{noMatches}</td>
                     </tr>
                   ) : (
                     rows.map((c) => (

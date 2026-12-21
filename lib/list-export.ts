@@ -4,6 +4,7 @@
 // ============================================================
 import type { SearchResult } from "@/lib/types";
 import { toCSV } from "@/lib/csv";
+import type { ListCheck } from "@/lib/list-check";
 
 /** Lists up to this size carry directors: one Companies House request each. */
 export const DIRECTOR_LIMIT = 100;
@@ -66,6 +67,17 @@ export function listCsv(rows: ExportRow[], { details, directors }: ListDetails, 
     ["Activity", (r) => r.classification?.description],
     ["SIC codes", (r) => r.sicCodes.join(" ")],
   ];
+  // What a filing or accounts filter looked up, when it did.
+  const looked: [string, (r: ExportRow) => string | number | undefined][] = [
+    ["Accounts due", (r) => r.accountsNextDue?.slice(0, 10)],
+    ["Accounts overdue", (r) => (r.accountsOverdue ? "Yes" : undefined)],
+    ["Confirmation statement due", (r) => r.confirmationNextDue?.slice(0, 10)],
+    ["Net assets (£)", (r) => r.finNetAssets ?? undefined],
+    ["Turnover (£)", (r) => r.finTurnover ?? undefined],
+    ["Employees", (r) => r.finEmployees ?? undefined],
+    ["Owner nationality", (r) => r.pscNationalities?.join("; ") || undefined],
+  ];
+  cols.push(...looked.filter(([, get]) => rows.some((r) => get(r) != null)));
   if (directors) cols.push(["Directors", (r) => details[r.number]?.directors?.join("; ")]);
   if (has("website")) cols.push(["Website", (r) => details[r.number]?.website]);
   if (has("email")) cols.push(["Email", (r) => details[r.number]?.email]);
@@ -74,9 +86,11 @@ export function listCsv(rows: ExportRow[], { details, directors }: ListDetails, 
   return toCSV(cols.map((c) => c[0]), rows.map((r) => cols.map((c) => c[1](r))));
 }
 
-/** "Exported 876 companies to CSV", plus why directors are missing if they are. */
-export function exportMessage(n: number, directors: boolean): string {
-  const base = `Exported ${n.toLocaleString("en-GB")} ${n === 1 ? "company" : "companies"} to CSV`;
+/** "Exported 876 companies to CSV", plus how far a checked list has got and why
+ *  directors are missing, if they are. */
+export function exportMessage(n: number, directors: boolean, check?: ListCheck | null): string {
+  const sofar = check?.next ? `, the matches so far: ${check.checked.toLocaleString("en-GB")} of ${Math.max(check.of, check.checked).toLocaleString("en-GB")} checked` : "";
+  const base = `Exported ${n.toLocaleString("en-GB")} ${n === 1 ? "company" : "companies"} to CSV${sofar}`;
   if (directors) return base;
   return n > DIRECTOR_LIMIT
     ? `${base}. Export ${DIRECTOR_LIMIT} or fewer to include directors.`

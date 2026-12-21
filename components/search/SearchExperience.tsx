@@ -29,6 +29,8 @@ import type { SearchResult } from "@/lib/types";
 import { growthEvent } from "@/lib/growth/beacon";
 import { classifySearch } from "@/lib/growth/intent";
 import { MarketHeader } from "@/components/search/MarketHeader";
+import { CheckProgress, useListCheck } from "@/components/search/CheckProgress";
+import type { ListCheck } from "@/lib/list-check";
 import { marketSearchHref, presetApiParams, type MarketPreset } from "@/lib/market-link";
 
 export interface SavedSearch {
@@ -180,6 +182,17 @@ export function SearchExperience({
   const paramsRef = useRef(""); // the exact search on screen
   const runRef = useRef(0); // a slow answer to an old search must not land on a new one
 
+  // The filing, owner and accounts filters check companies a step at a time.
+  const list = useListCheck(
+    useCallback((more: SearchResult[]) => {
+      setRows((prev) => {
+        const have = new Set(prev.map((r) => r.number));
+        return [...prev, ...more.filter((r) => !have.has(r.number))];
+      });
+    }, [])
+  );
+  const beginCheck = list.begin;
+
   const { profileKey, otherText, choose } = useLensProfile(savedLens);
   const lensKey = lensForProfile(profileKey);
   const lens = LENSES[lensKey];
@@ -215,13 +228,14 @@ export function SearchExperience({
       setShown(PAGE);
       setComplete(false);
       setBusy(null);
+      beginCheck("", null);
       try {
         let res = await fetch(`/api/search?${sp.toString()}`);
         if (!res.ok) throw new Error(String(res.status));
-        let data = (await res.json()) as { total: number; results: SearchResult[]; exact?: boolean; about?: boolean; scan?: number };
+        let data = (await res.json()) as { total: number; results: SearchResult[]; exact?: boolean; about?: boolean; scan?: number; check?: ListCheck };
         // An explicit window from a market link is a promise about the list —
         // don't quietly widen it.
-        if (!p && !data.total && sp.get("incorporated") === "30d") {
+        if (!p && !data.total && !data.check && sp.get("incorporated") === "30d") {
           sp.set("incorporated", "12m"); // nothing this month — show the last year instead
           res = await fetch(`/api/search?${sp.toString()}`);
           if (res.ok) data = (await res.json()) as typeof data;
@@ -233,6 +247,7 @@ export function SearchExperience({
         setAbout(!!data.about);
         setScan(data.scan ?? data.total ?? 0);
         setFetched(PAGE);
+        beginCheck(sp.toString(), data.check ?? null);
         // Funnel signal: what was searched and what kind of job it is. Recorded
         // for signed-in users only (server side); GA never sees the query text.
         growthEvent(kind === "search" ? "search" : "search_filter", {
@@ -253,7 +268,7 @@ export function SearchExperience({
         // register-wide total. Say which one the number is.
         // …unless the API says the total is Companies House's own (sector queried
         // as SIC codes), in which case it is the real register count.
-        setSampled(!!(r.sector || r.region || r.place) && !data.exact);
+        setSampled(!!(r.sector || r.region || r.place) && !data.exact && !data.check);
       } catch {
         if (run !== runRef.current) return;
         setRows([]);
@@ -263,7 +278,7 @@ export function SearchExperience({
         if (run === runRef.current) setLoading(false);
       }
     },
-    []
+    [beginCheck]
   );
 
   useEffect(() => {
@@ -303,6 +318,7 @@ export function SearchExperience({
     }
     else {
       runRef.current++; // drop any answer still on its way
+      beginCheck("", null);
       setLoading(false);
       setRows([]);
       setTotal(0);
@@ -397,8 +413,8 @@ export function SearchExperience({
   const visibleCount = tier.pro ? shown : tier.signedIn ? FREE_VISIBLE : ANON_VISIBLE;
   const visible = sorted.slice(0, visibleCount);
   const hidden = sorted.slice(visibleCount);
-  // The filing, owner and accounts filters check a set number of companies per
-  // search, so their result IS the whole list.
+  // With a filing, owner or accounts filter the rows are the matches found so
+  // far; CheckProgress takes the list further, not paging.
   const deep = [adv.accountsOverdue, adv.confirmationDue, adv.hasAccounts, adv.nationality, adv.minTurnover, adv.minNetWorth].some(Boolean);
   const moreOnRegister = tier.pro && !complete && !deep && rows.length > 0 && fetched < scan;
   // An English region is found town by town, so its first page can't know the real total.
@@ -521,12 +537,12 @@ export function SearchExperience({
     const run = runRef.current;
     setBusy("export");
     try {
-      const list = selectedRows.length ? selectedRows : await wholeList();
-      if (!list.length) return;
-      const details = await fetchListDetails(list.map((r) => r.number));
-      downloadCSV(`companiesiq-search-${new Date().toISOString().slice(0, 10)}.csv`, listCsv(list, details, lens.short));
-      toast(exportMessage(list.length, details.directors), { tone: "info", duration: 6000 });
-      growthEvent("export", { meta: { rows: list.length, intent: classifySearch(ran, ranReading) } });
+      const out = selectedRows.length ? selectedRows : await wholeList();
+      if (!out.length) return;
+      const details = await fetchListDetails(out.map((r) => r.number));
+      downloadCSV(`companiesiq-search-${new Date().toISOString().slice(0, 10)}.csv`, listCsv(out, details, lens.short));
+      toast(exportMessage(out.length, details.directors, selectedRows.length ? null : list.check), { tone: "info", duration: 6000 });
+      growthEvent("export", { meta: { rows: out.length, intent: classifySearch(ran, ranReading) } });
     } catch (e) {
       toast((e as Error).message, { tone: "error" });
     } finally {
@@ -850,7 +866,7 @@ export function SearchExperience({
             Advanced
             {advCount(adv) ? <span className="sx-facet__advN">{advCount(adv)}</span> : null}
           </div>
-          <p className="sx-facet__advNote">These re-run the search — they need filing and accounts data per company.</p>
+          <p className="sx-facet__advNote">These look at each company’s own filings, so a long list is checked in steps.</p>
 
           <label className="sx-check">
             <input
@@ -941,7 +957,9 @@ export function SearchExperience({
               <h1 className="sx-head__q">“{ran}”</h1>
               {!loading ? (
                 <span className="sx-head__n mono">
-                  {sampled
+                  {list.check
+                    ? `${num(rows.length)} matched${list.check.next ? " so far" : ""}`
+                    : sampled
                     ? `${num(total)} matched ${complete ? "across the region" : "in the latest register sample"}`
                     : `${about ? "about " : ""}${num(total)} on the register`}
                 </span>
@@ -995,6 +1013,7 @@ export function SearchExperience({
               onSave={saveSearch}
               onExport={exportList}
               exporting={busy === "export"}
+              exportLabel={list.check ? (list.check.next ? "Export matches so far" : "Export matches") : undefined}
             />
           ) : null}
 
@@ -1021,11 +1040,14 @@ export function SearchExperience({
           )}
 
           {error ? <p className="sx-error">{error}</p> : null}
+          {loading ? null : <CheckProgress list={list} matches={rows.length} canContinue={tier.pro} />}
 
           {loading ? (
             <div className="sx-skeleton" aria-live="polite">
               Searching the register…
             </div>
+          ) : noResults && list.check?.next ? (
+            <p className="sx-land__note">{rows.length ? "None of the matches so far fit your other filters." : "No matches yet. Check more of the list to keep looking."}</p>
           ) : noResults ? (
             <NoResults query={ran} filterCount={filterCount} onClear={() => setFilters(EMPTY_FILTERS)} onPick={submit} onNew={() => submit("")} />
           ) : (
@@ -1177,7 +1199,9 @@ export function SearchExperience({
                   Showing {num(visible.length)} of {about && moreOnRegister && !filterCount ? "about " : ""}
                   {num(moreOnRegister && !filterCount ? total : sorted.length)}
                   {filterCount ? ` (refined from ${num(scored.length)})` : ""}
-                  {sampled
+                  {list.check
+                    ? ""
+                    : sampled
                     ? complete
                       ? " · every match found across the region’s main towns and counties"
                       : " · sector, region and town are matched across a live register sample, so this is not a full count"
