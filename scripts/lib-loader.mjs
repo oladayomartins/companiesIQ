@@ -70,6 +70,7 @@ export function fakeDb(tables, { fail = new Set(), emails = {} } = {}) {
     const q = {
       select: () => q,
       insert: (p) => ((op = "insert"), (payload = p), q),
+      delete: () => ((op = "delete"), q),
       update: (p) => ((op = "update"), (payload = p), q),
       upsert: (p, o) => ((op = "upsert"), (payload = p), (conflict = o.onConflict.split(",")), q),
       eq: (k, v) => (filters.push((r) => r[k] === v), q),
@@ -95,6 +96,7 @@ export function fakeDb(tables, { fail = new Set(), emails = {} } = {}) {
         }
       }
       let hit = rows.filter((r) => filters.every((f) => f(r)));
+      if (op === "delete") tables[table] = rows.filter((r) => !hit.includes(r));
       if (op === "update") hit.forEach((r) => Object.assign(r, payload));
       if (range) hit = hit.slice(range[0], range[1] + 1);
       return { data: single ? hit[0] ?? null : hit, error: null };

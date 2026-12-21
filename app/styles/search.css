@@ -83,13 +83,18 @@
 .sx-sector__name { font-size: 13.5px; color: var(--text-strong); }
 .sx-sector__n { font-size: 12.5px; color: var(--text-muted); }
 .sx-sector:hover .sx-sector__name { color: var(--accent); }
-.sx-saved { display: flex; flex-direction: column; margin: 10px 0 12px; border-top: 1px solid var(--border-hair); }
+.sx-saved { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; margin: 10px 0 12px; border-top: 1px solid var(--border-hair); }
 .sx-saved__row { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--border-hair); }
 .sx-saved__open {
   flex: 1; text-align: left; background: none; border: 0; padding: 0; cursor: pointer;
   color: var(--text-strong); font: inherit; font-size: 13.5px;
 }
 .sx-saved__open:hover { color: var(--accent); }
+.sx-saved__daily {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; cursor: pointer; font: inherit; font-size: 12px;
+  background: none; color: var(--text-muted); border: 1px solid var(--border-hair); border-radius: 999px;
+}
+.sx-saved__daily.is-on { color: var(--accent); border-color: currentColor; }
 .sx-saved__x { background: none; border: 0; cursor: pointer; color: var(--text-faint); display: flex; padding: 3px; }
 .sx-saved__x:hover { color: var(--neg); }
 .sx-attrib { font-size: 12px; line-height: 1.6; color: var(--text-faint); max-width: 760px; }

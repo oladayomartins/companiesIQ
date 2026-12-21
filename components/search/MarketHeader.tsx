@@ -14,7 +14,8 @@ import { SEARCH_INTENT_LABELS, type SearchIntent } from "@/lib/growth/intent";
 // So above the results we say what that market is on the live register (active
 // companies, how many formed in the last 30 days) and offer the next steps that
 // turn a search into a workflow: newest first, save it, get it weekly, export.
-// Paid steps route free users to plans; the weekly email is free for anyone.
+// Paid steps route free users to plans; the weekly email is free for anyone, and
+// paid plans get this exact market daily instead (lib/market-emails.ts).
 // Counts and their caveats come from /api/market-summary (lib/market-summary.ts).
 // ============================================================
 
@@ -39,6 +40,9 @@ export function MarketHeader({
   signedIn,
   canSave,
   saving,
+  saved,
+  daily,
+  onDaily,
   sortedNewest,
   onNewest,
   onSave,
@@ -55,6 +59,10 @@ export function MarketHeader({
   signedIn: boolean;
   canSave: boolean;
   saving: boolean;
+  saved: boolean;
+  /** Daily emails for this market: on or off, or null when they can't be offered. */
+  daily: boolean | null;
+  onDaily: () => void;
   sortedNewest: boolean;
   onNewest: () => void;
   onSave: () => void;
@@ -133,14 +141,19 @@ export function MarketHeader({
           </Button>
         ) : null}
         {canSave ? (
-          <Button variant="secondary" size="sm" iconLeft="bookmark" onClick={onSave} disabled={saving}>
-            {saving ? "Saving…" : "Save this market"}
+          <Button variant="secondary" size="sm" iconLeft="bookmark" onClick={onSave} disabled={saving || saved}>
+            {saved ? "Saved" : saving ? "Saving…" : "Save this market"}
           </Button>
         ) : (
           <Button href={upgradeHref} variant="secondary" size="sm" iconLeft="bookmark" onClick={gated("save_market")}>
             Save this market
           </Button>
         )}
+        {daily !== null ? (
+          <Button variant={daily ? "secondary" : "primary"} size="sm" iconLeft="bell" onClick={onDaily} disabled={saving} aria-pressed={daily}>
+            {daily ? "Daily emails on" : "Get new ones daily"}
+          </Button>
+        ) : (
         <Button
           variant="primary"
           size="sm"
@@ -153,6 +166,7 @@ export function MarketHeader({
         >
           Get new ones weekly
         </Button>
+        )}
         {pro ? (
           <Button variant="secondary" size="sm" iconLeft="download" onClick={onExport} disabled={exporting}>
             {exporting ? "Preparing the list…" : exportLabel}
@@ -163,6 +177,12 @@ export function MarketHeader({
           </Button>
         )}
       </div>
+
+      {daily ? (
+        <p className="mkt__note">
+          New companies in this market are emailed to you each morning, starting with the last 7 days. Nothing new, no email.
+        </p>
+      ) : null}
 
       {alertOpen ? (
         <div className="mkt__alert">
@@ -176,7 +196,7 @@ export function MarketHeader({
 
       {!pro ? (
         <p className="mkt__note">
-          <Link href={upgradeHref}>Analyst</Link> unlocks the full list, saved markets and CSV export.
+          <Link href={upgradeHref}>Analyst</Link> unlocks the full list, daily emails of new companies and CSV export.
         </p>
       ) : null}
     </section>

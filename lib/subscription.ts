@@ -27,6 +27,8 @@ export interface Plan {
     watchlists: number; // -1 = unlimited
     alerts: boolean;
     savedSearches: boolean;
+    /** Saved markets whose new companies are emailed every morning. */
+    dailyMarkets: number;
     csvExport: boolean;
     api: boolean;
     /** Verified contact discovery — distinct companies looked up per calendar
@@ -57,7 +59,7 @@ export const PLANS: Plan[] = [
       "Sector, market and city data",
       "Weekly new-company email alerts",
     ],
-    caps: { fullReport: false, historicalData: false, watchlists: 0, alerts: false, savedSearches: false, csvExport: false, api: false, contactLookups: 0, directorLookups: 0 },
+    caps: { fullReport: false, historicalData: false, watchlists: 0, alerts: false, savedSearches: false, dailyMarkets: 0, csvExport: false, api: false, contactLookups: 0, directorLookups: 0 },
   },
   {
     id: "analyst",
@@ -73,12 +75,13 @@ export const PLANS: Plan[] = [
       "The full workspace & dashboards",
       "Full intelligence reports",
       "Complete filing history",
+      "Daily emails of new companies · 10 saved markets",
       "1 watchlist · 50 companies",
       "Verified contact discovery · 250 companies/mo",
       "CSV export",
       "Email support",
     ],
-    caps: { fullReport: true, historicalData: true, watchlists: 1, alerts: false, savedSearches: true, csvExport: true, api: false, contactLookups: 250, directorLookups: 0 },
+    caps: { fullReport: true, historicalData: true, watchlists: 1, alerts: false, savedSearches: true, dailyMarkets: 10, csvExport: true, api: false, contactLookups: 250, directorLookups: 0 },
   },
   {
     id: "team",
@@ -92,6 +95,7 @@ export const PLANS: Plan[] = [
     cta: "Get Team",
     features: [
       "Everything in Analyst",
+      "Daily emails of new companies · 50 saved markets",
       "Unlimited watchlists",
       "Real-time signal alerts",
       "Verified contact discovery · 2,500 companies/mo",
@@ -99,7 +103,7 @@ export const PLANS: Plan[] = [
       "API access · 10k calls/mo",
       "Priority support",
     ],
-    caps: { fullReport: true, historicalData: true, watchlists: -1, alerts: true, savedSearches: true, csvExport: true, api: true, contactLookups: 2500, directorLookups: -1 },
+    caps: { fullReport: true, historicalData: true, watchlists: -1, alerts: true, savedSearches: true, dailyMarkets: 50, csvExport: true, api: true, contactLookups: 2500, directorLookups: -1 },
   },
   {
     id: "enterprise",
@@ -119,7 +123,7 @@ export const PLANS: Plan[] = [
       "Dedicated success manager",
       "SLA & onboarding",
     ],
-    caps: { fullReport: true, historicalData: true, watchlists: -1, alerts: true, savedSearches: true, csvExport: true, api: true, contactLookups: -1, directorLookups: -1 },
+    caps: { fullReport: true, historicalData: true, watchlists: -1, alerts: true, savedSearches: true, dailyMarkets: 50, csvExport: true, api: true, contactLookups: -1, directorLookups: -1 },
   },
 ];
 

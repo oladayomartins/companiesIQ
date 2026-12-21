@@ -17,6 +17,7 @@ export type BeaconEvent =
   | "save_search"
   | "export"
   | "market_view"
+  | "market_daily"
   | "market_alert";
 
 /** Small, flat context for an event — strings/numbers/booleans only. */
