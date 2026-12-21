@@ -31,6 +31,10 @@ jobs:
       - name: Unit tests (subscriber jobs and billing)
         run: npm run test:subscribers
 
+      # No network: what a paid search returns, exports and saves to a list.
+      - name: Unit tests (full lists and exports)
+        run: npm run test:lists
+
       # The check itself runs on Vercel, before each production build.
       - name: Unit tests (database schema check)
         run: npm run test:db

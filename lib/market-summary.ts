@@ -21,6 +21,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import * as ch from "@/lib/companies-house";
 import { allSicCodesForSector } from "@/lib/sic";
+import { explore } from "@/lib/data";
 
 /** Regions Companies House's location text can match reliably (as data.ts does). */
 const REGION_LOCATION: Record<string, string> = {
@@ -72,6 +73,34 @@ export async function getMarketSummary(input: { sector?: string | null; place?: 
     return await cached(sector, location);
   } catch {
     return null; // Companies House busy — the header simply shows without numbers
+  }
+}
+
+export type TownSummary = Pick<MarketSummary, "sector" | "location" | "sicCodes" | "active" | "new30"> & { about: boolean };
+
+async function computeTown(sector: string | null, town: string): Promise<TownSummary> {
+  const base = { sector: sector ?? undefined, location: town, status: ["active"], sectorBySic: true, size: 1, priority: "low" as const };
+  const sicCodes = sector ? allSicCodesForSector(sector) : [];
+  if (!ch.canAffordLow(2 * ch.requestsFor({ sicCodes, location: town, status: ["active"] }))) {
+    throw new Error("deferred: Companies House budget near reserve");
+  }
+  const [all, fresh] = await Promise.all([explore(base), explore({ ...base, incorporatedFrom: isoDaysAgo(30) })]);
+  return { sector, location: town, sicCodes: sicCodes.length, active: all.total, new30: fresh.total, about: !!(all.about || fresh.about) };
+}
+
+const cachedTown = unstable_cache(computeTown, ["town-summary-v1"], { revalidate: 6 * 3600 });
+
+/**
+ * The search page's header for a town. Counts only companies really in the town,
+ * exactly as the list under it does, where getMarketSummary (used across the
+ * city pages) reports Companies House's raw address-text match.
+ */
+export async function getTownSummary(sector: string | null, town: string): Promise<TownSummary | null> {
+  if (sector && !allSicCodesForSector(sector).length) return null;
+  try {
+    return await cachedTown(sector, town.trim());
+  } catch {
+    return null;
   }
 }
 

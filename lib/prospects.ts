@@ -6,6 +6,7 @@
 // ============================================================
 import "server-only";
 import { getSupabaseServer, getCurrentUser } from "@/lib/supabase/server";
+import { LIST_SAVE_LIMIT } from "@/lib/list-export";
 
 export interface ProspectList {
   id: string;
@@ -68,12 +69,21 @@ export async function getProspectList(id: string): Promise<{ list: ProspectList;
       .eq("user_id", user.id)
       .maybeSingle();
     if (!list) return null;
-    const { data: rows } = await sb
-      .from("prospect_list_items")
-      .select("company_number,company_name,sector,region,score,note,added_at")
-      .eq("list_id", id)
-      .order("added_at", { ascending: false });
-    const items: ProspectItem[] = (rows ?? []).map((r) => ({
+    // Supabase returns at most 1,000 rows a request; a saved full list can be longer.
+    const rows: Record<string, unknown>[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb
+        .from("prospect_list_items")
+        .select("company_number,company_name,sector,region,score,note,added_at")
+        .eq("list_id", id)
+        .order("added_at", { ascending: false })
+        .order("company_number") // a bulk save shares one timestamp
+        .range(from, from + 999);
+      if (error) return null;
+      rows.push(...(data ?? []));
+      if ((data ?? []).length < 1000) break;
+    }
+    const items: ProspectItem[] = rows.map((r) => ({
     companyNumber: r.company_number as string,
     companyName: (r.company_name as string) ?? null,
     sector: (r.sector as string) ?? null,
@@ -160,7 +170,7 @@ export async function addProspectsBulk(input: {
 }): Promise<{ ok: boolean; listId?: string; added: number }> {
   const sb = await getSupabaseServer();
   const user = await getCurrentUser();
-  const companies = (input.companies || []).filter((c) => c?.number).slice(0, 500);
+  const companies = (input.companies || []).filter((c) => c?.number).slice(0, LIST_SAVE_LIMIT);
   if (!sb || !user || !companies.length) return { ok: false, added: 0 };
 
   // Resolve the list once (explicit id → by name → create → most-recent → new).

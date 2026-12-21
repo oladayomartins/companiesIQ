@@ -183,11 +183,13 @@ interface CHSearchResponse {
   items: CHSearchItem[];
 }
 
-export async function searchCompanies(q: string, opts: { perPage?: number; startIndex?: number } = {}): Promise<{ total: number; results: SearchResult[] }> {
+export async function searchCompanies(q: string, opts: { perPage?: number; startIndex?: number; priority?: Priority } = {}): Promise<{ total: number; results: SearchResult[] }> {
   const perPage = opts.perPage ?? 30;
   const startIndex = opts.startIndex ?? 0;
   const data = await chFetch<CHSearchResponse>(
-    `/search/companies?q=${encodeURIComponent(q)}&items_per_page=${perPage}&start_index=${startIndex}`
+    `/search/companies?q=${encodeURIComponent(q)}&items_per_page=${perPage}&start_index=${startIndex}`,
+    undefined,
+    opts.priority
   );
   const results: SearchResult[] = (data.items || []).map((it) => {
     const geo = resolveGeo({ postcode: it.address?.postal_code, locality: it.address?.locality });
@@ -199,6 +201,8 @@ export async function searchCompanies(q: string, opts: { perPage?: number; start
       address: it.address_snippet,
       sicCodes: [],
       region: geo.region,
+      locality: geo.locality,
+      postcode: it.address?.postal_code,
     };
   });
   return { total: data.total_results ?? results.length, results };
@@ -215,7 +219,7 @@ interface CHAdvancedItem {
   date_of_creation?: string;
   company_type?: string;
   sic_codes?: string[];
-  registered_office_address?: { postal_code?: string; locality?: string; region?: string };
+  registered_office_address?: { address_line_1?: string; address_line_2?: string; postal_code?: string; locality?: string; region?: string };
 }
 interface CHAdvancedResponse {
   hits: number;
@@ -273,18 +277,20 @@ export async function advancedSearch(params: AdvancedSearchParams): Promise<{ to
     throw e;
   }
   const results: SearchResult[] = (data.items || []).map((it) => {
-    const geo = resolveGeo({ postcode: it.registered_office_address?.postal_code, locality: it.registered_office_address?.locality });
+    const a = it.registered_office_address;
+    const geo = resolveGeo({ postcode: a?.postal_code, locality: a?.locality });
     const primary = it.sic_codes?.[0];
     return {
       number: it.company_number,
       name: titleCaseName(it.company_name, { acronyms: true }),
       status: it.company_status,
       incorporated: it.date_of_creation,
+      address: [a?.address_line_1, a?.address_line_2, a?.locality, a?.region, a?.postal_code].filter(Boolean).join(", ") || undefined,
       sicCodes: it.sic_codes || [],
       classification: primary ? classifySic(primary) : undefined,
       region: geo.region,
       locality: geo.locality,
-      postcode: it.registered_office_address?.postal_code,
+      postcode: a?.postal_code,
       companyType: it.company_type,
     };
   });
@@ -524,8 +530,8 @@ function officerIdFromLink(link?: string): string | undefined {
   return m ? m[1] : undefined;
 }
 
-export async function getOfficers(number: string): Promise<Officer[]> {
-  const data = await chFetch<CHOfficers>(`/company/${encodeURIComponent(number)}/officers?items_per_page=35`);
+export async function getOfficers(number: string, priority?: Priority): Promise<Officer[]> {
+  const data = await chFetch<CHOfficers>(`/company/${encodeURIComponent(number)}/officers?items_per_page=35`, undefined, priority);
   return (data.items || []).map((o) => ({
     name: titleCaseName(o.name),
     role: roleLabel(o.officer_role),
