@@ -135,9 +135,15 @@ export async function authenticateApiRequest(req: Request): Promise<AuthResult> 
   }
 
   // Best-effort; never fail a good request because the timestamp did not write.
-  void admin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", keyId);
+  // Awaited because a Supabase query only runs once awaited; `void` never sent it.
+  await admin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", keyId).then(undefined, () => {});
 
   return { ok: true, keyId, userId, used: calls, quota };
+}
+
+/** The first day of next month (UTC), when the monthly quota starts again. */
+export function quotaResetDate(now = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
 }
 
 /** Standard rate headers, so a client can back off without guessing. */
@@ -145,6 +151,6 @@ export function quotaHeaders(used: number, quota: number): Record<string, string
   return {
     "X-RateLimit-Limit": String(quota),
     "X-RateLimit-Remaining": String(Math.max(0, quota - used)),
-    "X-RateLimit-Reset": `${currentMonth()}-01`,
+    "X-RateLimit-Reset": quotaResetDate(),
   };
 }

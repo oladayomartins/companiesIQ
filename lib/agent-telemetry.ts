@@ -66,6 +66,30 @@ export function classifyAgent(ua: string | null | undefined): string {
   return "other";
 }
 
+/** Requests per 5-minute window kept for people once a crawler wants a company
+ *  page. Below LOW_RESERVE (lib/ch-quota.ts), so background work yields first,
+ *  then crawlers, then nobody. */
+export const CRAWLER_RESERVE = 150;
+
+// Never held back: search engines (they bring the visitors), a page someone
+// asked ChatGPT to open, and agents we can't name. The last includes people in
+// in-app browsers, whose user agent lacks the usual browser tokens.
+const NOT_HELD = new Set([
+  "browser", "other", "none",
+  "Googlebot", "Googlebot-Image", "Google-InspectionTool", "Bingbot", "DuckDuckBot", "Applebot", "ChatGPT-User",
+]);
+
+/**
+ * Should this company-page request give way to people? One uncached page costs
+ * ~6 Companies House calls on a key everyone shares; in the week to 2026-12-21
+ * that key ran out often enough for 39,570 "rate limited" page errors, which
+ * people hit too. `remaining` is null when unknown: allow.
+ */
+export function crawlerMustWait(ua: string | null | undefined, remaining: number | null): boolean {
+  if (remaining == null || remaining > CRAWLER_RESERVE) return false;
+  return !NOT_HELD.has(classifyAgent(ua));
+}
+
 export class AgentCounter {
   private started: number;
   private counts: Record<string, number> = {};

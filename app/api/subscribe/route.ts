@@ -5,9 +5,51 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { priceIdFor, getStripeCustomerId, type BillingInterval } from "@/lib/subscriptions";
+import { isLive } from "@/lib/subscription-rules";
 import { recordGrowthEvent } from "@/lib/growth/events";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Send an existing subscriber to Stripe's own "confirm your new plan" page,
+ * which shows the prorated amount before anything is charged. The webhook
+ * (customer.subscription.updated) then moves them to the new plan.
+ */
+async function changePlan(stripe: Stripe, current: Stripe.Subscription, price: string, customer: string, origin: string) {
+  const item = current.items.data[0];
+  if (item?.price?.id === price && !current.cancel_at_period_end) {
+    return NextResponse.json({ error: "You're already on this plan. Manage billing in Settings." }, { status: 409 });
+  }
+  const return_url = `${origin}/app/settings`;
+  try {
+    // Same price but cancelling: the plain portal is where it is renewed. An
+    // overdue one has to be paid before it can change plan.
+    const plain = item?.price?.id === price || current.status === "past_due" || current.status === "unpaid";
+    const session = await stripe.billingPortal.sessions.create({
+      customer,
+      return_url,
+      ...(plain
+        ? {}
+        : {
+            flow_data: {
+              type: "subscription_update_confirm" as const,
+              subscription_update_confirm: { subscription: current.id, items: [{ id: item.id, price, quantity: item.quantity ?? 1 }] },
+              after_completion: { type: "redirect" as const, redirect: { return_url } },
+            },
+          }),
+    });
+    return NextResponse.json({ url: session.url, planChange: true });
+  } catch (e) {
+    // Usually the portal isn't set up for plan changes: Stripe Dashboard →
+    // Settings → Billing → Customer portal → "Customers can switch plans",
+    // with the Analyst and Team prices added.
+    console.error("[subscribe] plan change unavailable; check the Stripe customer portal allows switching plans", e instanceof Error ? e.message : e);
+    return NextResponse.json(
+      { error: "We couldn't switch your plan online. Email support@companiesiq.co.uk and we'll change it for you. You haven't been charged." },
+      { status: 502 }
+    );
+  }
+}
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -36,6 +78,16 @@ export async function POST(req: NextRequest) {
     const stripe = new Stripe(key);
     const origin = req.nextUrl.origin;
     const existingCustomer = await getStripeCustomerId(user.id);
+
+    // Already subscribed? Change that subscription; a new checkout would start
+    // a second one and bill both. Asked of Stripe, not our table, because the
+    // table can lag a payment.
+    if (existingCustomer) {
+      const { data: subs } = await stripe.subscriptions.list({ customer: existingCustomer, status: "all", limit: 20 });
+      const current = subs.find((s) => isLive(s.status));
+      if (current) return await changePlan(stripe, current, price, existingCustomer, origin);
+    }
+
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       line_items: [{ price, quantity: 1 }],

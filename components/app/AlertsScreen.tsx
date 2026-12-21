@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Card, CardHeader, CardBody, Button, Input, Select, Badge, Icon } from "@/components/ds";
 import { ALL_SECTORS } from "@/lib/sic";
 import { ALL_REGIONS } from "@/lib/geography";
-import { ruleSummary, type AlertRule, type AlertChannel } from "@/lib/alerts";
+import { parseAlertInput, ruleSummary, type AlertRule, type AlertChannel } from "@/lib/alerts";
 import { toast } from "@/lib/toast";
 
 const LS_KEY = "ciq.alerts.demo";
@@ -16,7 +16,7 @@ export function AlertsScreen() {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [authed, setAuthed] = useState(false);
   const [alerts, setAlerts] = useState<AlertRule[]>([]);
-  const [run, setRun] = useState<{ alert: string; matches: number; delivery: { detail: string } }[] | null>(null);
+  const [run, setRun] = useState<{ days: number; report: { id: string; matches: number | null; capped: boolean }[] } | null>(null);
   const [running, setRunning] = useState(false);
 
   // form (factual criteria only)
@@ -25,7 +25,7 @@ export function AlertsScreen() {
   const [sic, setSic] = useState("");
   const [region, setRegion] = useState("London");
   const [statusKey, setStatusKey] = useState("active");
-  const [channel, setChannel] = useState<AlertChannel>("webhook");
+  const [channel, setChannel] = useState<AlertChannel>("email");
   const [destination, setDestination] = useState("");
 
   useEffect(() => {
@@ -34,6 +34,7 @@ export function AlertsScreen() {
       .then((d) => {
         setConfigured(!!d.configured);
         setAuthed(!!d.authed);
+        if (d.email) setDestination((cur) => cur || d.email);
         if (d.configured && d.authed && Array.isArray(d.alerts)) {
           setAlerts(
             d.alerts.map((a: Record<string, unknown>) => ({
@@ -75,14 +76,19 @@ export function AlertsScreen() {
       active: true,
       createdAt: new Date().toISOString(),
     };
+    const check = parseAlertInput(rule);
+    if (!check.ok) {
+      toast(check.error, { tone: "error" });
+      return;
+    }
     if (configured && authed) {
       const res = await fetch("/api/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rule) });
-      const d = await res.json();
+      const d = await res.json().catch(() => ({}));
       if (d.alert) {
         setAlerts((a) => [{ ...rule, id: d.alert.id }, ...a]);
         toast(`Alert “${rule.name}” created`);
       } else {
-        toast("Couldn't create the alert — try again.", { tone: "error" });
+        toast(d.error || "Couldn't create the alert — try again.", { tone: "error" });
       }
     } else {
       persistLocal([rule, ...alerts]);
@@ -92,7 +98,11 @@ export function AlertsScreen() {
 
   async function removeAlert(id: string) {
     if (configured && authed) {
-      await fetch(`/api/alerts?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/alerts?id=${id}`, { method: "DELETE" }).catch(() => null);
+      if (!res?.ok) {
+        toast("Couldn't delete the alert — try again.", { tone: "error" });
+        return;
+      }
       setAlerts((a) => a.filter((x) => x.id !== id));
     } else {
       persistLocal(alerts.filter((x) => x.id !== id));
@@ -104,9 +114,12 @@ export function AlertsScreen() {
     setRunning(true);
     setRun(null);
     try {
-      const res = await fetch("/api/alerts/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alerts }) });
-      const d = await res.json();
-      setRun(d.report ?? []);
+      const res = await fetch("/api/alerts/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alerts }) });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(d.report)) setRun(d);
+      else toast(d.error || "Couldn't run the test — try again.", { tone: "error" });
+    } catch {
+      toast("Couldn't run the test — try again.", { tone: "error" });
     } finally {
       setRunning(false);
     }
@@ -170,7 +183,7 @@ export function AlertsScreen() {
               </div>
             ) : (
               alerts.map((a) => {
-                const hit = run?.find((r) => r.alert === a.name);
+                const hit = run?.report.find((r) => r.id === a.id);
                 return (
                   <div className="alert-row" key={a.id}>
                     <span className={"signal__icon signal__icon--info"}>
@@ -183,7 +196,11 @@ export function AlertsScreen() {
                         {a.channel.toUpperCase()} → {a.destination || "—"}
                       </div>
                     </div>
-                    {hit ? <Badge tone={hit.matches ? "pos" : "neutral"}>{hit.matches} match{hit.matches === 1 ? "" : "es"}</Badge> : null}
+                    {hit ? (
+                      <Badge tone={hit.matches ? "pos" : hit.matches === null ? "warn" : "neutral"}>
+                        {hit.matches === null ? "Register busy" : `${hit.matches}${hit.capped ? "+" : ""} match${hit.matches === 1 ? "" : "es"}`}
+                      </Badge>
+                    ) : null}
                     <button className="link-btn" onClick={() => removeAlert(a.id)} aria-label="Delete">
                       <Icon name="x" size={16} />
                     </button>
@@ -197,8 +214,8 @@ export function AlertsScreen() {
 
       {run ? (
         <div className="report__disclaimer">
-          Test run evaluated {alerts.length} rule(s) against companies incorporated in the last 7 days.
-          {run.some((r) => r.matches > 0) ? " Matches delivered per each rule's channel." : " No matches in the window."}
+          Checked {run.report.length} alert{run.report.length === 1 ? "" : "s"} against the last {run.days} days of the register. Nothing was sent: alerts run
+          once a day and include only companies you haven&apos;t been sent before.
         </div>
       ) : null}
     </div>

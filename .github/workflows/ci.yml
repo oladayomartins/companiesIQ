@@ -26,6 +26,11 @@ jobs:
       - name: Unit tests (Companies House quota guard)
         run: npm run test:quota
 
+      # No network: runs the real alert, digest, watchlist, billing and API code
+      # against fakes. Failures here mean a paying customer isn't served.
+      - name: Unit tests (subscriber jobs and billing)
+        run: npm run test:subscribers
+
       # Retried once: next/font downloads Google Fonts at build time, and a bad
       # response from Google fails the build with no code change involved
       # ("Cannot read properties of null" in next/font's google loader). A real

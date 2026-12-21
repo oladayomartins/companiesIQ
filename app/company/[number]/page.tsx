@@ -9,8 +9,9 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getCompanyBundle, getStoredCompany } from "@/lib/data";
 import { StoredCompanyView } from "@/components/report/StoredCompanyView";
-import { companyPageAgents } from "@/lib/agent-telemetry";
+import { companyPageAgents, crawlerMustWait } from "@/lib/agent-telemetry";
 import { getCompany, CompaniesHouseError } from "@/lib/companies-house";
+import { quota } from "@/lib/ch-quota";
 import { buildIntelligenceReport } from "@/lib/analytics";
 import { getSimilarCompanies } from "@/lib/similar";
 import { getRegionLive } from "@/lib/nomis";
@@ -45,7 +46,7 @@ export async function generateMetadata({ params }: { params: Promise<{ number: s
   // When Companies House is rate-limiting, the page may render our stored copy
   // (see below); give it the same title/description template from that row.
   const c =
-    (await getCompany(number).catch(() => null)) ??
+    (crawlerMustWait((await headers()).get("user-agent"), quota.remaining()) ? null : await getCompany(number).catch(() => null)) ??
     (await getStoredCompany(number)
       .then((st) =>
         st
@@ -93,12 +94,18 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
   // Which crawler is spending the Companies House quota? Counted first, so the
   // requests refused during a drain (which throw below) are included. One
   // "[ch-agents]" count line per instance per minute (lib/agent-telemetry.ts).
-  companyPageAgents.record((await headers()).get("user-agent"));
+  const agent = (await headers()).get("user-agent");
+  companyPageAgents.record(agent);
   // getCompanyBundle returns null on 404; other Companies House errors (e.g. a
   // 429 rate-limit) throw — catch them and show a graceful "register busy" page
   // instead of a 500.
   let bundle;
   try {
+    // Budget nearly gone: a crawler gets the same answer it would get once it
+    // is gone (stored copy, or a 5xx to come back later), and people get the rest.
+    if (crawlerMustWait(agent, quota.remaining())) {
+      throw new CompaniesHouseError("Company page held back from a crawler to keep the register available to people.", 429, "rate_limited");
+    }
     bundle = await getCompanyBundle(number);
   } catch (e) {
     if (e instanceof CompaniesHouseError && e.status === 404) notFound();
