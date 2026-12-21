@@ -41,7 +41,7 @@ export function ruleSummary(a: AlertRule): string {
  * search, not only its first. A region rule drops companies whose postcode
  * resolves somewhere else, and keeps ones we can't place rather than hide them.
  */
-export function matchesRule(rule: AlertRule, r: EnrichedResult): boolean {
+function matchesRule(rule: AlertRule, r: EnrichedResult): boolean {
   if (rule.status?.length && !rule.status.includes(String(r.status))) return false;
   if (rule.region && r.region && r.region !== "Unknown" && r.region !== rule.region) return false;
   if (rule.sector && !(r.sicCodes || []).some((c) => classifySic(c).sector === rule.sector)) return false;
