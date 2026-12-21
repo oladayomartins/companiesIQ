@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { hasProAccess } from "@/lib/access";
 import { CompaniesHouseError } from "@/lib/companies-house";
-import { fullList, readRegisterQuery } from "@/lib/register-search";
+import { fullList, hasCheckedFilters, readRegisterQuery } from "@/lib/register-search";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Full lists are part of the paid plans." }, { status: 403 });
   }
 
+  if (hasCheckedFilters(req.nextUrl.searchParams)) {
+    return NextResponse.json({ error: "A full list can’t use the filing, owner or accounts filters. Clear them and search again." }, { status: 400 });
+  }
   const query = readRegisterQuery(req.nextUrl.searchParams);
   if (!query.q && !query.hasFacets) {
     return NextResponse.json({ error: "Search for something first." }, { status: 400 });

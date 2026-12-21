@@ -64,6 +64,14 @@ test("words: a trade in a town is a sector and a location, not a company name", 
   assert.equal(read(""), "");
 });
 
+test("export: refuses filters it can't apply instead of ignoring them", async () => {
+  register = () => ({ hits: 1, items: [company(1)] });
+  for (const f of ["accountsOverdue=1", "nationality=French", "minTurnover=1000", "hasAccounts=1"]) {
+    assert.equal((await exportList(`sector=Construction&${f}`)).status, 400, f);
+  }
+  assert.equal((await exportList("sector=Construction&minTurnover=0")).status, 200);
+});
+
 // ---- the town itself -----------------------------------------------------------
 
 test("towns: same-named places elsewhere and street names are not the town", async () => {

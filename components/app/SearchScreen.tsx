@@ -107,7 +107,7 @@ export function SearchScreen() {
   const [minNetWorth, setMinNetWorth] = useState("0");
   const [minTurnover, setMinTurnover] = useState("0");
   const [hasAccounts, setHasAccounts] = useState(false);
-  const [data, setData] = useState<{ total: number; results: EnrichedResult[]; live: boolean; cache?: boolean; about?: boolean }>({ total: 0, results: [], live: true });
+  const [data, setData] = useState<{ total: number; results: EnrichedResult[]; live: boolean; cache?: boolean; about?: boolean; sampled?: boolean; scan?: number }>({ total: 0, results: [], live: true });
   // "Deep" filters (filing status, owner nationality) enrich each candidate
   // live — answered by the register cache, not Companies House search directly.
   const deepMode = accountsOverdue || accountsDueSoon || confirmationDue || !!ownerNationality || minNetWorth !== "0" || minTurnover !== "0" || hasAccounts;
@@ -181,7 +181,7 @@ export function SearchScreen() {
       .then((d) => {
         if (cancelled) return;
         if (d.error) setError(d.error);
-        setData({ total: d.total ?? 0, results: d.results ?? [], live: d.live !== false, cache: !!d.cache, about: !!d.about });
+        setData({ total: d.total ?? 0, results: d.results ?? [], live: d.live !== false, cache: !!d.cache, about: !!d.about, sampled: d.exact === false, scan: d.scan });
         setSelected(new Set()); // new search → reset selection + paging
         setPage(0);
       })
@@ -251,7 +251,10 @@ export function SearchScreen() {
     .map((r) => ({ number: r.number, name: r.name, sector: r.classification?.sector ?? null, region: r.region ?? null, score: null }));
 
   // Deep filters check a set number of companies, so what is loaded is the list.
-  const partial = !deepMode && data.results.length < data.total;
+  // An English region's first answer is a sample, so it is never the whole list.
+  // A big town's total is an estimate, so paging runs on the offsets instead.
+  const morePages = data.scan ? (page + 1) * PAGE_SIZE < data.scan : data.results.length < data.total;
+  const partial = !deepMode && (data.sampled || morePages);
   async function exportCsv() {
     if (exporting || loading || !rows.length) return;
     setExporting(true);
@@ -538,11 +541,11 @@ export function SearchScreen() {
 
         {!loading && rows.length > 0 ? (
           <div className="load-more">
-            {data.results.length < data.total && data.results.length < LOAD_MORE_CAP ? (
+            {morePages && data.results.length < LOAD_MORE_CAP ? (
               <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
                 {loadingMore
                   ? "Loading…"
-                  : `Load more · showing ${fmtNumber(data.results.length)} of ${fmtNumber(data.total)}`}
+                  : `Load more · showing ${fmtNumber(data.results.length)} of ${data.about ? "about " : ""}${fmtNumber(data.total)}`}
               </Button>
             ) : null}
             <Button variant="secondary" onClick={exportCsv} iconLeft="download" disabled={exporting}>

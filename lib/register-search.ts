@@ -45,6 +45,12 @@ export function readRegisterQuery(sp: URLSearchParams): RegisterQuery {
   return { q: sp.get("q") ?? "", facets, hasFacets: Object.values(facets).some(Boolean) };
 }
 
+/** Filters answered by checking companies one at a time (see /api/search). The
+ *  full list can't apply them, so it must refuse rather than ignore them. */
+const CHECKED_FILTERS = ["accountsOverdue", "accountsDue", "confirmationDue", "nationality", "minNetWorth", "minTurnover", "minEmployees", "hasAccounts"];
+export const hasCheckedFilters = (sp: URLSearchParams): boolean =>
+  CHECKED_FILTERS.some((k) => !["", "0"].includes(sp.get(k) ?? ""));
+
 /** Most companies one export or "load the full list" returns. Companies House
  *  answers up to this many in a single request, so a full list costs about the
  *  same share of the 600-per-5-minutes limit as one page. */
