@@ -16,12 +16,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Icon, Badge, StatusPill, CompanyAvatar, Card, CardBody } from "@/components/ds";
 import { fmtDate } from "@/lib/format";
-import { toCSV, downloadCSV } from "@/lib/csv";
+import { downloadCSV } from "@/lib/csv";
+import { exportMessage, fetchFullList, fetchListDetails, listCsv, LIST_SAVE_LIMIT } from "@/lib/list-export";
+import { textSearchParams } from "@/lib/search-query";
 import { toast } from "@/lib/toast";
 import { readQuery, CHIP_LABEL, type QueryChip } from "@/lib/search-parse";
 import { slugify } from "@/lib/slug";
 import { LENSES, lensForProfile, scorePeerLite } from "@/lib/lens";
 import { LensBar, useLensProfile } from "@/components/app/LensBar";
+import { BulkAddToProspect } from "@/components/app/BulkAddToProspect";
 import type { SearchResult } from "@/lib/types";
 import { growthEvent } from "@/lib/growth/beacon";
 import { classifySearch } from "@/lib/growth/intent";
@@ -49,6 +52,8 @@ export interface Tier {
 
 const ANON_VISIBLE = 3;
 const FREE_VISIBLE = 8;
+/** Rows /api/search returns per call, and how many more "Show more" reveals. */
+const PAGE = 40;
 
 const MODES = [
   { id: "companies", label: "Companies", tag: "" },
@@ -70,7 +75,6 @@ const SCORE_BANDS = [
 ] as const;
 
 const num = (n: number) => n.toLocaleString("en-GB");
-const RECENCY_WORDS = /\b(new|newly|recent|recently|latest|just|formed|registered|incorporated|today|this week|this month|start-?ups?)\b/gi;
 const DAY = 86_400_000;
 const ageDays = (iso?: string) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / DAY) : null);
 const ageLabel = (iso?: string) => {
@@ -164,6 +168,17 @@ export function SearchExperience({
   const [saved, setSaved] = useState<SavedSearch[]>(initialSaved);
   const [savingSearch, setSavingSearch] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Going past the first page (paid). `rows` holds what has been fetched, `shown`
+  // how many of them are on screen — so a 5,000-company list can be sorted,
+  // filtered and exported without drawing 5,000 rows.
+  const [shown, setShown] = useState(PAGE);
+  const [fetched, setFetched] = useState(0); // register offset for the next page
+  const [scan, setScan] = useState(0); // how far those offsets run
+  const [about, setAbout] = useState(false); // total is an estimate (a big town)
+  const [complete, setComplete] = useState(false); // rows is the whole list (up to the cap)
+  const [busy, setBusy] = useState<"more" | "all" | "export" | null>(null);
+  const paramsRef = useRef(""); // the exact search on screen
+  const runRef = useRef(0); // a slow answer to an old search must not land on a new one
 
   const { profileKey, otherText, choose } = useLensProfile(savedLens);
   const lensKey = lensForProfile(profileKey);
@@ -185,28 +200,7 @@ export function SearchExperience({
   const runSearch = useCallback(
     async (query: string, advanced: Adv = EMPTY_ADV, kind: "search" | "refine" = "search", p: MarketPreset | null = null) => {
       const r = p ? presetReading(p) : readQuery(query);
-      const sp = p ? presetApiParams(p) : new URLSearchParams();
-      if (!p) {
-      // In a market search, time words ("new", "latest", "formed this month")
-      // describe recency, not the company name — leaving them in turned "new
-      // construction companies in Birmingham" into "names containing 'new'".
-      // Only when a sector/place is present, so a name like "New Look" survives.
-      const scoped = !!(r.sector || r.region || r.place);
-      const name = scoped ? r.name.replace(RECENCY_WORDS, " ").replace(/\s+/g, " ").trim() : r.name;
-      if (name) sp.set("q", name);
-      else if (query.trim() && !r.sector && !r.region && !r.place) sp.set("q", query.trim());
-      if (r.sector) sp.set("sector", r.sector);
-      if (r.region) sp.set("region", r.region);
-      if (r.place) sp.set("location", r.place);
-      for (const s of r.status) sp.append("status", s);
-      // A prospect list is live businesses: default market searches to active
-      // companies, and "new …" searches to the last 30 days (widened below if
-      // empty) — so the table matches the prospect-list header's counts.
-      const intent = classifySearch(query, r);
-      const prospecting = scoped && intent !== "lookup";
-      if (prospecting && !r.status.length) sp.append("status", "active");
-      if (prospecting && intent === "trigger") sp.set("incorporated", "30d");
-      }
+      const sp = p ? presetApiParams(p) : textSearchParams(query);
       if (advanced.accountsOverdue) sp.set("accountsOverdue", "1");
       if (advanced.confirmationDue) sp.set("confirmationDue", "1");
       if (advanced.hasAccounts) sp.set("hasAccounts", "1");
@@ -215,12 +209,16 @@ export function SearchExperience({
       if (advanced.minTurnover) sp.set("minTurnover", advanced.minTurnover);
       if (advanced.minNetWorth) sp.set("minNetWorth", advanced.minNetWorth);
 
+      const run = ++runRef.current;
       setLoading(true);
       setError(null);
+      setShown(PAGE);
+      setComplete(false);
+      setBusy(null);
       try {
         let res = await fetch(`/api/search?${sp.toString()}`);
         if (!res.ok) throw new Error(String(res.status));
-        let data = (await res.json()) as { total: number; results: SearchResult[]; exact?: boolean };
+        let data = (await res.json()) as { total: number; results: SearchResult[]; exact?: boolean; about?: boolean; scan?: number };
         // An explicit window from a market link is a promise about the list —
         // don't quietly widen it.
         if (!p && !data.total && sp.get("incorporated") === "30d") {
@@ -228,8 +226,13 @@ export function SearchExperience({
           res = await fetch(`/api/search?${sp.toString()}`);
           if (res.ok) data = (await res.json()) as typeof data;
         }
+        if (run !== runRef.current) return;
+        paramsRef.current = sp.toString();
         setRows(data.results ?? []);
         setTotal(data.total ?? 0);
+        setAbout(!!data.about);
+        setScan(data.scan ?? data.total ?? 0);
+        setFetched(PAGE);
         // Funnel signal: what was searched and what kind of job it is. Recorded
         // for signed-in users only (server side); GA never sees the query text.
         growthEvent(kind === "search" ? "search" : "search_filter", {
@@ -252,11 +255,12 @@ export function SearchExperience({
         // as SIC codes), in which case it is the real register count.
         setSampled(!!(r.sector || r.region || r.place) && !data.exact);
       } catch {
+        if (run !== runRef.current) return;
         setRows([]);
         setTotal(0);
         setError("The register didn’t answer just then. Try that search again in a moment.");
       } finally {
-        setLoading(false);
+        if (run === runRef.current) setLoading(false);
       }
     },
     []
@@ -298,6 +302,8 @@ export function SearchExperience({
       void runSearch(query, EMPTY_ADV);
     }
     else {
+      runRef.current++; // drop any answer still on its way
+      setLoading(false);
       setRows([]);
       setTotal(0);
     }
@@ -335,13 +341,16 @@ export function SearchExperience({
 
   const filtered = useMemo(() => scored.filter((r) => matches(r, filters)), [scored, filters]);
 
-  const sorted = useMemo(() => {
-    const list = [...filtered];
-    if (sort === "score") list.sort((a, b) => b.score - a.score);
-    else if (sort === "new") list.sort((a, b) => (b.incorporated ?? "").localeCompare(a.incorporated ?? ""));
-    else list.sort((a, b) => a.name.localeCompare(b.name));
-    return list;
-  }, [filtered, sort]);
+  const order = (list: typeof scored) => {
+    const by: Record<string, (a: (typeof scored)[number], b: (typeof scored)[number]) => number> = {
+      score: (a, b) => b.score - a.score,
+      new: (a, b) => (b.incorporated ?? "").localeCompare(a.incorporated ?? ""),
+      name: (a, b) => a.name.localeCompare(b.name),
+    };
+    return [...list].sort(by[sort] ?? by.name);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sorted = useMemo(() => order(filtered), [filtered, sort]);
 
   // Facet counts are computed over the fetched page with the OTHER facets
   // applied — so a count always says "how many more would this add", never a
@@ -385,9 +394,15 @@ export function SearchExperience({
 
   // ---- Tiering ---------------------------------------------------------------
 
-  const visibleCount = tier.pro ? sorted.length : tier.signedIn ? FREE_VISIBLE : ANON_VISIBLE;
+  const visibleCount = tier.pro ? shown : tier.signedIn ? FREE_VISIBLE : ANON_VISIBLE;
   const visible = sorted.slice(0, visibleCount);
   const hidden = sorted.slice(visibleCount);
+  // The filing, owner and accounts filters check a set number of companies per
+  // search, so their result IS the whole list.
+  const deep = [adv.accountsOverdue, adv.confirmationDue, adv.hasAccounts, adv.nationality, adv.minTurnover, adv.minNetWorth].some(Boolean);
+  const moreOnRegister = tier.pro && !complete && !deep && rows.length > 0 && fetched < scan;
+  // An English region is found town by town, so its first page can't know the real total.
+  const canLoadAll = tier.pro && !complete && !deep && rows.length > 0 && (fetched < scan || sampled);
   // Sign-in must return to the SAME list, preset filters included.
   const next = encodeURIComponent(preset ? marketSearchHref(preset) : `/search${ran ? `?q=${encodeURIComponent(ran)}` : ""}`);
 
@@ -404,7 +419,7 @@ export function SearchExperience({
 
   // ---- Bulk actions ----------------------------------------------------------
 
-  const selectedRows = useMemo(() => visible.filter((r) => selected.has(r.number)), [visible, selected]);
+  const selectedRows = useMemo(() => sorted.filter((r) => selected.has(r.number)), [sorted, selected]);
 
   function toggleRow(number: string) {
     setSelected((s) => {
@@ -415,18 +430,117 @@ export function SearchExperience({
     });
   }
 
-  function exportSelected() {
-    const list = selectedRows.length ? selectedRows : visible;
-    downloadCSV(
-      `companiesiq-search-${Date.now()}.csv`,
-      toCSV(
-        ["Company", "Number", "Status", "Incorporated", "Region", `${lens.short} signal`, "Score"],
-        list.map((r) => [r.name, r.number, r.status, r.incorporated ?? "", r.region ?? "", r.signal, r.score])
-      )
-    );
-    toast(`Exported ${list.length} ${list.length === 1 ? "company" : "companies"} to CSV`, { tone: "info" });
-    growthEvent("export", { meta: { rows: list.length, intent: classifySearch(ran, ranReading) } });
+  const allShownPicked = visible.length > 0 && visible.every((r) => selected.has(r.number));
+  function toggleAllShown() {
+    setSelected((s) => {
+      const n = new Set(s);
+      for (const r of visible) {
+        if (allShownPicked) n.delete(r.number);
+        else n.add(r.number);
+      }
+      return n;
+    });
   }
+
+  const score = (r: SearchResult) => ({ ...r, ...scorePeerLite({ status: r.status, incorporated: r.incorporated }, lensKey) });
+
+  async function showMore() {
+    if (shown < sorted.length || !moreOnRegister) {
+      setShown((n) => n + PAGE);
+      return;
+    }
+    const run = runRef.current;
+    setBusy("more");
+    try {
+      const sp = new URLSearchParams(paramsRef.current);
+      sp.set("start", String(fetched));
+      const res = await fetch(`/api/search?${sp.toString()}`);
+      const data = await res.json();
+      if (run !== runRef.current) return;
+      if (!res.ok || data.error) throw new Error();
+      setRows((prev) => {
+        const have = new Set(prev.map((r) => r.number));
+        return [...prev, ...(data.results as SearchResult[]).filter((r) => !have.has(r.number))];
+      });
+      setFetched((n) => n + PAGE);
+      setShown((n) => n + PAGE);
+    } catch {
+      if (run === runRef.current) toast("Couldn’t load more companies. Try again in a moment.", { tone: "error" });
+    } finally {
+      if (run === runRef.current) setBusy(null);
+    }
+  }
+
+  /** Fetch the whole list (once) and return it scored, filtered and in the order on screen. */
+  async function wholeList(): Promise<typeof sorted> {
+    if (!canLoadAll) return sorted;
+    const run = runRef.current;
+    const full = await fetchFullList(paramsRef.current);
+    if (run !== runRef.current) throw new Error("The search changed, so that list was dropped.");
+    setRows(full.results);
+    setTotal(full.total);
+    setAbout(!!full.about);
+    setComplete(true);
+    if (full.capped) {
+      toast(
+        `${full.about ? "About " : ""}${num(full.total)} companies match. A list holds the first ${num(full.results.length)}; narrow by town, age or SIC code to get the rest.`,
+        { tone: "info", duration: 9000 }
+      );
+    }
+    return order(full.results.map(score).filter((r) => matches(r, filters)));
+  }
+
+  /** From "every company shown" to the whole list, up to what one save can hold. */
+  async function selectAll() {
+    const run = runRef.current;
+    setBusy("all");
+    try {
+      const list = await wholeList();
+      setSelected(new Set(list.slice(0, LIST_SAVE_LIMIT).map((r) => r.number)));
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      if (run === runRef.current) setBusy(null);
+    }
+  }
+
+  async function loadAll() {
+    const run = runRef.current;
+    setBusy("all");
+    try {
+      await wholeList();
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      if (run === runRef.current) setBusy(null);
+    }
+  }
+
+  /** The selection if there is one, otherwise every company in the list. */
+  async function exportList() {
+    const run = runRef.current;
+    setBusy("export");
+    try {
+      const list = selectedRows.length ? selectedRows : await wholeList();
+      if (!list.length) return;
+      const details = await fetchListDetails(list.map((r) => r.number));
+      downloadCSV(`companiesiq-search-${new Date().toISOString().slice(0, 10)}.csv`, listCsv(list, details, lens.short));
+      toast(exportMessage(list.length, details.directors), { tone: "info", duration: 6000 });
+      growthEvent("export", { meta: { rows: list.length, intent: classifySearch(ran, ranReading) } });
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      if (run === runRef.current) setBusy(null);
+    }
+  }
+
+  const toTarget = (r: (typeof sorted)[number]) => ({
+    number: r.number,
+    name: r.name,
+    sector: r.classification?.sector ?? null,
+    region: r.region ?? null,
+    score: r.score,
+  });
 
   async function saveSearch() {
     setSavingSearch(true);
@@ -828,8 +942,8 @@ export function SearchExperience({
               {!loading ? (
                 <span className="sx-head__n mono">
                   {sampled
-                    ? `${num(total)} matched in the latest register sample`
-                    : `${num(total)} on the register`}
+                    ? `${num(total)} matched ${complete ? "across the region" : "in the latest register sample"}`
+                    : `${about ? "about " : ""}${num(total)} on the register`}
                 </span>
               ) : null}
             </div>
@@ -879,7 +993,8 @@ export function SearchExperience({
               sortedNewest={sort === "new"}
               onNewest={() => setSort("new")}
               onSave={saveSearch}
-              onExport={exportSelected}
+              onExport={exportList}
+              exporting={busy === "export"}
             />
           ) : null}
 
@@ -898,8 +1013,8 @@ export function SearchExperience({
               </Link>
             )}
             {tier.pro ? (
-              <Button variant="secondary" iconLeft="download" onClick={exportSelected}>
-                Export CSV
+              <Button variant="secondary" iconLeft="download" onClick={exportList} disabled={!!busy || loading}>
+                {busy === "export" ? "Preparing…" : "Export CSV"}
               </Button>
             ) : null}
           </div>
@@ -917,7 +1032,26 @@ export function SearchExperience({
             <>
               <div className="sx-table" role="table">
                 <div className="sx-tr sx-tr--head" role="row">
-                  {tier.pro ? <span className="sx-td sx-td--pick" /> : null}
+                  {tier.pro ? (
+                    <span
+                      className={`sx-td sx-td--pick${allShownPicked ? " is-on" : ""}`}
+                      role="checkbox"
+                      aria-checked={allShownPicked}
+                      aria-label="Select every company shown"
+                      tabIndex={0}
+                      onClick={toggleAllShown}
+                      onKeyDown={(e) => {
+                        if (e.key === " " || e.key === "Enter") {
+                          e.preventDefault();
+                          toggleAllShown();
+                        }
+                      }}
+                    >
+                      <span className="sx-pick" aria-hidden="true">
+                        {allShownPicked ? <Icon name="check" size={12} /> : null}
+                      </span>
+                    </span>
+                  ) : null}
                   <span className="sx-td">Company</span>
                   <span className="sx-td sx-td--status">Status</span>
                   <span className="sx-td sx-td--inc">Incorporated</span>
@@ -1020,13 +1154,34 @@ export function SearchExperience({
                 </div>
               ) : null}
 
+              {tier.pro && (shown < sorted.length || moreOnRegister || canLoadAll) ? (
+                <div className="sx-more">
+                  {shown < sorted.length || moreOnRegister ? (
+                    <Button variant="secondary" onClick={showMore} disabled={!!busy}>
+                      {busy === "more" ? "Loading…" : `Show ${PAGE} more`}
+                    </Button>
+                  ) : null}
+                  {canLoadAll ? (
+                    <Button variant="ghost" onClick={loadAll} disabled={!!busy}>
+                      {busy === "all" ? "Loading the full list…" : "Load the full list"}
+                    </Button>
+                  ) : null}
+                  {canLoadAll ? (
+                    <span className="sx-more__note">Sort and filters cover the {num(rows.length)} loaded so far.</span>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="sx-foot mono">
                 <span>
-                  Showing {visible.length} of {num(sorted.length)}
-                  {filterCount ? ` (refined from ${scored.length})` : ""}
+                  Showing {num(visible.length)} of {about && moreOnRegister && !filterCount ? "about " : ""}
+                  {num(moreOnRegister && !filterCount ? total : sorted.length)}
+                  {filterCount ? ` (refined from ${num(scored.length)})` : ""}
                   {sampled
-                    ? " · sector, region and town are matched across a live register sample, so this is not a full count"
-                    : ` · ${num(total)} match on the register`}
+                    ? complete
+                      ? " · every match found across the region’s main towns and counties"
+                      : " · sector, region and town are matched across a live register sample, so this is not a full count"
+                    : ` · ${about ? "about " : ""}${num(total)} match on the register`}
                 </span>
                 <span>Live from Companies House</span>
               </div>
@@ -1037,20 +1192,25 @@ export function SearchExperience({
 
       {tier.pro && selected.size ? (
         <div className="sx-selbar">
-          <span className="sx-selbar__n">{selected.size} selected</span>
+          <span className="sx-selbar__n">{num(selected.size)} selected</span>
+          {allShownPicked && selected.size < LIST_SAVE_LIMIT && (canLoadAll || selected.size < sorted.length) ? (
+            <Button variant="ghost" size="sm" onClick={selectAll} disabled={!!busy}>
+              {busy === "all"
+                ? "Loading the full list…"
+                : (canLoadAll ? total : sorted.length) > LIST_SAVE_LIMIT
+                  ? `Select the first ${num(LIST_SAVE_LIMIT)}`
+                  : "Select the full list"}
+            </Button>
+          ) : null}
           <span className="sx-selbar__lens mono">Scored for {lens.label}</span>
           <div className="sx-selbar__actions">
             <Button variant="ghost" onClick={() => setSelected(new Set())}>
               Clear
             </Button>
-            <Button variant="secondary" iconLeft="download" onClick={exportSelected}>
-              Export CSV
+            <Button variant="secondary" iconLeft="download" onClick={exportList} disabled={!!busy}>
+              {busy === "export" ? "Preparing…" : "Export CSV"}
             </Button>
-            <Link href="/app/prospects">
-              <Button variant="primary" iconRight="arrowRight">
-                Add to prospect list
-              </Button>
-            </Link>
+            <BulkAddToProspect companies={selectedRows.map(toTarget)} />
           </div>
         </div>
       ) : null}

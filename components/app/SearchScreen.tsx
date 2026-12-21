@@ -10,7 +10,10 @@ import { toast } from "@/lib/toast";
 import { ALL_SECTORS } from "@/lib/sic";
 import { COMMON_NATIONALITIES } from "@/lib/nationalities";
 import type { EnrichedResult } from "@/lib/data";
-import { toCSV, downloadCSV } from "@/lib/csv";
+import { downloadCSV } from "@/lib/csv";
+import { exportMessage, fetchFullList, fetchListDetails, listCsv } from "@/lib/list-export";
+import { readTextSearch } from "@/lib/search-query";
+import { CHIP_LABEL } from "@/lib/search-parse";
 
 type StatusKey = "active" | "dormant" | "liquidation" | "dissolved";
 const REGIONS = ["London", "South East", "South West", "East of England", "West Midlands", "East Midlands", "Yorkshire & the Humber", "North West", "North East", "Scotland", "Wales", "Northern Ireland"];
@@ -53,13 +56,19 @@ const NL_EXAMPLES = ["AI companies in London", "care companies in Scotland", "ne
 const PAGE_SIZE = 40;
 const LOAD_MORE_CAP = 1000; // Companies House caps deep paging; stop here.
 
-interface Parsed {
-  keywords: string[];
-  sector?: string;
-  region?: string;
-  status: string[];
-  name?: string;
-  source: "rules" | "llm";
+/** What typed words set the filters to. No words: every active company. */
+function filtersFor(query: string) {
+  const t = readTextSearch(query);
+  const has = (s: StatusKey) => (query.trim() ? t.status.includes(s) : s === "active");
+  return {
+    name: t.name,
+    place: t.place ?? "",
+    sector: t.sector ?? "",
+    regions: (t.region ? { [t.region]: true } : {}) as Record<string, boolean>,
+    incWindow: t.incorporated ?? "any",
+    status: { active: has("active"), dormant: has("dormant"), dissolved: has("dissolved"), liquidation: has("liquidation") } as Record<StatusKey, boolean>,
+    chips: t.reading.chips,
+  };
 }
 
 function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
@@ -76,10 +85,15 @@ export function SearchScreen() {
   const params = useSearchParams();
   const query = params.get("q") ?? "";
 
-  const [status, setStatus] = useState<Record<StatusKey, boolean>>({ active: true, dormant: false, dissolved: false, liquidation: false });
-  const [regions, setRegions] = useState<Record<string, boolean>>({});
-  const [incWindow, setIncWindow] = useState("any");
-  const [sector, setSector] = useState("");
+  // The words in the URL (?q=, from either search box) set the filters; from
+  // there each filter can be changed by hand.
+  const [initial] = useState(() => filtersFor(query));
+  const [name, setName] = useState(initial.name);
+  const [place, setPlace] = useState(initial.place);
+  const [status, setStatus] = useState(initial.status);
+  const [regions, setRegions] = useState(initial.regions);
+  const [incWindow, setIncWindow] = useState<string>(initial.incWindow);
+  const [sector, setSector] = useState(initial.sector);
   const [sic, setSic] = useState("");
   const [ctype, setCtype] = useState("");
   const [sort, setSort] = useState("inc");
@@ -93,49 +107,44 @@ export function SearchScreen() {
   const [minNetWorth, setMinNetWorth] = useState("0");
   const [minTurnover, setMinTurnover] = useState("0");
   const [hasAccounts, setHasAccounts] = useState(false);
-  const [data, setData] = useState<{ total: number; results: EnrichedResult[]; live: boolean; cache?: boolean }>({ total: 0, results: [], live: true });
+  const [data, setData] = useState<{ total: number; results: EnrichedResult[]; live: boolean; cache?: boolean; about?: boolean }>({ total: 0, results: [], live: true });
   // "Deep" filters (filing status, owner nationality) enrich each candidate
   // live — answered by the register cache, not Companies House search directly.
   const deepMode = accountsOverdue || accountsDueSoon || confirmationDue || !!ownerNationality || minNetWorth !== "0" || minTurnover !== "0" || hasAccounts;
   const loadingMsg = deepMode ? "Checking the matching companies live…" : "Searching the register…";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [nl, setNl] = useState("");
-  const [parsed, setParsed] = useState<Parsed | null>(null);
-  const [nlLoading, setNlLoading] = useState(false);
+  const [nl, setNl] = useState(query);
+  const readAs = useMemo(() => filtersFor(query).chips, [query]);
 
-  // Plain-English search → fill the structured filters, then the fetch
-  // effect below re-queries the register with them.
-  async function runNL(phrase: string) {
+  function applyWords(words: string) {
+    const f = filtersFor(words);
+    setNl(words);
+    setName(f.name);
+    setPlace(f.place);
+    setSector(f.sector);
+    setRegions(f.regions);
+    setIncWindow(f.incWindow);
+    setStatus(f.status);
+    setSic("");
+    setCtype("");
+  }
+  // Applied while rendering, not in an effect, so a new query never first runs
+  // with the previous query's filters.
+  const [applied, setApplied] = useState(query);
+  if (applied !== query) {
+    setApplied(query);
+    applyWords(query);
+  }
+
+  function runNL(phrase: string) {
     const p = phrase.trim();
-    if (!p) return;
-    setNlLoading(true);
-    try {
-      const res = await fetch(`/api/parse?q=${encodeURIComponent(p)}`);
-      const { parsed: pq } = (await res.json()) as { parsed: Parsed | null };
-      if (!pq) return;
-      setParsed(pq);
-      setSector(pq.sector || "");
-      setSic("");
-      setCtype("");
-      setRegions(pq.region ? { [pq.region]: true } : {});
-      const st: Record<StatusKey, boolean> = { active: false, dormant: false, dissolved: false, liquidation: false };
-      if (pq.status.length) pq.status.forEach((s) => { if (s in st) st[s as StatusKey] = true; });
-      else st.active = true;
-      setStatus(st);
-      // With no explicit name or sector, fall back to a name search on the
-      // theme keywords so "AI companies" still returns something.
-      const text = pq.name || (!pq.sector ? (pq.keywords || []).join(" ") : "");
-      router.push(text ? `/app/companies?q=${encodeURIComponent(text)}` : "/app/companies");
-    } finally {
-      setNlLoading(false);
-    }
+    if (p === query) applyWords(p); // same words again: put their filters back
+    else router.push(p ? `/app/companies?q=${encodeURIComponent(p)}` : "/app/companies");
   }
 
   const activeStatuses = useMemo(() => (Object.keys(status) as StatusKey[]).filter((k) => status[k]), [status]);
   const activeRegions = useMemo(() => REGIONS.filter((r) => regions[r]), [regions]);
-  const [chips, setChips] = useState<string[]>(query ? [query] : []);
-  useEffect(() => setChips(query ? [query] : []), [query]);
 
   // server-side filters that re-fetch
   const sicKey = sic.trim();
@@ -145,7 +154,8 @@ export function SearchScreen() {
   // The query string for the current filters (shared by the search + load-more).
   const buildParams = useCallback(() => {
     const sp = new URLSearchParams();
-    if (query) sp.set("q", query);
+    if (name) sp.set("q", name);
+    if (place) sp.set("location", place);
     activeStatuses.forEach((s) => sp.append("status", s));
     if (incWindow !== "any") sp.set("incorporated", incWindow);
     if (sicKey) sp.append("sic", sicKey);
@@ -160,7 +170,7 @@ export function SearchScreen() {
     if (minTurnover !== "0") sp.set("minTurnover", minTurnover);
     if (hasAccounts) sp.set("hasAccounts", "1");
     return sp;
-  }, [query, activeStatuses, incWindow, sicKey, ctype, sector, activeRegions, accountsOverdue, accountsDueSoon, confirmationDue, ownerNationality, minNetWorth, minTurnover, hasAccounts]);
+  }, [name, place, activeStatuses, incWindow, sicKey, ctype, sector, activeRegions, accountsOverdue, accountsDueSoon, confirmationDue, ownerNationality, minNetWorth, minTurnover, hasAccounts]);
 
   useEffect(() => {
     let cancelled = false;
@@ -171,7 +181,7 @@ export function SearchScreen() {
       .then((d) => {
         if (cancelled) return;
         if (d.error) setError(d.error);
-        setData({ total: d.total ?? 0, results: d.results ?? [], live: d.live !== false, cache: !!d.cache });
+        setData({ total: d.total ?? 0, results: d.results ?? [], live: d.live !== false, cache: !!d.cache, about: !!d.about });
         setSelected(new Set()); // new search → reset selection + paging
         setPage(0);
       })
@@ -201,12 +211,17 @@ export function SearchScreen() {
   }
 
   // Region is filtered server-side now; just sort the returned rows.
-  const rows = useMemo(() => {
-    const r = [...data.results];
-    if (sort === "name") r.sort((a, b) => a.name.localeCompare(b.name));
-    else if (sort === "inc") r.sort((a, b) => (b.incorporated || "").localeCompare(a.incorporated || ""));
-    return r;
-  }, [data.results, sort]);
+  const sortRows = useCallback(
+    (list: EnrichedResult[]) => {
+      const r = [...list];
+      if (sort === "name") r.sort((a, b) => a.name.localeCompare(b.name));
+      else if (sort === "inc") r.sort((a, b) => (b.incorporated || "").localeCompare(a.incorporated || ""));
+      return r;
+    },
+    [sort]
+  );
+  const rows = useMemo(() => sortRows(data.results), [data.results, sortRows]);
+  const [exporting, setExporting] = useState(false);
 
   // Multi-select → bulk "Add to prospect list".
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -235,13 +250,31 @@ export function SearchScreen() {
     .filter((r) => selected.has(r.number))
     .map((r) => ({ number: r.number, name: r.name, sector: r.classification?.sector ?? null, region: r.region ?? null, score: null }));
 
-  function exportCsv() {
-    const csv = toCSV(
-      ["Company", "Number", "Incorporated", "Status", "Region", "SIC", "Industry"],
-      rows.map((c) => [c.name, c.number, c.incorporated ?? "", c.status, c.region ?? "", c.sicCodes[0] ?? "", c.classification?.sector ?? ""])
-    );
-    downloadCSV(`companiesiq-companies-${new Date().toISOString().slice(0, 10)}.csv`, csv);
-    toast(`Exported ${fmtNumber(rows.length)} compan${rows.length === 1 ? "y" : "ies"} to CSV`, { tone: "info" });
+  // Deep filters check a set number of companies, so what is loaded is the list.
+  const partial = !deepMode && data.results.length < data.total;
+  async function exportCsv() {
+    if (exporting || loading || !rows.length) return;
+    setExporting(true);
+    try {
+      let list = selected.size ? rows.filter((r) => selected.has(r.number)) : rows;
+      if (!selected.size && partial) {
+        const full = await fetchFullList(buildParams());
+        list = sortRows(full.results);
+        if (full.capped) {
+          toast(
+            `${full.about ? "About " : ""}${fmtNumber(full.total)} companies match. An export holds the first ${fmtNumber(full.results.length)}; narrow by region, age or SIC code to get the rest.`,
+            { tone: "info", duration: 9000 }
+          );
+        }
+      }
+      const details = await fetchListDetails(list.map((r) => r.number));
+      downloadCSV(`companiesiq-companies-${new Date().toISOString().slice(0, 10)}.csv`, listCsv(list, details));
+      toast(exportMessage(list.length, details.directors), { tone: "info", duration: 6000 });
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
+    } finally {
+      setExporting(false);
+    }
   }
 
   function reset() {
@@ -258,7 +291,9 @@ export function SearchScreen() {
     setMinTurnover("0");
     setHasAccounts(false);
     setOwnerNationality("");
-    setChips([]);
+    setName("");
+    setPlace("");
+    setNl("");
     router.push("/app/companies");
   }
 
@@ -324,38 +359,32 @@ export function SearchScreen() {
         >
           <Icon name="search" size={18} />
           <input placeholder="Search in plain English — “AI companies in London”" value={nl} onChange={(e) => setNl(e.target.value)} />
-          <Button variant="primary" type="submit" disabled={nlLoading}>
-            {nlLoading ? "…" : "Search"}
+          <Button variant="primary" type="submit">
+            Search
           </Button>
         </form>
         <div className="signal-chips" style={{ marginBottom: 12 }}>
           <span className="sort-label">Try</span>
           {NL_EXAMPLES.map((ex) => (
-            <button key={ex} type="button" className="signal-chip" style={{ cursor: "pointer" }} onClick={() => { setNl(ex); runNL(ex); }}>
+            <button key={ex} type="button" className="signal-chip" style={{ cursor: "pointer" }} onClick={() => runNL(ex)}>
               {ex}
             </button>
           ))}
         </div>
-        {parsed ? (
+        {readAs.length ? (
           <div className="nl-parsed">
-            <span className="nl-parsed__label">Interpreted as</span>
-            {parsed.sector ? <Badge tone="info">{parsed.sector}</Badge> : null}
-            {parsed.keywords.map((k) => (
-              <Badge key={k} tone="info">{k}</Badge>
+            <span className="nl-parsed__label">Read as</span>
+            {readAs.map((c) => (
+              <Badge key={`${c.kind}:${c.value}`} tone={c.kind === "place" || c.kind === "region" ? "pos" : c.kind === "status" ? "neutral" : "info"}>
+                {CHIP_LABEL[c.kind]}: {c.value}
+              </Badge>
             ))}
-            {parsed.region ? <Badge tone="pos">{parsed.region}</Badge> : null}
-            {parsed.status.map((s) => (
-              <Badge key={s} tone="neutral">{s}</Badge>
-            ))}
-            {!parsed.sector && !parsed.region && !parsed.status.length && !parsed.keywords.length ? <span className="muted">free-text name search</span> : null}
-            <Badge tone={parsed.source === "llm" ? "accent" : "neutral"} dot>
-              {parsed.source === "llm" ? "AI parsing" : "Rule-based"}
-            </Badge>
           </div>
         ) : null}
 
         <div className="results__bar">
           <div className="results__count">
+            {data.about ? "About " : ""}
             <span className="results__num mono">{fmtNumber(data.total)}</span> companies
             {query ? <span className="results__q"> for “{query}”</span> : null}
           </div>
@@ -376,9 +405,11 @@ export function SearchScreen() {
         </div>
 
         <div className="chips-row">
-          {chips.map((c) => (
-            <Tag key={c} onRemove={() => setChips((cs) => cs.filter((x) => x !== c))}>
-              {c}
+          {name ? <Tag onRemove={() => setName("")}>Name: {name}</Tag> : null}
+          {place ? <Tag onRemove={() => setPlace("")}>{place}</Tag> : null}
+          {activeRegions.map((r) => (
+            <Tag key={r} onRemove={() => setRegions((s) => ({ ...s, [r]: false }))}>
+              {r}
             </Tag>
           ))}
           {sector ? <Tag onRemove={() => setSector("")}>{sector}</Tag> : null}
@@ -514,8 +545,14 @@ export function SearchScreen() {
                   : `Load more · showing ${fmtNumber(data.results.length)} of ${fmtNumber(data.total)}`}
               </Button>
             ) : null}
-            <Button variant="secondary" onClick={exportCsv} iconLeft="download">
-              Export {fmtNumber(rows.length)} companies to CSV
+            <Button variant="secondary" onClick={exportCsv} iconLeft="download" disabled={exporting}>
+              {exporting
+                ? "Preparing the list…"
+                : selected.size
+                  ? `Export ${fmtNumber(selected.size)} selected to CSV`
+                  : partial
+                    ? "Export the full list to CSV"
+                    : `Export ${fmtNumber(rows.length)} companies to CSV`}
             </Button>
           </div>
         ) : null}

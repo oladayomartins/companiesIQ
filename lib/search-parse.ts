@@ -3,7 +3,7 @@
 // page shows under "Read as", and into the filters it actually runs.
 //
 // Deliberately client-safe and deterministic (lib/nl-search.ts is the
-// server-only, optionally-LLM version used by /api/parse). The point of the
+// server-only, optionally-LLM version used by /api/insights). The point of the
 // chips is that the user can SEE how their words were interpreted before
 // trusting the count, so the reading has to happen instantly as they type and
 // has to be the same reading the search executes. One parser, both jobs.
@@ -47,6 +47,7 @@ const PLACES: Record<string, string> = {
   york: "Yorkshire & the Humber",
   hull: "Yorkshire & the Humber",
   newcastle: "North East",
+  "newcastle upon tyne": "North East",
   sunderland: "North East",
   durham: "North East",
   nottingham: "East Midlands",
@@ -63,7 +64,7 @@ const PLACES: Record<string, string> = {
   southampton: "South East",
   portsmouth: "South East",
   oxford: "South East",
-  milton: "South East",
+  "milton keynes": "South East",
   cambridge: "East of England",
   norwich: "East of England",
   ipswich: "East of England",
@@ -77,6 +78,10 @@ const PLACES: Record<string, string> = {
   newport: "Wales",
   belfast: "Northern Ireland",
 };
+
+/** The region a town sits in, if it is one we know. */
+export const placeRegion = (town: string): string | undefined =>
+  Object.hasOwn(PLACES, town.toLowerCase()) ? PLACES[town.toLowerCase()] : undefined;
 
 // Everyday words for a sector, so people don't have to know our taxonomy.
 const SECTOR_WORDS_RAW: Record<string, string> = {
@@ -219,7 +224,7 @@ export function readQuery(q: string): ReadQuery {
   for (const word of Object.keys(PLACES).sort((a, b) => b.length - a.length)) {
     if (place) break;
     if (take(word)) {
-      place = titleCase(word);
+      place = word.split(" ").map((w) => (w === "upon" ? w : titleCase(w))).join(" ");
       region = region ?? PLACES[word];
       chips.push({ value: place, kind: "place" });
     }

@@ -24,6 +24,7 @@ interface Summary {
   sicCodes: number;
   active: number;
   new30: number;
+  about?: boolean;
 }
 
 const num = (n: number) => n.toLocaleString("en-GB");
@@ -42,6 +43,7 @@ export function MarketHeader({
   onNewest,
   onSave,
   onExport,
+  exporting,
 }: {
   query: string;
   intent: SearchIntent;
@@ -56,6 +58,7 @@ export function MarketHeader({
   onNewest: () => void;
   onSave: () => void;
   onExport: () => void;
+  exporting: boolean;
 }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -106,6 +109,7 @@ export function MarketHeader({
       {summary ? (
         <>
           <p className="mkt__stats">
+            {summary.about ? "About " : ""}
             <strong>{num(summary.active)}</strong> active {summary.active === 1 ? "company" : "companies"}
             <span className="mkt__sep">·</span>
             <strong>{num(summary.new30)}</strong> formed in the last 30 days
@@ -147,8 +151,8 @@ export function MarketHeader({
           Get new ones weekly
         </Button>
         {pro ? (
-          <Button variant="secondary" size="sm" iconLeft="download" onClick={onExport}>
-            Export these results
+          <Button variant="secondary" size="sm" iconLeft="download" onClick={onExport} disabled={exporting}>
+            {exporting ? "Preparing the list…" : "Export full list"}
           </Button>
         ) : (
           <Button href={upgradeHref} variant="secondary" size="sm" iconLeft="download" onClick={gated("export_market")}>

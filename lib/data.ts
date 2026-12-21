@@ -9,6 +9,7 @@ import "server-only";
 import type { Company, SearchResult, Officer, Filing, Charge, OfficerProfile, PSC } from "./types";
 import * as ch from "./companies-house";
 import { allSicCodesForSector } from "./sic";
+import { inTown } from "./town";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getCompanyFinancials } from "./enrichment/financials";
 
@@ -39,6 +40,9 @@ export interface ExploreParams extends ch.AdvancedSearchParams {
    *  Alerts read deeper: a term's rows arrive oldest first, so a short page
    *  silently misses the newest companies. */
   regionTermSize?: number;
+  /** Fail the search if any part of a region sweep fails, instead of returning
+   *  what was found. An export must not hand over a quietly shorter list. */
+  strict?: boolean;
 }
 
 // Region (ONS) isn't a Companies House search field, so we approximate it with
@@ -95,12 +99,13 @@ const REGION_TERM_SIZE = 100;
  */
 async function sweepRegions(
   regions: string[],
-  run: (location: string) => Promise<{ results: EnrichedResult[] }>
+  run: (location: string) => Promise<{ results: EnrichedResult[] }>,
+  strict = false
 ): Promise<EnrichedResult[]> {
   const terms = [...new Set(regions.flatMap(regionTerms))];
   const settled = await Promise.allSettled(terms.map(run));
   const ok = settled.filter((r): r is PromiseFulfilledResult<{ results: EnrichedResult[] }> => r.status === "fulfilled");
-  if (!ok.length) {
+  if (!ok.length || (strict && ok.length < terms.length)) {
     const failed = settled.find((r): r is PromiseRejectedResult => r.status === "rejected");
     throw failed?.reason ?? new Error("Region search failed");
   }
@@ -112,13 +117,80 @@ async function sweepRegions(
     .sort((a, b) => (b.incorporated ?? "").localeCompare(a.incorporated ?? ""));
 }
 
-export async function search(q: string, startIndex = 0, perPage = 40): Promise<{ total: number; results: EnrichedResult[]; live: boolean }> {
-  const r = q.trim() ? await ch.searchCompanies(q, { perPage, startIndex }) : await ch.advancedSearch({ size: perPage, startIndex });
+export async function search(
+  q: string,
+  startIndex = 0,
+  perPage = 40,
+  priority?: ch.AdvancedSearchParams["priority"]
+): Promise<{ total: number; results: EnrichedResult[]; live: boolean }> {
+  const r = q.trim() ? await ch.searchCompanies(q, { perPage, startIndex, priority }) : await ch.advancedSearch({ size: perPage, startIndex, priority });
   return { total: r.total, results: r.results, live: true };
 }
 
-export async function explore(params: ExploreParams): Promise<{ total: number; results: EnrichedResult[]; live: boolean; exact?: boolean }> {
+export interface ExploreResult {
+  total: number;
+  results: EnrichedResult[];
+  live: boolean;
+  /** The total is the register's, not a sample's. */
+  exact?: boolean;
+  /** Big towns: the total is scaled from the first 1,000 matches. */
+  about?: boolean;
+  /** Offsets run to here when paging; differs from `total` when `about`. */
+  scan?: number;
+}
+
+/** Matches read to check a town search, in one Companies House request. */
+const TOWN_READ = 1000;
+
+/**
+ * A town search, keeping only companies really in the town (see ./town). Up to
+ * 1,000 matches are read and checked, so the total and the pages are exact.
+ * Beyond that the total is scaled from those 1,000 and flagged `about`; pages
+ * are cut from the register's own order, so they can hold a few under `size`.
+ */
+async function searchTown(params: ExploreParams, location: string): Promise<ExploreResult> {
+  const keep = inTown(location, params.regions?.length ? params.regions : params.region ? [params.region] : []);
+  const size = params.size ?? 40;
+  const start = params.startIndex ?? 0;
+  const read = Math.max(TOWN_READ, size);
+  const first = await ch.advancedSearchAcross({ ...params, location, startIndex: 0, size: read });
+  const kept = first.results.filter(keep);
+  if (first.total <= read) return { total: kept.length, results: kept.slice(start, start + size), live: true, exact: true };
+  // An estimate, so to the nearest ten: "about 1,130", not "about 1,129".
+  const share = kept.length / Math.max(1, first.results.length);
+  const total = share === 1 ? first.total : Math.round((first.total * share) / 10) * 10;
+  const rows =
+    start + size <= read
+      ? first.results.slice(start, start + size)
+      : (await ch.advancedSearchAcross({ ...params, location, startIndex: start, size })).results;
+  return {
+    total,
+    results: rows.filter(keep),
+    live: true,
+    exact: true,
+    about: true,
+    scan: first.total,
+  };
+}
+
+export async function explore(params: ExploreParams): Promise<ExploreResult> {
   const regions = params.regions?.length ? params.regions : params.region ? [params.region] : [];
+
+  // A sector plus explicit SIC codes is just the codes inside that sector, and a
+  // town is something Companies House filters itself. Both used to fall through
+  // to a sample of 100 rows below, so the count and the list stopped there.
+  if (params.sectorBySic && params.sector && params.sicCodes?.length) {
+    const inSector = new Set(allSicCodesForSector(params.sector));
+    const sicCodes = params.sicCodes.filter((c) => inSector.has(c));
+    if (!sicCodes.length) return { total: 0, results: [], live: true, exact: true };
+    return explore({ ...params, sicCodes, sector: undefined });
+  }
+  if (params.sectorBySic && params.location) {
+    const sicCodes = params.sector ? allSicCodesForSector(params.sector) : params.sicCodes;
+    if (!params.sector || sicCodes?.length) {
+      return searchTown({ ...params, sicCodes }, params.location);
+    }
+  }
 
   // Sector as SIC codes: Companies House filters and counts it, so the total is
   // real. Only a region post-filter (abstract English regions) makes it a sample.
@@ -136,7 +208,8 @@ export async function explore(params: ExploreParams): Promise<{ total: number; r
         return { total: r.total, results, live: true, exact: true };
       }
       const inRegion = await sweepRegions(regions, (location) =>
-        ch.advancedSearchAcross({ ...params, sicCodes, location, startIndex: 0, size: params.regionTermSize ?? REGION_TERM_SIZE })
+        ch.advancedSearchAcross({ ...params, sicCodes, location, startIndex: 0, size: params.regionTermSize ?? REGION_TERM_SIZE }),
+        params.strict
       );
       const start = params.startIndex ?? 0;
       return { total: inRegion.length, results: inRegion.slice(start, start + (params.size ?? 40)), live: true, exact: false };
@@ -165,7 +238,7 @@ export async function explore(params: ExploreParams): Promise<{ total: number; r
   const base: ch.AdvancedSearchParams = { ...params, startIndex: 0, size: params.regionTermSize ?? REGION_TERM_SIZE };
   let results: EnrichedResult[];
   if (regions.length && !base.location) {
-    results = await sweepRegions(regions, (location) => ch.advancedSearch({ ...base, location }));
+    results = await sweepRegions(regions, (location) => ch.advancedSearch({ ...base, location }), params.strict);
   } else {
     results = (await ch.advancedSearch(base)).results;
     if (regions.length) results = results.filter((x) => x.region && regions.includes(x.region));
