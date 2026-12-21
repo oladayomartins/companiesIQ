@@ -17,7 +17,7 @@ import type { CompanyFinancials } from "./financials-types";
 import { parseIxbrlConcepts } from "./ixbrl-parse";
 
 const SOURCE = "Companies House filed accounts (iXBRL)";
-const FIN_TTL_MS = 120 * 86_400_000; // accounts are annual — long cache TTL
+export const FIN_TTL_MS = 120 * 86_400_000; // accounts are annual — long cache TTL
 
 export function isFinancialsConfigured(): boolean {
   return !!process.env.COMPANIES_HOUSE_API_KEY;
@@ -65,7 +65,7 @@ const notAssessed = (n: string): CompanyFinancials => ({
  * (429, 5xx, timeout, network), so `financials` says nothing about the company
  * and must not be cached: a cached row is trusted for FIN_TTL_MS.
  */
-interface LiveCheck {
+export interface LiveCheck {
   financials: CompanyFinancials;
   temporary: boolean;
 }
@@ -152,7 +152,7 @@ async function writeCache(number: string, f: CompanyFinancials, name?: string): 
 }
 
 /** Cache-first check. Only a genuine answer is written to the cache. */
-async function checkFinancials(number: string, name?: string): Promise<LiveCheck> {
+export async function checkFinancials(number: string, name?: string): Promise<LiveCheck> {
   const cached = await readCache(number);
   if (cached) return { financials: cached, temporary: false };
   const live = await fetchLiveFinancials(number);

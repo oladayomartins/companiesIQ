@@ -505,6 +505,9 @@
   font-size: var(--text-xs); color: var(--text-muted); line-height: 1.45;
   background: var(--surface-sunken); border: 1px solid var(--border-hair); border-radius: var(--radius-md); }
 .cache-note svg { flex-shrink: 0; margin-top: 1px; color: var(--text-faint); }
+.check-progress { flex-wrap: wrap; align-items: center; }
+.check-progress > span:first-of-type { flex: 1 1 260px; }
+.check-progress__do { display: inline-flex; gap: 6px; }
 .cell-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 
 /* ── Toasts (global action feedback) ────────────────────────────── */

@@ -44,6 +44,7 @@ export function MarketHeader({
   onSave,
   onExport,
   exporting,
+  exportLabel = "Export full list",
 }: {
   query: string;
   intent: SearchIntent;
@@ -59,6 +60,8 @@ export function MarketHeader({
   onSave: () => void;
   onExport: () => void;
   exporting: boolean;
+  /** What the export holds, when that isn't the whole market. */
+  exportLabel?: string;
 }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -152,7 +155,7 @@ export function MarketHeader({
         </Button>
         {pro ? (
           <Button variant="secondary" size="sm" iconLeft="download" onClick={onExport} disabled={exporting}>
-            {exporting ? "Preparing the list…" : "Export full list"}
+            {exporting ? "Preparing the list…" : exportLabel}
           </Button>
         ) : (
           <Button href={upgradeHref} variant="secondary" size="sm" iconLeft="download" onClick={gated("export_market")}>
