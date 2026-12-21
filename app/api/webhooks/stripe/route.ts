@@ -7,7 +7,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { markPurchased, recordFunnelEvent } from "@/lib/leads";
-import { upsertSubscription, planForPriceId } from "@/lib/subscriptions";
+import { upsertSubscription, planForPriceId, getSubscriptionState } from "@/lib/subscriptions";
+import { shouldApply } from "@/lib/subscription-rules";
 import { setProfileNameIfEmpty } from "@/lib/profile";
 import { sendGa4Purchase, isGaServerPurchaseEnabled } from "@/lib/ga-mp";
 import { recordGrowthEvent } from "@/lib/growth/events";
@@ -41,11 +42,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Signature verification failed: ${e instanceof Error ? e.message : "unknown"}` }, { status: 400 });
   }
 
+  try {
+    return await handleEvent(stripe, event);
+  } catch (e) {
+    // 5xx makes Stripe retry (for up to three days), so a brief database fault
+    // delays access instead of losing it.
+    console.error(`[stripe] ${event.type} ${event.id} failed, Stripe will retry`, e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "Could not process the event." }, { status: 500 });
+  }
+}
+
+async function handleEvent(stripe: Stripe, event: Stripe.Event): Promise<NextResponse> {
   // --- Subscription lifecycle (CompaniesIQ plans) ---
   if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
-    const sub = event.data.object as Stripe.Subscription;
-    const userId = sub.metadata?.user_id;
+    const sent = event.data.object as Stripe.Subscription;
+    const userId = sent.metadata?.user_id;
     if (userId) {
+      // Events can arrive late or out of order (retries do), so act on the
+      // subscription as it stands now, not as it was when the event was made.
+      const sub = await stripe.subscriptions.retrieve(sent.id).catch(() => sent);
+      // One row per user: an old subscription ending must not overwrite the
+      // newer one they are paying for.
+      if (!shouldApply(await getSubscriptionState(userId), { status: sub.status, subscriptionId: sub.id })) {
+        return NextResponse.json({ received: true, ignored: "not the current subscription" });
+      }
       const plan = planForPriceId(sub.items.data[0]?.price?.id) ?? sub.metadata?.plan ?? "analyst";
       const status = event.type === "customer.subscription.deleted" ? "canceled" : sub.status;
       await upsertSubscription({

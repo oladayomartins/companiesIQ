@@ -132,7 +132,12 @@ export function PricingScreen() {
         window.location.href = `/sign-in?next=${encodeURIComponent(resume)}`;
         return;
       }
-      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string; planChange?: boolean };
+      if (data.url && data.planChange) {
+        // Existing subscriber: Stripe's confirm page, not a new checkout.
+        window.location.href = data.url;
+        return;
+      }
       if (data.url) {
         // This page never fired begin_checkout, so GA's checkout step only
         // counted in-app upgrades.

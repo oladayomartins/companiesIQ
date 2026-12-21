@@ -10,7 +10,7 @@ const src = readFileSync(new URL("../lib/agent-telemetry.ts", import.meta.url), 
 const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const file = join(mkdtempSync(join(tmpdir(), "agent-tel-")), "agent-telemetry.mjs");
 writeFileSync(file, js);
-const { classifyAgent, AgentCounter } = await import(file);
+const { classifyAgent, AgentCounter, crawlerMustWait, CRAWLER_RESERVE } = await import(file);
 
 test("known crawlers by name", () => {
   const cases = {
@@ -52,4 +52,16 @@ test("one line a minute with counts per agent", () => {
   assert.equal(lines.length, 1);
   assert.equal(lines[0].requests, 6);
   assert.deepEqual(lines[0].agents, { Googlebot: 5, AhrefsBot: 1 });
+});
+
+test("crawlers give way when the budget is low; people and search engines never do", () => {
+  const chrome = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+  const inApp = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 300.0";
+  const google = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+  const crawler = "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0)";
+  assert.equal(crawlerMustWait(crawler, CRAWLER_RESERVE), true);
+  assert.equal(crawlerMustWait("python-requests/2.31.0", 0), true);
+  assert.equal(crawlerMustWait(crawler, CRAWLER_RESERVE + 1), false);
+  assert.equal(crawlerMustWait(crawler, null), false);
+  for (const ua of [chrome, inApp, google, "", null]) assert.equal(crawlerMustWait(ua, 0), false, String(ua));
 });

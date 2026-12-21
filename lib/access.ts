@@ -11,7 +11,7 @@
 import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { isAdmin, isPartner } from "@/lib/admin";
+import { isAdmin, isAdminEmail, isPartner, isPartnerEmail } from "@/lib/admin";
 import { planById, type Plan, type PlanId } from "@/lib/subscription";
 
 const ACTIVE_STATUSES = new Set(["active", "trialing"]);
@@ -30,6 +30,29 @@ export async function getUserPlanById(userId: string): Promise<string> {
   } catch {
     return "free";
   }
+}
+
+/**
+ * What a scheduled job may do for a user, and where to email them. The jobs have
+ * no session, so the address comes from the auth record — never from
+ * public.profiles, which users can edit (a borrowed admin address there would
+ * otherwise read as a comped account).
+ *
+ * Throws when the lookup itself fails: "we couldn't check" must not be treated
+ * as "not subscribed", or a database blip silently drops a paying customer.
+ */
+export async function planForJob(userId: string): Promise<{ email: string | null; caps: Plan["caps"]; paid: boolean }> {
+  const admin = getSupabaseAdmin();
+  if (!admin) throw new Error("Supabase service role is not configured.");
+  const [{ data: auth, error: authError }, { data: sub, error: subError }] = await Promise.all([
+    admin.auth.admin.getUserById(userId),
+    admin.from("subscriptions").select("plan,status").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (authError || subError) throw new Error("Could not check the account's plan.");
+  const email = auth.user?.email ?? null;
+  const comped = isAdminEmail(email) || isPartnerEmail(email);
+  const plan = comped ? "enterprise" : sub && ACTIVE_STATUSES.has(sub.status) ? sub.plan : "free";
+  return { email, caps: planById(plan as PlanId).caps, paid: plan !== "free" };
 }
 
 /** The user's plan ("free" if none active). */

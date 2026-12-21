@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer, getCurrentUser, isSupabaseConfigured } from "@/lib/supabase/server";
 import { canUseAlerts } from "@/lib/access";
+import { parseAlertInput } from "@/lib/alerts";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,11 @@ export async function GET() {
     console.error("alerts list failed", error);
     return NextResponse.json({ configured: true, authed: true, alerts: [], error: "Could not load alerts." });
   }
-  return NextResponse.json({ configured: true, authed: true, alerts: data });
+  return NextResponse.json({ configured: true, authed: true, alerts: data, email: user.email ?? null });
 }
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   if (!isSupabaseConfigured()) return NextResponse.json({ configured: false }, { status: 200 });
   const supabase = await getSupabaseServer();
   const user = await getCurrentUser();
@@ -31,17 +32,20 @@ export async function POST(req: NextRequest) {
   if (!(await canUseAlerts(user))) {
     return NextResponse.json({ error: "Alerts are available on the Team and Enterprise plans." }, { status: 403 });
   }
+  const parsed = parseAlertInput(body);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const { rule } = parsed;
   const { data, error } = await supabase
     .from("alerts")
     .insert({
       user_id: user.id,
-      name: body.name,
-      sector: body.sector ?? null,
-      sic: body.sic ?? null,
-      region: body.region ?? null,
-      status: body.status ?? [],
-      channel: body.channel ?? "webhook",
-      destination: body.destination ?? "",
+      name: rule.name,
+      sector: rule.sector ?? null,
+      sic: rule.sic ?? null,
+      region: rule.region ?? null,
+      status: rule.status,
+      channel: rule.channel,
+      destination: rule.destination,
       active: true,
     })
     .select()

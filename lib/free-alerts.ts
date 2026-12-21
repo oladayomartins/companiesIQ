@@ -14,6 +14,7 @@ import { isoDaysAgo } from "@/lib/companies-house";
 import { deriveIdentity } from "@/lib/identity";
 import { alertScopeLabel } from "@/lib/alert-options";
 import { SITE_URL } from "@/lib/site";
+import { sendProductEmail } from "@/lib/send-email";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FROM_LABEL = "Market data from Companies House, ONS & Nomis · CompaniesIQ";
@@ -32,26 +33,6 @@ export interface Subscriber {
   token: string;
   status: string;
   last_sent_at: string | null;
-}
-
-// ---- Resend send (graceful) ----
-async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.ALERTS_FROM_EMAIL;
-  if (!key || !from) {
-    console.log(`[free-alert] email to ${to} — "${subject}" logged (set RESEND_API_KEY + ALERTS_FROM_EMAIL to send)`);
-    return false;
-  }
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, subject, html }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
 }
 
 // ---- Email templates (on-brand, inline styles) ----
@@ -89,7 +70,7 @@ function welcomeHtml(greeting: string, scope: string): string {
   );
 }
 
-function digestHtml(greeting: string, scope: string, rows: { number: string; name: string; sub: string }[], token: string): string {
+function digestHtml(greeting: string, scope: string, rows: { number: string; name: string; sub: string }[], total: number, token: string): string {
   const items = rows
     .map(
       (r) => `<tr><td style="padding:12px 0;border-bottom:1px solid #F0E9DD">
@@ -99,8 +80,8 @@ function digestHtml(greeting: string, scope: string, rows: { number: string; nam
     )
     .join("");
   return shell(
-    `<h1 style="margin:0 0 6px;font-family:Georgia,serif;font-size:23px;color:#1C1815">${rows.length} new ${rows.length === 1 ? "company" : "companies"} this week</h1>
-     <p style="margin:0 0 18px;font-family:Arial,sans-serif;font-size:14px;color:#57514A">${esc(greeting)} — here are the latest <strong>${esc(scope)}</strong> on the register.</p>
+    `<h1 style="margin:0 0 6px;font-family:Georgia,serif;font-size:23px;color:#1C1815">${total.toLocaleString("en-GB")} new ${total === 1 ? "company" : "companies"} this week</h1>
+     <p style="margin:0 0 18px;font-family:Arial,sans-serif;font-size:14px;color:#57514A">${esc(greeting)} — here are ${total > rows.length ? `${rows.length} of the` : "the"} <strong>${esc(scope)}</strong> added to the register.</p>
      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>
      <p style="margin:22px 0 0"><a href="${SITE_URL}/search" style="background:#D9531F;color:#fff;padding:11px 18px;border-radius:9px;text-decoration:none;font-family:Arial,sans-serif;font-size:14px;font-weight:600">Search all new companies →</a></p>`,
     token,
@@ -150,7 +131,7 @@ export async function subscribeFreeAlert(input: SubscribeInput): Promise<{ ok: b
   }
 
   // Welcome email (also serves as the opt-in confirmation). Best-effort.
-  await sendEmail(email, "You’re subscribed to CompaniesIQ new-company alerts", welcomeHtml(id.greeting, scope)).catch(() => false);
+  await sendProductEmail("free-alert welcome", email, "You’re subscribed to CompaniesIQ new-company alerts", welcomeHtml(id.greeting, scope));
   void token;
   return { ok: true };
 }
@@ -165,65 +146,98 @@ export async function unsubscribeByToken(token: string): Promise<boolean> {
 async function getActiveSubscribers(): Promise<Subscriber[]> {
   const admin = getSupabaseAdmin();
   if (!admin) return [];
-  const { data } = await admin.from("alert_subscribers").select("*").eq("status", "active");
+  const { data, error } = await admin.from("alert_subscribers").select("*").eq("status", "active");
+  if (error) throw new Error("Could not load subscribers.");
   return (data ?? []) as Subscriber[];
 }
 
 // ---- Weekly digest ----
-/** New (last `days`) companies for a sector/region scope. Deduped, capped. */
+/** New (last `days`) companies for a sector/region scope: the real total, and
+ *  the newest `limit`. Companies House returns oldest first, so read a full
+ *  page and sort, rather than showing week-old companies as the latest. */
 async function newCompaniesFor(sector: string, region: string, days = 7, limit = 10) {
-  const { results } = await explore({
+  const { total, results } = await explore({
     sector: sector || undefined,
+    // Every SIC code in the sector, not whichever of 100 sampled companies
+    // happened to be in it.
+    sectorBySic: true,
     region: region || undefined,
     incorporatedFrom: isoDaysAgo(days),
     incorporatedTo: isoDaysAgo(0),
     status: ["active"],
-    size: 40,
+    size: 1000,
+    regionTermSize: 1000,
   });
-  return results.slice(0, limit).map((r) => ({
-    number: r.number,
-    name: r.name,
-    sub: [r.classification?.sector, r.locality || r.region, r.incorporated ? `formed ${r.incorporated}` : null]
-      .filter(Boolean)
-      .join(" · "),
-  }));
+  const rows = [...results]
+    .sort((a, b) => (b.incorporated ?? "").localeCompare(a.incorporated ?? ""))
+    .slice(0, limit)
+    .map((r) => ({
+      number: r.number,
+      name: r.name,
+      sub: [r.classification?.sector, r.locality || r.region, r.incorporated ? `formed ${r.incorporated}` : null]
+        .filter(Boolean)
+        .join(" · "),
+    }));
+  return { total: Math.max(total, rows.length), rows };
 }
+
+export interface DigestRun {
+  subscribers: number;
+  scopes: number;
+  sent: number;
+  /** Already sent this week, so a re-run after a failure doesn't repeat them. */
+  skipped: number;
+  /** Subscribers who should have had an email and didn't. */
+  failed: number;
+}
+
+const RESEND_AFTER_MS = 5 * 86_400_000;
 
 /**
  * Send the weekly digest to every active subscriber. Groups by (sector, region)
- * so the Companies House query runs once per distinct scope. Best-effort per
- * recipient; returns counts. Called by the cron route.
+ * so the Companies House query runs once per distinct scope. One failure never
+ * stops the rest; every failure is counted and logged. Called by the cron route.
  */
-export async function runFreeAlertDigest(): Promise<{ subscribers: number; sent: number; scopes: number }> {
+export async function runFreeAlertDigest(): Promise<DigestRun> {
   const subs = await getActiveSubscribers();
-  if (!subs.length) return { subscribers: 0, sent: 0, scopes: 0 };
+  const due = subs.filter((s) => !s.last_sent_at || Date.now() - Date.parse(s.last_sent_at) > RESEND_AFTER_MS);
+  const run: DigestRun = { subscribers: subs.length, scopes: 0, sent: 0, skipped: subs.length - due.length, failed: 0 };
 
   const byScope = new Map<string, Subscriber[]>();
-  for (const s of subs) {
+  for (const s of due) {
     const key = `${s.sector}||${s.region}`;
     (byScope.get(key) ?? byScope.set(key, []).get(key)!).push(s);
   }
+  run.scopes = byScope.size;
 
   const admin = getSupabaseAdmin();
-  let sent = 0;
   for (const [key, group] of byScope) {
     const [sector, region] = key.split("||");
-    let rows: { number: string; name: string; sub: string }[] = [];
-    try {
-      rows = await newCompaniesFor(sector, region);
-    } catch {
-      continue; // register busy — skip this scope this run
-    }
-    if (!rows.length) continue; // nothing new → don't send an empty email
     const scope = alertScopeLabel(sector, region);
+    let found: Awaited<ReturnType<typeof newCompaniesFor>>;
+    try {
+      found = await newCompaniesFor(sector, region);
+    } catch (e) {
+      run.failed += group.length;
+      console.error(`[free-alert] search failed for "${scope}"`, e instanceof Error ? e.message : e);
+      continue;
+    }
+    if (!found.rows.length) continue; // nothing new → don't send an empty email
     for (const s of group) {
       const greeting = deriveIdentity(s.email, { firstName: s.first_name, company: s.company }).greeting;
-      const ok = await sendEmail(s.email, `${rows.length} new ${scope} this week`, digestHtml(greeting, scope, rows, s.token));
-      if (ok) {
-        sent++;
-        if (admin) await admin.from("alert_subscribers").update({ last_sent_at: new Date().toISOString() }).eq("id", s.id);
+      // Without a sector the scope already reads "new companies in …".
+      const subject = `${found.total.toLocaleString("en-GB")} ${sector ? "new " : ""}${scope} this week`;
+      const r = await sendProductEmail("free-alert digest", s.email, subject, digestHtml(greeting, scope, found.rows, found.total, s.token));
+      if (!r.ok) {
+        run.failed++;
+        continue;
+      }
+      run.sent++;
+      if (admin) {
+        const { error } = await admin.from("alert_subscribers").update({ last_sent_at: new Date().toISOString() }).eq("id", s.id);
+        if (error) console.error("[free-alert] sent but last_sent_at not saved", error.message);
       }
     }
   }
-  return { subscribers: subs.length, sent, scopes: byScope.size };
+  return run;
 }

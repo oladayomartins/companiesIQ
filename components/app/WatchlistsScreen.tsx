@@ -14,7 +14,11 @@ export function WatchlistsScreen({ companies }: { companies: WatchedCompany[] })
   async function unwatch(number: string) {
     setBusy(number);
     try {
-      await fetch(`/api/watch?number=${encodeURIComponent(number)}`, { method: "DELETE" });
+      const r = await fetch(`/api/watch?number=${encodeURIComponent(number)}`, { method: "DELETE" }).catch(() => null);
+      if (!r?.ok) {
+        toast("Couldn't remove it — try again.", { tone: "error" });
+        return;
+      }
       toast("Removed from watchlist", { tone: "info" });
       router.refresh();
     } finally {
@@ -35,6 +39,10 @@ export function WatchlistsScreen({ companies }: { companies: WatchedCompany[] })
           </Badge>
         ) : null}
       </div>
+
+      <p className="muted" style={{ marginBottom: 16 }}>
+        We check these companies once a day and email you when something new is filed: directors, charges, accounts, address, ownership or status.
+      </p>
 
       <Card variant="flat">
         <CardBody flush>

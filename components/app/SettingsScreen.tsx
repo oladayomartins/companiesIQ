@@ -55,8 +55,9 @@ export function SettingsScreen({ email, fullName, billing, comped = false }: { e
         return;
       }
     } catch {
-      /* ignore */
+      /* reported below */
     }
+    toast("Couldn't open billing. Try again, or email support@companiesiq.co.uk.", { tone: "error" });
     setBusy(null);
   }
   async function signOut() {

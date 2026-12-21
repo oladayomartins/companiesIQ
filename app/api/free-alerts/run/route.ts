@@ -15,7 +15,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await runFreeAlertDigest();
-    return NextResponse.json({ ok: true, ...result });
+    // A run that failed anyone is a failed run: Vercel then shows it as one.
+    return NextResponse.json({ ok: result.failed === 0, ...result }, { status: result.failed ? 502 : 200 });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Digest failed." }, { status: 502 });
   }

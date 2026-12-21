@@ -99,6 +99,15 @@ export function canAffordLow(cost: number): boolean {
   return false;
 }
 
+/** For batch jobs: wait until low-priority work may start, up to `maxMs`.
+ *  False if the budget won't be back in time. */
+export async function waitForLow(maxMs: number): Promise<boolean> {
+  const wait = quota.waitMsForLow();
+  if (wait > maxMs) return false;
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  return true;
+}
+
 /** Requests countCompaniesAcross will make for these params (one per SIC chunk). */
 export function requestsFor(params: AdvancedSearchParams): number {
   return (params.sicCodes ?? []).length ? chunkSicCodes({ ...params, size: 1 }).length : 1;
@@ -594,6 +603,7 @@ interface CHOfficerSearch {
 // Filing history
 // ---------------------------------------------------------------
 interface CHFilingItem {
+  transaction_id?: string;
   date?: string;
   type?: string;
   category?: string;
@@ -617,9 +627,18 @@ const FILING_DESCRIPTIONS: Record<string, string> = {
   "create-charge": "Charge registered",
 };
 
-export async function getFilingHistory(number: string): Promise<Filing[]> {
-  const data = await chFetch<CHFilings>(`/company/${encodeURIComponent(number)}/filing-history?items_per_page=25`);
+/** `fresh`: for the daily monitoring job — low priority, and never from the
+ *  shared cache, which serves a stale copy first and would make every change
+ *  email a day late. */
+export async function getFilingHistory(number: string, opts: { fresh?: boolean } = {}): Promise<Filing[]> {
+  const data = await chFetch<CHFilings>(
+    `/company/${encodeURIComponent(number)}/filing-history?items_per_page=25`,
+    undefined,
+    opts.fresh ? "low" : "high",
+    opts.fresh ? 0 : undefined
+  );
   return (data.items || []).map((f) => ({
+    id: f.transaction_id,
     date: f.date || "",
     type: (f.type || f.category || "").toUpperCase().slice(0, 6) || "FILING",
     label: f.description ? FILING_DESCRIPTIONS[f.description] || prettyDescription(f.description) : f.category || "Filing",

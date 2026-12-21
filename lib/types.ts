@@ -92,6 +92,7 @@ export interface OfficerProfile {
 }
 
 export interface Filing {
+  id?: string; // Companies House transaction id, unique per filing
   date: string;
   type: string; // CH category code, e.g. "AA", "CS01"
   label: string;

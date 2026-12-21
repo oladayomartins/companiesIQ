@@ -21,7 +21,9 @@ export function WatchButton({ companyNumber, initialWatched = false }: { company
         toast(next ? "Added to your watchlist" : "Removed from watchlist", { tone: next ? "success" : "info" });
       } else {
         setWatched(!next); // rollback
-        toast("Couldn't update your watchlist — try again.", { tone: "error" });
+        // The server says why (plan, or list full); "try again" would be wrong for those.
+        const d = (await r.json().catch(() => ({}))) as { error?: string; limit?: boolean };
+        toast((d.limit && d.error) || "Couldn't update your watchlist — try again.", { tone: "error" });
       }
     } catch {
       setWatched(!next);
