@@ -10,7 +10,7 @@ const src = readFileSync(new URL("../lib/agent-telemetry.ts", import.meta.url), 
 const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const file = join(mkdtempSync(join(tmpdir(), "agent-tel-")), "agent-telemetry.mjs");
 writeFileSync(file, js);
-const { classifyAgent, AgentCounter, crawlerMustWait, CRAWLER_RESERVE } = await import(file);
+const { classifyAgent, AgentCounter, classifyVisitor, mustWait, CRAWLER_RESERVE, COLD_RESERVE } = await import(file);
 
 test("known crawlers by name", () => {
   const cases = {
@@ -44,24 +44,69 @@ test("one line a minute with counts per agent", () => {
   let t = 0;
   const lines = [];
   const c = new AgentCounter({ instance: "x" }, (l) => lines.push(JSON.parse(l.replace("[ch-agents] ", ""))), () => t);
-  for (let i = 0; i < 5; i++) c.record("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)");
-  c.record("Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)");
+  for (let i = 0; i < 5; i++) c.record(classifyAgent("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"));
+  c.record(classifyAgent("Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)"));
   assert.equal(lines.length, 0);
   t += 61_000;
-  c.record("curl/8.4.0");
+  c.record(classifyAgent("curl/8.4.0"));
   assert.equal(lines.length, 1);
   assert.equal(lines[0].requests, 6);
+  assert.equal(lines[0].held, 0);
   assert.deepEqual(lines[0].agents, { Googlebot: 5, AhrefsBot: 1 });
 });
 
-test("crawlers give way when the budget is low; people and search engines never do", () => {
-  const chrome = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
-  const inApp = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 300.0";
-  const google = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
-  const crawler = "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0)";
-  assert.equal(crawlerMustWait(crawler, CRAWLER_RESERVE), true);
-  assert.equal(crawlerMustWait("python-requests/2.31.0", 0), true);
-  assert.equal(crawlerMustWait(crawler, CRAWLER_RESERVE + 1), false);
-  assert.equal(crawlerMustWait(crawler, null), false);
-  for (const ua of [chrome, inApp, google, "", null]) assert.equal(crawlerMustWait(ua, 0), false, String(ua));
+const CHROME = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+const SAFARI15 = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Safari/605.1.15";
+const IN_APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 300.0";
+const visit = (h, o = {}) => classifyVisitor((n) => h[n] ?? null, { signedIn: false, returning: false, ...o });
+const nav = { "sec-fetch-mode": "navigate", "accept-language": "en-GB" };
+
+test("customers and people never wait, even with nothing left", () => {
+  const people = [
+    visit({ "user-agent": CHROME }, { signedIn: true }),
+    visit({ "user-agent": CHROME, ...nav, referer: "https://www.google.com/" }),
+    visit({ "user-agent": CHROME, ...nav }, { returning: true }),
+    visit({ "user-agent": SAFARI15, "accept-language": "en-GB", referer: "https://www.google.com/" }),
+    visit({ "user-agent": IN_APP, referer: "https://l.instagram.com/" }),
+  ];
+  assert.deepEqual(people.map((v) => v.tier), ["customer", "person", "person", "person", "person"]);
+  for (const v of people) assert.equal(mustWait(v.tier, 0), false);
+});
+
+test("search engines and pages opened by ChatGPT never wait", () => {
+  for (const ua of ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "Mozilla/5.0 (compatible; bingbot/2.0)", "ChatGPT-User/1.0"]) {
+    const v = visit({ "user-agent": ua });
+    assert.equal(v.tier, "search", ua);
+    assert.equal(mustWait(v.tier, 0), false);
+  }
+});
+
+test("a script wearing a browser's user agent is treated as a crawler", () => {
+  assert.deepEqual(visit({ "user-agent": CHROME, "accept-language": "en" }), { tier: "crawler", label: "browser:disguised" });
+  assert.equal(visit({ "user-agent": SAFARI15 }).tier, "crawler");
+  // A referer or cookie doesn't excuse missing browser headers.
+  assert.equal(visit({ "user-agent": CHROME, referer: "https://www.google.com/" }, { returning: true }).tier, "crawler");
+  // An older Safari is a real browser without Sec-Fetch.
+  assert.equal(visit({ "user-agent": SAFARI15, "accept-language": "en-GB" }).tier, "cold");
+});
+
+test("crawlers wait first, then anonymous one-off visits", () => {
+  const crawler = visit({ "user-agent": "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0)" });
+  const cold = visit({ "user-agent": CHROME, ...nav });
+  assert.equal(crawler.tier, "crawler");
+  assert.equal(visit({ "user-agent": "python-requests/2.31.0" }).tier, "crawler");
+  assert.equal(visit({}).tier, "crawler");
+  assert.deepEqual(cold, { tier: "cold", label: "browser:cold" });
+  assert.equal(visit({ "user-agent": "Slackbot-LinkExpanding 1.0" }).tier, "cold");
+  assert.equal(mustWait("crawler", CRAWLER_RESERVE + 1), false);
+  assert.equal(mustWait("crawler", CRAWLER_RESERVE), true);
+  assert.equal(mustWait("cold", CRAWLER_RESERVE), false);
+  assert.equal(mustWait("cold", COLD_RESERVE), true);
+  assert.equal(mustWait("crawler", null), false);
+});
+
+test("crawlers wait before the dashboard's background work does", async () => {
+  const q = readFileSync(new URL("../lib/ch-quota.ts", import.meta.url), "utf8");
+  const low = Number(q.match(/v <= 600 \? v : (\d+)/)[1]);
+  assert.ok(CRAWLER_RESERVE > low && low > COLD_RESERVE);
 });
