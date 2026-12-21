@@ -114,7 +114,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "Is CompaniesIQ free?",
-    `There is a free plan with no time limit and no card: search the whole register, view public company profiles, browse sector, market and city data, and get a weekly email of newly registered companies. Paid plans add full intelligence reports, filing history, watchlists, alerts, verified contact discovery, CSV export and API access. Analyst is £${analyst.monthly} per user per month (£${analyst.annual} per month billed annually).`,
+    `There is a free plan with no time limit and no card: search the whole register, view public company profiles, browse sector, market and city data, and get a weekly email of newly registered companies. Paid plans add full intelligence reports, filing history, daily emails of new companies in saved markets, watchlists, alerts, verified contact discovery, CSV export and API access. Analyst is £${analyst.monthly} per user per month (£${analyst.annual} per month billed annually).`,
   ],
   [
     "Where does CompaniesIQ get its data?",

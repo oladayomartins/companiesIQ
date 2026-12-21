@@ -22,6 +22,7 @@ export const CLIENT_EVENTS = [
   "save_search", // Pro: saved a search
   "export", // Pro: exported results
   "market_view", // a sector/place search shown as a prospect list (meta: sector, place, active, new30)
+  "market_daily", // Pro: switched on daily emails for a market
   "market_alert", // opened the weekly-alert opt-in from a market header
 ] as const;
 /** Events only the server records (subscribe route, Stripe webhook). */

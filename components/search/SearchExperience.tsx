@@ -31,14 +31,8 @@ import { classifySearch } from "@/lib/growth/intent";
 import { MarketHeader } from "@/components/search/MarketHeader";
 import { CheckProgress, useListCheck } from "@/components/search/CheckProgress";
 import type { ListCheck } from "@/lib/list-check";
+import { marketKey, type SavedSearch, type SavedSearchQuery } from "@/lib/saved-market";
 import { marketSearchHref, presetApiParams, type MarketPreset } from "@/lib/market-link";
-
-export interface SavedSearch {
-  id: string;
-  label: string | null;
-  query: { q?: string; sector?: string; region?: string; place?: string; status?: string[]; incorporated?: string; sic?: string; name?: string };
-  created_at: string;
-}
 
 export interface SectorTile {
   name: string;
@@ -50,6 +44,10 @@ export interface Tier {
   signedIn: boolean;
   pro: boolean;
   canSaveSearches: boolean;
+  /** Saved markets this plan emails daily; 0 = not included. */
+  dailyMarkets: number;
+  /** Real-time alerts (Team and above). */
+  alerts: boolean;
 }
 
 const ANON_VISIBLE = 3;
@@ -208,6 +206,17 @@ export function SearchExperience({
     () => (preset ? (preset.incorporated ? "trigger" : "market") : classifySearch(ran, ranReading)),
     [ran, ranReading, preset]
   );
+  // What "Save" would store for the results on screen, and whether it is saved.
+  const ranQuery: SavedSearchQuery = {
+    q: ran,
+    sector: ranReading.sector,
+    region: ranReading.region,
+    place: ranReading.place,
+    status: ranReading.status,
+    ...(preset ? { sic: preset.sic, name: preset.name, incorporated: preset.incorporated } : {}),
+  };
+  const ranKey = marketKey(ranQuery);
+  const ranSaved = ranKey ? saved.find((s) => marketKey(s.query) === ranKey) : undefined;
   const isMarket = !!preset || (ranIntent !== "lookup" && !!(ranReading.sector || ranReading.place || ranReading.region));
 
   const runSearch = useCallback(
@@ -558,7 +567,7 @@ export function SearchExperience({
     score: r.score,
   });
 
-  async function saveSearch() {
+  async function saveSearch(daily = false) {
     setSavingSearch(true);
     try {
       const res = await fetch("/api/saved-searches", {
@@ -566,23 +575,40 @@ export function SearchExperience({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           label: describeSearch(ranReading.chips, ran),
-          query: {
-            q: ran,
-            sector: ranReading.sector,
-            region: ranReading.region,
-            place: ranReading.place,
-            status: ranReading.status,
-            ...(preset ? { sic: preset.sic, name: preset.name, incorporated: preset.incorporated } : {}),
-          },
+          query: ranQuery,
+          daily,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? "failed");
       setSaved((s) => [data.search as SavedSearch, ...s]);
-      toast("Search saved", { tone: "info" });
+      if (data.dailyError) toast(`Market saved, but without daily emails. ${data.dailyError}`, { tone: "error" });
+      else toast(daily ? DAILY_ON : "Search saved", { tone: "info" });
+      if (daily && !data.dailyError) growthEvent("market_daily", { meta: { from: "market" } });
       growthEvent("save_search", { meta: { intent: classifySearch(ran, ranReading) } });
     } catch {
       toast("Couldn’t save that search", { tone: "error" });
+    } finally {
+      setSavingSearch(false);
+    }
+  }
+
+  async function setDaily(id: string, daily: boolean) {
+    const mark = (on: boolean) => setSaved((s) => s.map((x) => (x.id === id ? { ...x, daily: on } : x)));
+    setSavingSearch(true);
+    mark(daily);
+    try {
+      const res = await fetch("/api/saved-searches", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, daily }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error);
+      toast(daily ? DAILY_ON : "Daily emails off for this market", { tone: "info" });
+      if (daily) growthEvent("market_daily", { meta: { from: "saved" } });
+    } catch (e) {
+      mark(!daily);
+      toast((e instanceof Error && e.message) || "Couldn’t change that email. Try again.", { tone: "error" });
     } finally {
       setSavingSearch(false);
     }
@@ -699,8 +725,8 @@ export function SearchExperience({
           {mode === "lists" ? (
             <p className="sx-hero__lede" style={{ marginTop: 0 }}>
               {tier.canSaveSearches
-                ? "Your saved searches are below — open one to pick up where you left off."
-                : "Saving a search keeps its filters and tells you what is new since you last looked. Available on Pro."}
+                ? "Your saved searches are below. Open one, or have its new companies emailed to you every morning."
+                : "Save a market and get its new companies emailed to you every morning. Part of the paid plans."}
             </p>
           ) : null}
         </div>
@@ -740,11 +766,11 @@ export function SearchExperience({
 
           <Card>
             <CardBody>
-              <span className="app-eyebrow">Your saved searches</span>
+              <span className="app-eyebrow" id="saved">Your saved searches</span>
               {saved.length ? (
                 <>
                   <div className="sx-saved">
-                    {saved.slice(0, 6).map((s) => (
+                    {saved.map((s) => (
                       <div className="sx-saved__row" key={s.id}>
                         <button className="sx-saved__open" onClick={() =>
                             // A search saved from a market link carries filters words can't.
@@ -761,26 +787,46 @@ export function SearchExperience({
                           }>
                           {s.label || s.query.q || "Saved search"}
                         </button>
+                        {tier.dailyMarkets && (s.daily || marketKey(s.query)) ? (
+                          <button
+                            className={`sx-saved__daily${s.daily ? " is-on" : ""}`}
+                            aria-pressed={s.daily}
+                            aria-label={`Daily emails for ${s.label || s.query.q || "this search"}`}
+                            disabled={savingSearch}
+                            onClick={() => setDaily(s.id, !s.daily)}
+                          >
+                            <Icon name="bell" size={12} /> {s.daily ? "Daily on" : "Daily off"}
+                          </button>
+                        ) : null}
                         <button className="sx-saved__x" aria-label="Remove saved search" onClick={() => removeSaved(s.id)}>
                           <Icon name="x" size={13} />
                         </button>
                       </div>
                     ))}
                   </div>
-                  <Link className="icard__cta" href="/app/alerts">
-                    Manage saved searches &amp; alerts <Icon name="arrowRight" size={13} />
-                  </Link>
+                  {tier.dailyMarkets ? (
+                    <p className="sx-land__note">
+                      New companies by email each morning, for up to {tier.dailyMarkets} markets.
+                    </p>
+                  ) : null}
+                  {tier.alerts ? (
+                    <Link className="icard__cta" href="/app/alerts">
+                      Slack &amp; webhook alerts <Icon name="arrowRight" size={13} />
+                    </Link>
+                  ) : null}
                 </>
               ) : (
                 <>
                   <p className="sx-land__note">
                     {tier.canSaveSearches
-                      ? "Nothing saved yet. Run a search and choose “Save this search” to keep its filters."
-                      : "Save a search to keep its filters and see what is new since you last looked."}
+                      ? "Nothing saved yet. Run a search and choose “Get new ones daily” to have its new companies emailed to you."
+                      : "Save a market and get its new companies emailed to you every morning."}
                   </p>
-                  <Link className="icard__cta" href={tier.signedIn ? "/app/upgrade" : "/pricing"}>
-                    {tier.canSaveSearches ? "Set up alerts" : "See plans"} <Icon name="arrowRight" size={13} />
-                  </Link>
+                  {tier.canSaveSearches ? null : (
+                    <Link className="icard__cta" href={tier.signedIn ? "/app/upgrade" : "/pricing"}>
+                      See plans <Icon name="arrowRight" size={13} />
+                    </Link>
+                  )}
                 </>
               )}
             </CardBody>
@@ -1010,7 +1056,10 @@ export function SearchExperience({
               saving={savingSearch}
               sortedNewest={sort === "new"}
               onNewest={() => setSort("new")}
-              onSave={saveSearch}
+              onSave={() => saveSearch()}
+              saved={!!ranSaved}
+              daily={tier.dailyMarkets && ranKey ? !!ranSaved?.daily : null}
+              onDaily={() => (ranSaved ? setDaily(ranSaved.id, !ranSaved.daily) : saveSearch(true))}
               onExport={exportList}
               exporting={busy === "export"}
               exportLabel={list.check ? (list.check.next ? "Export matches so far" : "Export matches") : undefined}
@@ -1020,7 +1069,7 @@ export function SearchExperience({
           {isMarket ? null : (
           <div className="sx-actions">
             {tier.canSaveSearches ? (
-              <Button variant="secondary" onClick={saveSearch} disabled={savingSearch}>
+              <Button variant="secondary" onClick={() => saveSearch()} disabled={savingSearch}>
                 {savingSearch ? "Saving…" : "Save this search"}
               </Button>
             ) : (
@@ -1338,6 +1387,8 @@ function NoResults({
     </div>
   );
 }
+
+const DAILY_ON = "Daily emails on. The first covers the last 7 days.";
 
 // ---- Helpers ----------------------------------------------------------------
 

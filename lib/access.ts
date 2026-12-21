@@ -125,6 +125,13 @@ export async function watchlistLimit(user: User | null): Promise<number> {
   return (await capsFor(user)).watchlists;
 }
 
+/** How many saved markets may send a daily email. 0 = not included. */
+export async function dailyMarketLimit(user: User | null): Promise<number> {
+  if (!user) return 0;
+  if (isAdmin(user) || isPartner(user)) return planById("enterprise").caps.dailyMarkets;
+  return (await capsFor(user)).dailyMarkets;
+}
+
 /** Companies per watchlist on the entry paid plan, as the pricing page states. */
 export const WATCHLIST_COMPANY_LIMIT = 50;
 

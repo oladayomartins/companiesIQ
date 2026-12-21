@@ -15,11 +15,11 @@ import { getUserPlan } from "@/lib/access";
 import { planById, type PlanId } from "@/lib/subscription";
 import { isAdmin, isPartner } from "@/lib/admin";
 import { getSavedLens } from "@/lib/profile";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { listSavedSearches } from "@/lib/saved-searches";
 import { sectorBreakdown } from "@/lib/analytics";
 import { countCompanies } from "@/lib/companies-house";
 import { PublicShell } from "@/components/public/PublicShell";
-import { SearchExperience, type SavedSearch } from "@/components/search/SearchExperience";
+import { SearchExperience } from "@/components/search/SearchExperience";
 import { parsePreset, presetLabel } from "@/lib/market-link";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +54,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const plan = user ? await getUserPlan(user) : "free";
   const comped = !!user && (isAdmin(user) || isPartner(user));
   const caps = planById(plan as PlanId).caps;
+  const dailyMarkets = comped ? planById("enterprise").caps.dailyMarkets : caps.dailyMarkets;
   const pro = comped || plan !== "free";
 
   // The landing panels only matter when there's no query to answer, so they're
@@ -62,7 +63,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
     query
       ? Promise.resolve(null)
       : countCompanies({ incorporatedFrom: isoDaysAgo(30), incorporatedTo: isoDaysAgo(0) }).catch(() => null),
-    loadSaved(user?.id),
+    user ? listSavedSearches(user.id).catch(() => []) : Promise.resolve([]),
     user ? getSavedLens(user.id).catch(() => null) : Promise.resolve(null),
   ]);
 
@@ -72,7 +73,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
         <SearchExperience
           initialQuery={query}
           initialPreset={preset}
-          tier={{ signedIn, pro, canSaveSearches: comped || caps.savedSearches }}
+          tier={{ signedIn, pro, canSaveSearches: comped || caps.savedSearches, dailyMarkets, alerts: comped || caps.alerts }}
           savedLens={savedLens}
           initialSaved={saved}
           sectors={sectorBreakdown().slice(0, 6).map((s) => ({ name: s.name, count: s.count, formatted: s.formatted }))}
@@ -81,21 +82,4 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
       </div>
     </PublicShell>
   );
-}
-
-async function loadSaved(userId?: string): Promise<SavedSearch[]> {
-  if (!userId) return [];
-  const admin = getSupabaseAdmin();
-  if (!admin) return [];
-  try {
-    const { data } = await admin
-      .from("saved_searches")
-      .select("id,label,query,created_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(6);
-    return (data ?? []) as SavedSearch[];
-  } catch {
-    return [];
-  }
 }

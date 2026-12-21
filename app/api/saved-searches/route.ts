@@ -12,40 +12,19 @@ import { getUserPlan } from "@/lib/access";
 import { planById, type PlanId } from "@/lib/subscription";
 import { isAdmin, isPartner } from "@/lib/admin";
 import { audit } from "@/lib/audit";
+import { listSavedSearches, MAX_SAVED, setDailyEmail } from "@/lib/saved-searches";
+import type { SavedSearchQuery } from "@/lib/saved-market";
 import type { User } from "@supabase/supabase-js";
-
-const MAX_SAVED = 50;
 
 async function canSave(user: User): Promise<boolean> {
   if (isAdmin(user) || isPartner(user)) return true;
   return planById((await getUserPlan(user)) as PlanId).caps.savedSearches;
 }
 
-export interface SavedSearchQuery {
-  q?: string;
-  sector?: string;
-  region?: string;
-  place?: string;
-  status?: string[];
-  incorporated?: string;
-  sic?: string;
-  name?: string;
-}
-
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ searches: [] });
-  const admin = getSupabaseAdmin();
-  if (!admin) return NextResponse.json({ searches: [] });
-
-  const { data } = await admin
-    .from("saved_searches")
-    .select("id,label,query,created_at")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(MAX_SAVED);
-
-  return NextResponse.json({ searches: data ?? [] });
+  return NextResponse.json({ searches: await listSavedSearches(user.id) });
 }
 
 export async function POST(req: Request) {
@@ -53,7 +32,7 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   if (!(await canSave(user))) return NextResponse.json({ error: "Upgrade required" }, { status: 403 });
 
-  let body: { label?: string; query?: SavedSearchQuery };
+  let body: { label?: string; query?: SavedSearchQuery; daily?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -91,7 +70,19 @@ export async function POST(req: Request) {
     req,
   });
 
-  return NextResponse.json({ ok: true, search: data });
+  // The search is saved either way; the reason comes back if the email can't be on.
+  const daily = body.daily === true ? await setDailyEmail(user, data.id as string, true) : null;
+  return NextResponse.json({ ok: true, search: { ...data, daily: !!daily?.ok }, ...(daily && !daily.ok ? { dailyError: daily.error } : {}) });
+}
+
+/** Switch a saved market's daily email on or off: { id, daily }. */
+export async function PATCH(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  const body = (await req.json().catch(() => null)) as { id?: unknown; daily?: unknown } | null;
+  if (typeof body?.id !== "string" || typeof body.daily !== "boolean") return NextResponse.json({ error: "Bad request" }, { status: 400 });
+  const r = await setDailyEmail(user, body.id, body.daily);
+  return r.ok ? NextResponse.json({ ok: true, daily: body.daily }) : NextResponse.json({ error: r.error }, { status: r.status });
 }
 
 export async function DELETE(req: Request) {
