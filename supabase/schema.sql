@@ -128,8 +128,8 @@ create table if not exists public.alerts (
   active      boolean not null default true,
   created_at  timestamptz default now()
 );
--- If upgrading an existing DB created before factual alerts:
---   alter table public.alerts add column if not exists sic text;
+-- For a database created before factual alerts (the table above is then skipped):
+alter table public.alerts add column if not exists sic text;
 --   alter table public.alerts drop column if exists keywords;
 create table if not exists public.alert_hits (
   id             bigint generated always as identity primary key,

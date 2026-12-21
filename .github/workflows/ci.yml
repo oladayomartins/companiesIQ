@@ -31,6 +31,10 @@ jobs:
       - name: Unit tests (subscriber jobs and billing)
         run: npm run test:subscribers
 
+      # The check itself runs on Vercel, before each production build.
+      - name: Unit tests (database schema check)
+        run: npm run test:db
+
       # Retried once: next/font downloads Google Fonts at build time, and a bad
       # response from Google fails the build with no code change involved
       # ("Cannot read properties of null" in next/font's google loader). A real
