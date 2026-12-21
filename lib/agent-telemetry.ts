@@ -66,34 +66,84 @@ export function classifyAgent(ua: string | null | undefined): string {
   return "other";
 }
 
-/** Requests per 5-minute window kept for people once a crawler wants a company
- *  page. Below LOW_RESERVE (lib/ch-quota.ts), so background work yields first,
- *  then crawlers, then nobody. */
-export const CRAWLER_RESERVE = 150;
+// ---- Who gives way when the Companies House budget runs low --------------
+//
+// One uncached page costs ~6 calls on a key everyone shares (600 / 5 min). In
+// the hour to 23:09 UTC on 2026-12-21 most company-page requests, and all 39 in
+// the minute that emptied the key, had an ordinary browser's user agent. A name
+// alone therefore can't decide who waits, so a request is also judged on what
+// real browsers send, and signed-in customers never wait.
 
-// Never held back: search engines (they bring the visitors), a page someone
-// asked ChatGPT to open, and agents we can't name. The last includes people in
-// in-app browsers, whose user agent lacks the usual browser tokens.
-const NOT_HELD = new Set([
-  "browser", "other", "none",
+/** Declared crawlers and disguised scripts wait at or below this. Above
+ *  LOW_RESERVE (lib/ch-quota.ts), so the work that keeps the dashboard's
+ *  figures ready still runs while they wait. */
+export const CRAWLER_RESERVE = 300;
+/** Anonymous visits with no sign of a person wait at or below this; what is
+ *  left is for customers, returning visitors and people following a link. */
+export const COLD_RESERVE = 100;
+
+export type VisitorTier = "customer" | "person" | "search" | "cold" | "crawler";
+export interface Visitor {
+  tier: VisitorTier;
+  /** Label for the [ch-agents] counts. */
+  label: string;
+}
+
+// Search engines bring the visitors; ChatGPT-User is a page someone asked for.
+const SEARCH = new Set([
   "Googlebot", "Googlebot-Image", "Google-InspectionTool", "Bingbot", "DuckDuckBot", "Applebot", "ChatGPT-User",
 ]);
+// Fetched because a person shared a link: treated like any other one-off visit.
+const LINK_PREVIEW = new Set(["Twitterbot", "LinkedInBot", "Slackbot", "Discordbot", "WhatsApp"]);
 
 /**
- * Should this company-page request give way to people? One uncached page costs
- * ~6 Companies House calls on a key everyone shares; in the week to 2026-12-21
- * that key ran out often enough for 39,570 "rate limited" page errors, which
- * people hit too. `remaining` is null when unknown: allow.
+ * Does a request with a browser's user agent lack what that browser always
+ * sends? Chrome/Edge 80+ and Firefox 90+ send Sec-Fetch-Mode on every https
+ * request. Safari only does from 16.4, so for the rest the test is
+ * Accept-Language, which every browser sends.
  */
-export function crawlerMustWait(ua: string | null | undefined, remaining: number | null): boolean {
-  if (remaining == null || remaining > CRAWLER_RESERVE) return false;
-  return !NOT_HELD.has(classifyAgent(ua));
+function isDisguised(ua: string, get: (name: string) => string | null): boolean {
+  if (get("sec-fetch-mode")) return false;
+  const chrome = Number(ua.match(/Chrome\/(\d+)/)?.[1] ?? 0);
+  const firefox = Number(ua.match(/Firefox\/(\d+)/)?.[1] ?? 0);
+  if (chrome >= 80 || firefox >= 90) return true;
+  return !get("accept-language");
+}
+
+/**
+ * Sort a company-page request. `signedIn` must come from the verified session,
+ * not from the request. Everything else here can be faked; a scraper that does
+ * so lands in "person", which is no worse than having no check at all.
+ */
+export function classifyVisitor(
+  get: (name: string) => string | null,
+  opts: { signedIn: boolean; returning: boolean }
+): Visitor {
+  if (opts.signedIn) return { tier: "customer", label: "customer" };
+  const ua = get("user-agent");
+  const agent = classifyAgent(ua);
+  if (SEARCH.has(agent)) return { tier: "search", label: agent };
+  if (LINK_PREVIEW.has(agent)) return { tier: "cold", label: agent };
+  // "other" includes in-app browsers, whose user agent lacks the usual tokens.
+  if (agent !== "browser" && agent !== "other") return { tier: "crawler", label: agent };
+  if (agent === "browser" && isDisguised(ua ?? "", get)) return { tier: "crawler", label: "browser:disguised" };
+  if (opts.returning || get("referer")) return { tier: "person", label: agent };
+  return { tier: "cold", label: `${agent}:cold` };
+}
+
+/** Should this request give way? `remaining` is null when unknown: allow. */
+export function mustWait(tier: VisitorTier, remaining: number | null): boolean {
+  if (remaining == null) return false;
+  if (tier === "crawler") return remaining <= CRAWLER_RESERVE;
+  if (tier === "cold") return remaining <= COLD_RESERVE;
+  return false;
 }
 
 export class AgentCounter {
   private started: number;
   private counts: Record<string, number> = {};
   private total = 0;
+  private held = 0;
 
   constructor(
     private readonly meta: Record<string, string | undefined>,
@@ -103,11 +153,11 @@ export class AgentCounter {
     this.started = now();
   }
 
-  record(ua: string | null | undefined): void {
+  record(label: string, held = false): void {
     if (this.now() - this.started >= AGENT_FLUSH_MS) this.flush();
-    const a = classifyAgent(ua);
-    this.counts[a] = (this.counts[a] ?? 0) + 1;
+    this.counts[label] = (this.counts[label] ?? 0) + 1;
     this.total++;
+    if (held) this.held++;
   }
 
   flush(): void {
@@ -120,6 +170,7 @@ export class AgentCounter {
             ...this.meta,
             windowSec: Math.round((this.now() - this.started) / 1000),
             requests: this.total,
+            held: this.held,
             agents: top,
           })
       );
@@ -127,6 +178,7 @@ export class AgentCounter {
     this.started = this.now();
     this.counts = {};
     this.total = 0;
+    this.held = 0;
   }
 }
 
