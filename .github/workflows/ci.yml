@@ -39,6 +39,10 @@ jobs:
       - name: Unit tests (dashboard figures)
         run: npm run test:dashboard
 
+      # No network: a refused or failed request is never cached as "no accounts".
+      - name: Unit tests (company financials)
+        run: npm run test:financials
+
       # The check itself runs on Vercel, before each production build.
       - name: Unit tests (database schema check)
         run: npm run test:db

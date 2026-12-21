@@ -11,11 +11,11 @@
 // filters). The regex-based iXBRL reader is deliberately targeted at flat
 // ix:nonFraction facts + context period dates; Phase 2 can harden it.
 import "server-only";
+import { getAccountsFilings, type AccountsFiling } from "@/lib/companies-house";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { CompanyFinancials } from "./financials-types";
 import { parseIxbrlConcepts } from "./ixbrl-parse";
 
-const CH_API = "https://api.company-information.service.gov.uk";
 const SOURCE = "Companies House filed accounts (iXBRL)";
 const FIN_TTL_MS = 120 * 86_400_000; // accounts are annual — long cache TTL
 
@@ -26,16 +26,6 @@ export function isFinancialsConfigured(): boolean {
 function authHeader(): string {
   const key = process.env.COMPANIES_HOUSE_API_KEY || "";
   return "Basic " + Buffer.from(`${key}:`).toString("base64");
-}
-
-interface FilingItem {
-  date?: string;
-  type?: string;
-  category?: string;
-  description?: string;
-  action_date?: string;
-  description_values?: { made_up_date?: string };
-  links?: { document_metadata?: string };
 }
 
 // Human accounts-type from the CH filing description code.
@@ -70,14 +60,26 @@ const notAssessed = (n: string): CompanyFinancials => ({
 });
 
 // ---- Fetch orchestration ----
-async function chJson<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url, { headers: { Authorization: authHeader(), Accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
+/**
+ * What a live check found. `temporary` means Companies House couldn't be asked
+ * (429, 5xx, timeout, network), so `financials` says nothing about the company
+ * and must not be cached: a cached row is trusted for FIN_TTL_MS.
+ */
+interface LiveCheck {
+  financials: CompanyFinancials;
+  temporary: boolean;
+}
+
+/**
+ * GET from the document API. Null when the document genuinely isn't there in
+ * that format; throws for anything that may work later. A refused key (401/403)
+ * is about us, not the company, so it counts as "may work later" too.
+ */
+async function getDocument(url: string, accept: string, timeoutMs: number): Promise<Response | null> {
+  const res = await fetch(url, { headers: { Authorization: authHeader(), Accept: accept }, signal: AbortSignal.timeout(timeoutMs) });
+  if (res.ok) return res;
+  if (res.status === 404 || res.status === 406 || res.status === 410) return null;
+  throw new Error(`Companies House document API returned ${res.status}`);
 }
 
 // ---- Cache (public.companies fin_* columns) ----
@@ -149,17 +151,24 @@ async function writeCache(number: string, f: CompanyFinancials, name?: string): 
   }
 }
 
+/** Cache-first check. Only a genuine answer is written to the cache. */
+async function checkFinancials(number: string, name?: string): Promise<LiveCheck> {
+  const cached = await readCache(number);
+  if (cached) return { financials: cached, temporary: false };
+  const live = await fetchLiveFinancials(number);
+  if (!live.temporary) await writeCache(number, live.financials, name);
+  return live;
+}
+
 /**
  * Cache-first financials. Returns the cached row when fresh (zero CH calls);
  * otherwise fetches + parses the latest accounts and writes the cache. Pass
  * `name` so a not-yet-cached company can be inserted (callers usually have it).
+ * If Companies House can't be reached the result is "Not Assessed" and nothing
+ * is written, so the next request tries again.
  */
 export async function getCompanyFinancials(number: string, opts: { name?: string } = {}): Promise<CompanyFinancials> {
-  const cached = await readCache(number);
-  if (cached) return cached;
-  const live = await fetchLiveFinancials(number);
-  await writeCache(number, live, opts.name);
-  return live;
+  return (await checkFinancials(number, opts.name)).financials;
 }
 
 /**
@@ -167,10 +176,12 @@ export async function getCompanyFinancials(number: string, opts: { name?: string
  * enough to have filed first accounts (~15 months) and haven't been checked.
  * Reuses the cache-first fetch (so each company caches itself). Bounded per run
  * to stay within the Companies House rate limit alongside the ingest job.
+ * `unavailable` counts companies Companies House couldn't answer for; they stay
+ * unchecked, so a later run picks them up.
  */
-export async function backfillFinancialsBatch(limit = 60): Promise<{ checked: number; withFigures: number }> {
+export async function backfillFinancialsBatch(limit = 60): Promise<{ checked: number; withFigures: number; unavailable: number }> {
   const admin = getSupabaseAdmin();
-  if (!admin || !isFinancialsConfigured()) return { checked: 0, withFigures: 0 };
+  if (!admin || !isFinancialsConfigured()) return { checked: 0, withFigures: 0, unavailable: 0 };
   const cutoff = new Date(Date.now() - 456 * 86_400_000).toISOString().slice(0, 10); // ~15 months
   const { data } = await admin
     .from("companies")
@@ -183,12 +194,17 @@ export async function backfillFinancialsBatch(limit = 60): Promise<{ checked: nu
 
   let checked = 0;
   let withFigures = 0;
+  let unavailable = 0;
   let i = 0;
   const worker = async () => {
     while (i < rows.length) {
       const row = rows[i++];
       try {
-        const f = await getCompanyFinancials(row.number, { name: row.name });
+        const { financials: f, temporary } = await checkFinancials(row.number, row.name);
+        if (temporary) {
+          unavailable++;
+          continue;
+        }
         checked++;
         if (f.netAssets != null || f.turnover != null) withFigures++;
       } catch {
@@ -197,23 +213,29 @@ export async function backfillFinancialsBatch(limit = 60): Promise<{ checked: nu
     }
   };
   await Promise.all(Array.from({ length: Math.min(4, rows.length) }, worker));
-  return { checked, withFigures };
+  return { checked, withFigures, unavailable };
 }
 
 /**
  * Latest financials for a company, parsed from its most recent accounts filing.
- * Returns an all-null "Not Assessed" result if no accounts, no iXBRL, or a parse
- * miss — never a fabricated figure.
+ * Gives an all-null "Not Assessed" result if no accounts, no iXBRL, or a parse
+ * miss — never a fabricated figure — and says whether that is the company's
+ * real position or only a request that failed.
  */
-async function fetchLiveFinancials(number: string): Promise<CompanyFinancials> {
-  if (!isFinancialsConfigured()) return notAssessed(number);
+async function fetchLiveFinancials(number: string): Promise<LiveCheck> {
+  const genuine = (financials: CompanyFinancials): LiveCheck => ({ financials, temporary: false });
+  const temporary = (financials: CompanyFinancials): LiveCheck => ({ financials, temporary: true });
+  if (!isFinancialsConfigured()) return temporary(notAssessed(number));
 
   // 1. Latest accounts filing.
-  const filings = await chJson<{ items?: FilingItem[] }>(
-    `${CH_API}/company/${encodeURIComponent(number)}/filing-history?category=accounts&items_per_page=10`,
-  );
-  const acc = (filings?.items || []).find((f) => (f.category === "accounts" || (f.type || "").startsWith("AA")) && f.links?.document_metadata);
-  if (!acc?.links?.document_metadata) return notAssessed(number);
+  let filings: AccountsFiling[];
+  try {
+    filings = await getAccountsFilings(number);
+  } catch {
+    return temporary(notAssessed(number));
+  }
+  const acc = filings.find((f) => (f.category === "accounts" || (f.type || "").startsWith("AA")) && f.links?.document_metadata);
+  if (!acc?.links?.document_metadata) return genuine(notAssessed(number));
 
   const base: CompanyFinancials = {
     ...notAssessed(number),
@@ -221,29 +243,28 @@ async function fetchLiveFinancials(number: string): Promise<CompanyFinancials> {
     filedOn: acc.date ?? null,
     periodEnd: acc.description_values?.made_up_date ?? null,
   };
-  if (base.accountsType === "dormant") return { ...base, assessed: true }; // dormant → no figures, but assessed
+  if (base.accountsType === "dormant") return genuine({ ...base, assessed: true }); // dormant → no figures, but assessed
 
-  // 2. Document metadata → content link + available formats.
-  const meta = await chJson<{ links?: { document?: string }; resources?: Record<string, unknown> }>(acc.links.document_metadata);
-  const contentUrl = meta?.links?.document || `${acc.links.document_metadata}/content`;
-  const hasXhtml = !meta?.resources || Object.keys(meta.resources).some((k) => k.includes("xhtml") || k.includes("xml"));
-  if (!hasXhtml) return base; // PDF-only / not machine-readable
-
-  // 3. Fetch the iXBRL document and parse.
-  let xhtml = "";
+  let xhtml: string;
   try {
-    const res = await fetch(contentUrl, { headers: { Authorization: authHeader(), Accept: "application/xhtml+xml" }, signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) return base;
-    const ct = res.headers.get("content-type") || "";
-    if (ct.includes("pdf")) return base;
+    // 2. Document metadata → content link + available formats.
+    const metaRes = await getDocument(acc.links.document_metadata, "application/json", 12_000);
+    const meta = metaRes ? ((await metaRes.json()) as { links?: { document?: string }; resources?: Record<string, unknown> }) : null;
+    const contentUrl = meta?.links?.document || `${acc.links.document_metadata}/content`;
+    const hasXhtml = !meta?.resources || Object.keys(meta.resources).some((k) => k.includes("xhtml") || k.includes("xml"));
+    if (!hasXhtml) return genuine(base); // PDF-only / not machine-readable
+
+    // 3. Fetch the iXBRL document and parse.
+    const res = await getDocument(contentUrl, "application/xhtml+xml", 15_000);
+    if (!res || (res.headers.get("content-type") || "").includes("pdf")) return genuine(base);
     xhtml = await res.text();
   } catch {
-    return base;
+    return temporary(base);
   }
-  if (!/<ix:nonfraction/i.test(xhtml)) return base; // not iXBRL
+  if (!/<ix:nonfraction/i.test(xhtml)) return genuine(base); // not iXBRL
 
   const parsed = parseIxbrlConcepts(xhtml);
-  return {
+  return genuine({
     ...base,
     assessed: true,
     periodEnd: parsed.periodEnd || base.periodEnd,
@@ -255,5 +276,5 @@ async function fetchLiveFinancials(number: string): Promise<CompanyFinancials> {
     prevTurnover: parsed.prevTurnover,
     prevNetAssets: parsed.prevNetAssets,
     prevEmployees: parsed.prevEmployees,
-  };
+  });
 }

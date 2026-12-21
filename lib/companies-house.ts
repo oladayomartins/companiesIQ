@@ -651,6 +651,31 @@ export async function getFilingHistory(number: string, opts: { fresh?: boolean }
   }));
 }
 
+/** An accounts filing as Companies House lists it, with the link to its document. */
+export interface AccountsFiling {
+  date?: string;
+  type?: string;
+  category?: string;
+  description?: string;
+  description_values?: { made_up_date?: string };
+  links?: { document_metadata?: string };
+}
+
+/** The latest accounts filings, newest first. Empty when the register holds no
+ *  filing history for the company; throws when it couldn't be asked. */
+export async function getAccountsFilings(number: string, timeoutMs = 12_000): Promise<AccountsFiling[]> {
+  try {
+    const data = await chFetch<{ items?: AccountsFiling[] }>(
+      `/company/${encodeURIComponent(number)}/filing-history?category=accounts&items_per_page=10`,
+      { signal: AbortSignal.timeout(timeoutMs) }
+    );
+    return data.items || [];
+  } catch (e) {
+    if (e instanceof CompaniesHouseError && e.kind === "not_found") return [];
+    throw e;
+  }
+}
+
 function prettyDescription(d: string): string {
   return d.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
