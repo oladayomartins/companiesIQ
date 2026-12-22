@@ -121,7 +121,7 @@ export default async function DataPage() {
           queried live and reused under the Open Government Licence. Here&apos;s exactly what that covers, how fresh it
           is, and where it comes from.
         </p>
-        <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="hero-facts">
           <Badge tone="pos" dot>
             {kpis ? `${fmtNumber(kpis.active)} live companies` : "5.5M live companies"}
           </Badge>
@@ -192,7 +192,7 @@ export default async function DataPage() {
           <span className="eyebrow">Where it comes from</span>
           <h2 className="section__title">Public record, reused responsibly.</h2>
         </div>
-        <div className="prose" style={{ paddingTop: 0 }}>
+        <div className="prose">
           <p>
             The core of CompaniesIQ is the Companies House register — Crown copyright, reused under the{" "}
             <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noreferrer">

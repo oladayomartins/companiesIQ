@@ -2,7 +2,7 @@
    CompaniesIQ — Color tokens
    ------------------------------------------------------------
    A single warm palette spans two surfaces:
-     · PAPER  — light, editorial (marketing site, reports)
+     · PAPER  — white (marketing site, public data pages, reports)
      · INK    — dark, data-terminal (the app/dashboard)
    Base ramps first, then semantic aliases. Reference semantics
    (--text-*, --surface-*, --border-*) in components, not raw hex.
@@ -65,9 +65,9 @@
   --accent-text:       var(--orange-600);
   --accent-text-hover: var(--orange-700);
 
-  --bg-page:           var(--warm-25);
+  --bg-page:           var(--warm-0);
   --surface-card:      var(--warm-0);
-  --surface-sunken:    var(--warm-50);
+  --surface-sunken:    #F7F5F2;
   --surface-raised:    var(--warm-0);
   --surface-inverse:   var(--warm-950);
 
@@ -78,8 +78,8 @@
   --text-on-accent:    #FFFFFF;
   --text-inverse:      var(--warm-25);
 
-  --border-hair:       var(--warm-150);
-  --border-strong:     var(--warm-200);
+  --border-hair:       #E8E4DE;
+  --border-strong:     #D5CFC6;
   --border-focus:      var(--orange-500);
 
   --pos:               var(--green-500);

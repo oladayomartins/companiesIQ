@@ -116,7 +116,7 @@ export default async function CompanyDatabasePage() {
           the exact market you want, watch new formations appear, and export the results. Built on live Companies House
           data, updated within 24 hours.
         </p>
-        <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="hero-facts">
           <Badge tone="pos" dot>
             {kpis ? `${fmtNumber(kpis.active)} live companies` : "5.5M live companies"}
           </Badge>
@@ -124,7 +124,7 @@ export default async function CompanyDatabasePage() {
           <Badge tone="neutral">Filter by sector &amp; location</Badge>
           <Badge tone="neutral">CSV &amp; API export</Badge>
         </div>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 26 }}>
+        <div className="hero__actions">
           <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
             Search the database free
           </Button>

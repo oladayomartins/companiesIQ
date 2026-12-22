@@ -1,22 +1,21 @@
 /* ============================================================
    CompaniesIQ — Typography tokens
    ------------------------------------------------------------
-   Two display voices share one body + one data voice:
-     · Editorial (marketing/reports): Newsreader serif headlines
-     · App/terminal (dashboard):      Archivo grotesque
-     · Body:                          Hanken Grotesk
-     · Data / figures / codes:        IBM Plex Mono (tabular)
+     · Everything:             Archivo
+     · Marketing display:      Archivo, slightly expanded (--display-stretch)
+     · Data / figures / codes: JetBrains Mono (tabular)
    ============================================================ */
 :root {
   /* ---- Families ------------------------------------------- */
-  /* The three families, self-hosted via next/font (app/layout.tsx). Each var
+  /* The two families, self-hosted via next/font (app/layout.tsx). Each var
      falls back to the stack next/font generates plus a system stack, so text
      is readable and correctly sized even if a font file never arrives. */
-  --font-serif:   var(--font-newsreader), Georgia, 'Times New Roman', serif;
   /* Archivo is the UI sans AND the data-heading face — one family, not two. */
   --font-sans:    var(--font-archivo), system-ui, -apple-system, sans-serif;
   --font-grotesk: var(--font-archivo), system-ui, -apple-system, sans-serif;
   --font-mono:    var(--font-jetbrains), ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --display-stretch: 110%;  /* @kind font */
 
   /* ---- Type scale (rem-ish px, 1.0 base = 16px) -----------
      The UI range (10-18px) is where the work happens, so it steps 1px at a
@@ -65,13 +64,7 @@
   --num-tabular: "tnum" 1, "lnum" 1;  /* @kind other */
 }
 
-/* Headline helpers — editorial vs terminal */
-.ciq-display-serif {
-  font-family: var(--font-serif);
-  font-weight: var(--fw-medium);
-  letter-spacing: var(--tr-snug);
-  line-height: var(--lh-tight);
-}
+/* Headline helper */
 .ciq-display-grotesk {
   font-family: var(--font-grotesk);
   font-weight: var(--fw-extra);

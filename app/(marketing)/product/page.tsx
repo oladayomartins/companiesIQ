@@ -1,7 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Button, Card, CardBody, Icon, type IconName } from "@/components/ds";
+import { Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { FitDemo } from "@/components/marketing/FitDemo";
+import { RegisterFigures, RegisterPanel } from "@/components/marketing/Register";
+import { FIT_MODELS } from "@/lib/fit-models";
+import { getRegisterSnapshot } from "@/lib/register-snapshot";
+import { USE_CASES } from "@/lib/use-cases";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 
@@ -79,13 +84,6 @@ const STEPS: [string, string, string][] = [
   ["03", "Act", "Get alerted to every new formation and change, export the evidence, and reach them before the market does."],
 ];
 
-const USE_CASES: { icon: IconName; who: string; body: string; href: string }[] = [
-  { icon: "briefcase", who: "Agencies & sales teams", body: "Find newly registered businesses and pitch them before competitors know they exist.", href: "/signals" },
-  { icon: "trendUp", who: "Investors & analysts", body: "Track emerging sectors and regional growth as it forms — not months later in a report.", href: "/market" },
-  { icon: "users", who: "Recruiters", body: "Spot fast-growing employers the moment they scale and start hiring.", href: "/industry" },
-  { icon: "file", who: "Accountants", body: "Reach newly incorporated companies that need accounting and compliance support.", href: "/city" },
-];
-
 const FAQS: [string, string][] = [
   [
     "What does CompaniesIQ do?",
@@ -161,7 +159,10 @@ const FAQ_SCHEMA = {
   })),
 };
 
-export default function ProductPage() {
+export const revalidate = 3600;
+
+export default async function ProductPage() {
+  const snap = await getRegisterSnapshot();
   return (
     <main className="site" id="main-content" tabIndex={-1}>
       <JsonLd data={[WEBPAGE, SOFTWARE, BREADCRUMB, FAQ_SCHEMA]} />
@@ -173,7 +174,7 @@ export default function ProductPage() {
           CompaniesIQ turns Companies House into intelligence you can act on — search 5.5M companies, read a full report
           on any of them, track new formations, and get a daily email when the register changes.
         </p>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+        <div className="hero__actions">
           <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
             Start free
           </Button>
@@ -182,6 +183,11 @@ export default function ProductPage() {
           </Button>
         </div>
       </section>
+
+      <div className="strip">
+        <RegisterPanel data={snap} />
+        <RegisterFigures data={snap} />
+      </div>
 
       <section className="section">
         <div className="section__head">
@@ -222,32 +228,35 @@ export default function ProductPage() {
 
       <section className="section">
         <div className="section__head">
-          <span className="eyebrow">Who it's for</span>
-          <h2 className="section__title">Built for whoever needs to move first.</h2>
+          <h2 className="section__title">Scored for what you sell.</h2>
+          <p className="section__lede">Every company gets a score built for your trade. Pick one to see what it looks at.</p>
         </div>
-        <div className="use-grid">
-          {USE_CASES.map((u) => (
-            <Link key={u.who} href={u.href} style={{ textDecoration: "none" }}>
-              <Card variant="flat">
-                <CardBody>
-                  <span className="feat__icon">
-                    <Icon name={u.icon} size={20} />
-                  </span>
-                  <h3 className="feat__title">{u.who}</h3>
-                  <p className="feat__body">{u.body}</p>
-                </CardBody>
-              </Card>
-            </Link>
-          ))}
-        </div>
+        <FitDemo models={FIT_MODELS} />
       </section>
 
-      <section className="section section--alt">
+      <section className="section section--alt split">
+        <div className="section__head">
+          <h2 className="section__title">Built for whoever needs to move first.</h2>
+        </div>
+        <ul className="rows rows--links">
+          {USE_CASES.map((u) => (
+            <li key={u.slug}>
+              <Link className="rows__i" href={`/use-cases/${u.slug}`}>
+                <h3 className="rows__t">{u.cardTitle}</h3>
+                <span className="rows__b">{u.cardBody}</span>
+                <span className="rows__go"><Icon name="arrowRight" size={18} /></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">The data underneath</span>
           <h2 className="section__title">Real records, sourced and dated.</h2>
         </div>
-        <div className="prose" style={{ paddingTop: 0 }}>
+        <div className="prose">
           <p>
             Every figure comes from the public record — the Companies House register under the Open Government Licence,
             with ONS and Nomis for regional economic context. We never fabricate numbers, and each one is dated so you

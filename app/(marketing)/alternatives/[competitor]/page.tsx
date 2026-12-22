@@ -55,14 +55,14 @@ export default async function AlternativePage({ params }: { params: Promise<{ co
         <span className="eyebrow">{c.name} alternative</span>
         <h1 className="pricing-hero__title">{c.h1}</h1>
         <p className="pricing-hero__sub">{c.intro}</p>
-        <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="hero-facts">
           <Badge tone="pos" dot>
             {kpis ? `${fmtNumber(kpis.active)} live companies` : "5.5M live companies"}
           </Badge>
           <Badge tone="neutral">New companies within 24h</Badge>
           <Badge tone="neutral">Free to search</Badge>
         </div>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 26 }}>
+        <div className="hero__actions">
           <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
             Try CompaniesIQ free
           </Button>
@@ -77,7 +77,7 @@ export default async function AlternativePage({ params }: { params: Promise<{ co
           <span className="eyebrow">What is {c.name}?</span>
           <h2 className="section__title">An honest look at {c.name}.</h2>
         </div>
-        <div className="prose" style={{ paddingTop: 0 }}>
+        <div className="prose">
           <p>{c.whatTheyAre}</p>
           <p>
             <strong>Where {c.name} is strong:</strong>
@@ -117,7 +117,7 @@ export default async function AlternativePage({ params }: { params: Promise<{ co
             </tbody>
           </table>
         </div>
-        <p className="prose" style={{ paddingTop: 16, fontSize: "var(--text-xs)", textAlign: "center" }}>
+        <p className="fineprint">
           Comparison based on publicly available information about {c.name} (
           {c.sources.map((s, i) => (
             <span key={s.url}>
@@ -180,7 +180,7 @@ export default async function AlternativePage({ params }: { params: Promise<{ co
             </div>
           ))}
         </div>
-        <p className="prose" style={{ paddingTop: 18, fontSize: "var(--text-xs)", textAlign: "center" }}>
+        <p className="fineprint">
           Last updated {c.asOf}. See more <Link href="/alternatives">alternatives</Link>, or the{" "}
           <Link href="/companies-house-alternative">Companies House alternative</Link> page.
         </p>

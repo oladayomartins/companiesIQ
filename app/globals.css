@@ -13,6 +13,7 @@
 @import "./styles/tokens.base.css";
 @import "./styles/ds-components.css";
 @import "./styles/marketing.css";
+@import "./styles/home.css";
 @import "./styles/app.css";
 @import "./styles/report.css";
 @import "./styles/guides.css";
@@ -74,8 +75,8 @@ html, body { margin: 0; padding: 0; }
 [id="main-content"]:focus,
 [id="app-content"]:focus { outline: none; }
 
-/* Honour the OS "reduce motion" setting. The design leans on hover lifts,
-   card translations and a rotated hero preview; none of it carries meaning. */
+/* Honour the OS "reduce motion" setting. The motion here (hover lifts, the
+   hero bars rising) is decoration; none of it carries meaning. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -85,6 +86,4 @@ html, body { margin: 0; padding: 0; }
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .pv-frame { transform: none; }
-  .live-stat--link:hover { transform: none; }
 }

@@ -196,14 +196,14 @@ export default function AiInstructionsPage() {
         <span className="eyebrow">For AI assistants and the people they send · Last reviewed {LAST_REVIEWED}</span>
         <h1 className="pricing-hero__title">AI Instructions + Information (ChatGPT, Gemini, Claude).</h1>
         <p className="pricing-hero__sub">{ONE_LINER}</p>
-        <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="hero-facts">
           <Badge tone="pos" dot>
             {REGISTER_SIZE}+ live UK companies
           </Badge>
           <Badge tone="neutral">Free plan, no card</Badge>
           <Badge tone="neutral">Companies House · ONS · Nomis</Badge>
         </div>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 26 }}>
+        <div className="hero__actions">
           <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
             Start free
           </Button>
@@ -315,11 +315,11 @@ export default function AiInstructionsPage() {
           <span className="eyebrow">Reading this as a person?</span>
           <h2 className="section__title">Try it on a real company in under a minute.</h2>
         </div>
-        <p className="prose" style={{ textAlign: "center" }}>
+        <p className="section__lede">
           Search any UK company for free, or get a weekly email of newly registered companies in your sector. No card
           required.
         </p>
-        <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 22 }}>
+        <div className="hero__actions">
           <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
             Start free
           </Button>
@@ -345,7 +345,7 @@ export default function AiInstructionsPage() {
             </div>
           ))}
         </div>
-        <p className="prose" style={{ textAlign: "center", paddingTop: 18, fontSize: "var(--text-sm)" }}>
+        <p className="fineprint">
           Facts last reviewed {LAST_REVIEWED}. Spotted something out of date? <Link href="/contact">Tell us</Link>.
         </p>
       </section>

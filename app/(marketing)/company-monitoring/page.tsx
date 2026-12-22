@@ -116,13 +116,13 @@ export default async function CompanyMonitoringPage() {
           director changes, accounts are filed, a charge is registered, an address moves or a company dissolves — plus
           new formations as they appear.
         </p>
-        <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="hero-facts">
           <Badge tone="pos" dot>Checked every day</Badge>
           {kpis ? <Badge tone="neutral">{fmtNumber(kpis.incorporations)} new companies in 30 days</Badge> : null}
           <Badge tone="neutral">Directors · Filings · Charges</Badge>
           <Badge tone="neutral">Updated within 24h</Badge>
         </div>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 26 }}>
+        <div className="hero__actions">
           <Button href="/free-alerts" variant="primary" size="lg" iconRight="arrowRight">
             Set up free alerts
           </Button>
