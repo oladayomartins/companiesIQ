@@ -232,7 +232,10 @@ a.feat:hover { border-color: var(--data-soft); }
   .site-foot__cols { grid-template-columns: repeat(2, 1fr); }
   /* The horizontal nav collapses into .site-menu, opened by .site-burger. */
   .site-nav { display: none; }
-  .site-burger { display: inline-flex; }
+  .site-head__inner { gap: 12px; }
+  /* The buttons keep to the right, beside the menu. */
+  .site-head__cta { margin-left: auto; }
+  .site-burger { display: inline-flex; margin-left: 0; }
   .site-menu:not([hidden]) { display: block; }
 }
 
@@ -250,7 +253,7 @@ a.feat:hover { border-color: var(--data-soft); }
   .cta__inner { padding: 48px 20px; }
   .site-foot__inner { padding: 40px 16px 28px; }
   .site-foot__bar { padding: 16px 0; flex-direction: column; gap: 6px; }
-  .site-head__inner { padding: 0 16px; gap: 12px; }
+  .site-head__inner { padding: 0 16px; }
   .site-head__cta { gap: 8px; }
   /* Drop the secondary "Sign in" text link on phones so the primary CTA fits.
      Sign in still has a full-width button inside .site-menu. */
@@ -261,6 +264,7 @@ a.feat:hover { border-color: var(--data-soft); }
    both CTAs move into the panel, so nothing can overflow the viewport. */
 @media (max-width: 420px) {
   .site-head__cta { display: none; }
+  .site-burger { margin-left: auto; }
 }
 
 /* Branded 404 */

@@ -21,9 +21,10 @@
 
 /* ---------- Hero ---------- */
 .hp-hero { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, #F4F7FF 0%, #DCE6FE 42%, #A9BFF8 100%); }
-.hp-hero__inner { position: relative; max-width: 896px; margin: 0 auto; padding: 72px 32px 24px; text-align: center; }
+/* The search card spans the page, in line with the header; the words stay narrow. */
+.hp-hero__inner { position: relative; max-width: var(--site-w); margin: 0 auto; padding: 72px 32px 24px; text-align: center; }
 .hp-pill { display: inline-block; margin: 0 0 16px; padding: 5px 10px; border-radius: 6px; background: rgba(47, 91, 216, 0.13); font-size: 14px; font-weight: 600; color: var(--accent-hover); }
-.hp-hero__t { margin: 0; font-size: clamp(36px, 4.5vw, 62px); font-weight: 600; line-height: 1.08; letter-spacing: -0.04em; color: var(--text-strong); text-wrap: balance; }
+.hp-hero__t { max-width: 832px; margin: 0 auto; font-size: clamp(36px, 4.5vw, 62px); font-weight: 600; line-height: 1.08; letter-spacing: -0.04em; color: var(--text-strong); text-wrap: balance; }
 .hp-hero__b { margin: 18px 0 28px; font-size: 19px; line-height: 1.5; color: var(--text-body); text-wrap: balance; }
 
 
@@ -179,6 +180,11 @@ a.hp-stats__i:hover .hp-stats__v { color: var(--accent-text); }
 .hp-all { margin: 28px 0 0; text-align: center; font-size: 15px; font-weight: 600; }
 .hp-all a { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); text-decoration: none; }
 
+/* No room beside the card for the pause button, so it goes underneath. */
+@media (max-width: 1340px) {
+  .hp-hero__inner { padding-bottom: 72px; }
+  .hp-hero .field-pause { right: 50%; bottom: 18px; margin-right: -18px; }
+}
 @media (max-width: 980px) {
   .hp-sec { padding-block: 72px; }
   .hp-card { grid-template-columns: minmax(0, 1fr); gap: 36px; min-height: 0; padding: 36px; }
@@ -190,7 +196,6 @@ a.hp-stats__i:hover .hp-stats__v { color: var(--accent-text); }
   .hp-sec { padding-block: 60px; }
   .hp-head { margin-bottom: 36px; }
   .hp-hero__inner { padding: 44px 16px 72px; }
-  .hp-hero .field-pause { right: 50%; bottom: 18px; margin-right: -18px; }
   .hp-hero__b, .hp-lede, .hp-card__b { font-size: 17px; }
   .hp-find { margin-top: 32px; padding: 16px; }
   .hp-new__tr { display: none; }
