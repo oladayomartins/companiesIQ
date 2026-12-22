@@ -15,7 +15,7 @@
 // ============================================================
 import type { Cell } from "./types";
 
-const ACCENT = "var(--accent, #D9531F)";
+const ACCENT = "var(--accent, #2457D6)";
 const W = 720;
 
 function esc(s: string): string {

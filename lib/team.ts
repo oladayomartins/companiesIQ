@@ -115,13 +115,13 @@ export async function seatsInUse(ownerId: string): Promise<number> {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export function inviteEmailHtml(ownerEmail: string, link: string): string {
-  return `<div style="background:#FAF6EF;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1C1815">
+  return `<div style="background:#F6F8FB;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0B1730">
     <div style="max-width:560px;margin:0 auto">
-      <div style="font-size:20px;font-weight:800">Companies<span style="color:#D9531F">IQ</span></div>
+      <div style="font-size:20px;font-weight:800">CompaniesIQ</div>
       <div style="font-size:22px;font-weight:800;margin:16px 0 8px">Join your team on CompaniesIQ</div>
       <div style="font-size:15px;line-height:1.5;margin-bottom:22px">${esc(ownerEmail)} has invited you to their CompaniesIQ plan. You get your own sign-in, and there is nothing for you to pay.</div>
-      <a href="${esc(link)}" style="display:inline-block;background:#B5491B;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">Accept the invitation</a>
-      <div style="color:#6b635b;font-size:12px;margin-top:26px;border-top:1px solid #ECE4D8;padding-top:14px">Sign in with this email address to accept. The link works for ${INVITE_DAYS} days. If you weren't expecting it, you can ignore this email.</div>
+      <a href="${esc(link)}" style="display:inline-block;background:#C2410C;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">Accept the invitation</a>
+      <div style="color:#52617B;font-size:12px;margin-top:26px;border-top:1px solid #E2E8F1;padding-top:14px">Sign in with this email address to accept. The link works for ${INVITE_DAYS} days. If you weren't expecting it, you can ignore this email.</div>
     </div>
   </div>`;
 }

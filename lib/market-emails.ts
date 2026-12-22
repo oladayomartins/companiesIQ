@@ -75,26 +75,26 @@ export function marketEmailHtml(sections: Section[]): string {
         .slice(0, LISTED)
         .map((c) => {
           const facts = [c.incorporated ? `Formed ${fmtDate(c.incorporated)}` : "", c.locality ?? "", c.classification?.sector ?? ""].filter(Boolean).join(" · ");
-          return `<tr><td style="padding:8px 0;border-bottom:1px solid #ECE4D8"><a href="${SITE_URL}/company/${encodeURIComponent(
+          return `<tr><td style="padding:8px 0;border-bottom:1px solid #E2E8F1"><a href="${SITE_URL}/company/${encodeURIComponent(
             c.number
-          )}" style="color:#1C1815;text-decoration:none;font-weight:600">${esc(c.name)}</a><br><span style="color:#6b635b;font-size:13px">${esc(facts)}</span></td></tr>`;
+          )}" style="color:#0B1730;text-decoration:none;font-weight:600">${esc(c.name)}</a><br><span style="color:#52617B;font-size:13px">${esc(facts)}</span></td></tr>`;
         })
         .join("");
       const more = fresh.length > LISTED ? `See all ${num(fresh.length)} and export them` : "Open this market";
       return `<div style="margin:0 0 30px"><div style="font-weight:700;font-size:17px">${esc(market.label)}</div>
-        <div style="font-size:13px;color:#6b635b;margin:2px 0 6px">${companies(fresh.length)}${fresh.length > LISTED ? `, newest ${LISTED} shown` : ""}</div>
+        <div style="font-size:13px;color:#52617B;margin:2px 0 6px">${companies(fresh.length)}${fresh.length > LISTED ? `, newest ${LISTED} shown` : ""}</div>
         <table style="width:100%;border-collapse:collapse">${rows}</table>
-        <div style="margin-top:10px;font-size:13px"><a href="${esc(SITE_URL + newestHref(market.query))}" style="color:#B5491B;font-weight:600">${more}</a>
-        <span style="color:#6b635b"> · <a href="${SITE_URL}/api/saved-searches/stop?token=${encodeURIComponent(market.token)}" style="color:#6b635b">Stop emails for this market</a></span></div></div>`;
+        <div style="margin-top:10px;font-size:13px"><a href="${esc(SITE_URL + newestHref(market.query))}" style="color:#2457D6;font-weight:600">${more}</a>
+        <span style="color:#52617B"> · <a href="${SITE_URL}/api/saved-searches/stop?token=${encodeURIComponent(market.token)}" style="color:#52617B">Stop emails for this market</a></span></div></div>`;
     })
     .join("");
-  return `<div style="background:#FAF6EF;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1C1815">
+  return `<div style="background:#F6F8FB;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0B1730">
     <div style="max-width:560px;margin:0 auto">
-      <div style="font-size:20px;font-weight:800;margin-bottom:4px">Companies<span style="color:#D9531F">IQ</span></div>
+      <div style="font-size:20px;font-weight:800;margin-bottom:4px">CompaniesIQ</div>
       <div style="font-size:22px;font-weight:800;margin:12px 0 4px">New in your markets</div>
-      <div style="font-size:14px;color:#5c544c;margin-bottom:24px">${companies(total)} on the UK register.</div>
+      <div style="font-size:14px;color:#33435F;margin-bottom:24px">${companies(total)} on the UK register.</div>
       ${blocks}
-      <div style="color:#6b635b;font-size:12px;margin-top:24px;border-top:1px solid #ECE4D8;padding-top:14px">You get this because you switched on daily emails for these markets. <a href="${SITE_URL}/search#saved" style="color:#6b635b">Manage your saved markets</a>. Sourced from Companies House.</div>
+      <div style="color:#52617B;font-size:12px;margin-top:24px;border-top:1px solid #E2E8F1;padding-top:14px">You get this because you switched on daily emails for these markets. <a href="${SITE_URL}/search#saved" style="color:#52617B">Manage your saved markets</a>. Sourced from Companies House.</div>
     </div>
   </div>`;
 }

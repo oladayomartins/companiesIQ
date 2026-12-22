@@ -106,26 +106,26 @@ function digestHtml(sections: { name: string; summary: string; matches: Match[];
       const rows = s.matches
         .map(
           (m) =>
-            `<tr><td style="padding:8px 0;border-bottom:1px solid #ECE4D8"><a href="${SITE_URL}/company/${esc(
+            `<tr><td style="padding:8px 0;border-bottom:1px solid #E2E8F1"><a href="${SITE_URL}/company/${esc(
               m.number
-            )}" style="color:#1C1815;text-decoration:none;font-weight:600">${esc(m.name)}</a><br><span style="color:#8a8178;font-family:monospace;font-size:12px">${esc(
+            )}" style="color:#0B1730;text-decoration:none;font-weight:600">${esc(m.name)}</a><br><span style="color:#52617B;font-family:monospace;font-size:12px">${esc(
               m.number
             )}</span></td></tr>`
         )
         .join("");
-      return `<div style="margin:0 0 24px"><div style="font-size:13px;color:#8a8178;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">${esc(
+      return `<div style="margin:0 0 24px"><div style="font-size:13px;color:#52617B;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">${esc(
         s.name
-      )}</div><div style="font-size:13px;color:#8a8178;margin-bottom:10px">${esc(s.summary)} · ${s.matches.length + s.more} new${s.more ? `, showing ${s.matches.length}` : ""}</div><table style="width:100%;border-collapse:collapse">${rows}</table></div>`;
+      )}</div><div style="font-size:13px;color:#52617B;margin-bottom:10px">${esc(s.summary)} · ${s.matches.length + s.more} new${s.more ? `, showing ${s.matches.length}` : ""}</div><table style="width:100%;border-collapse:collapse">${rows}</table></div>`;
     })
     .join("");
-  return `<div style="background:#FAF6EF;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1C1815">
+  return `<div style="background:#F6F8FB;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0B1730">
     <div style="max-width:560px;margin:0 auto">
-      <div style="font-size:20px;font-weight:800;margin-bottom:4px">Companies<span style="color:#D9531F">IQ</span></div>
+      <div style="font-size:20px;font-weight:800;margin-bottom:4px">CompaniesIQ</div>
       <div style="font-size:22px;font-weight:800;margin:12px 0 4px">Your morning digest</div>
-      <div style="font-size:14px;color:#5c544c;margin-bottom:24px">${total} new compan${total === 1 ? "y" : "ies"} matched your alerts on the UK register.</div>
+      <div style="font-size:14px;color:#33435F;margin-bottom:24px">${total} new compan${total === 1 ? "y" : "ies"} matched your alerts on the UK register.</div>
       ${blocks}
-      <div style="margin-top:8px"><a href="${SITE_URL}/app/companies" style="display:inline-block;background:#D9531F;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">Open CompaniesIQ →</a></div>
-      <div style="color:#8a8178;font-size:12px;margin-top:24px;border-top:1px solid #ECE4D8;padding-top:14px">Sourced from Companies House. Manage your alerts in CompaniesIQ.</div>
+      <div style="margin-top:8px"><a href="${SITE_URL}/app/companies" style="display:inline-block;background:#C2410C;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">Open CompaniesIQ →</a></div>
+      <div style="color:#52617B;font-size:12px;margin-top:24px;border-top:1px solid #E2E8F1;padding-top:14px">Sourced from Companies House. Manage your alerts in CompaniesIQ.</div>
     </div>
   </div>`;
 }
