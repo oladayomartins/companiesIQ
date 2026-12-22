@@ -95,3 +95,9 @@ test("the saved row can't be downloaded as a research dataset", async () => {
   const { getDataset } = await load("lib/research/store.ts", { "lib/supabase/server": { getSupabaseAdmin: () => fakeDb(tables) } });
   assert.equal(await getDataset("_register-snapshot"), null);
 });
+
+test("every trade code has a plain name", async () => {
+  const [{ classifySic }, { SIC_2007 }] = [await load("lib/sic.ts"), await load("lib/sic-2007.ts")];
+  const unnamed = SIC_2007.map(([code]) => code).filter((code) => /SIC|Unclassified/.test(classifySic(code).category + classifySic(code).division));
+  assert.deepEqual(unnamed, []);
+});
