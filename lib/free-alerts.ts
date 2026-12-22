@@ -38,24 +38,24 @@ export interface Subscriber {
 // ---- Email templates (on-brand, inline styles) ----
 function shell(inner: string, unsubToken?: string): string {
   const unsub = unsubToken
-    ? `<p style="margin:22px 0 0;font-family:Arial,sans-serif;font-size:12px;color:#A39A8E">
+    ? `<p style="margin:22px 0 0;font-family:Arial,sans-serif;font-size:12px;color:#52617B">
          You’re getting this because you asked for new-company alerts.
-         <a href="${SITE_URL}/api/free-alerts/unsubscribe?token=${unsubToken}" style="color:#A39A8E">Unsubscribe</a>.
+         <a href="${SITE_URL}/api/free-alerts/unsubscribe?token=${unsubToken}" style="color:#52617B">Unsubscribe</a>.
        </p>`
     : "";
-  return `<div style="margin:0;padding:0;background:#FAF6EF">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF6EF;padding:32px 0">
+  return `<div style="margin:0;padding:0;background:#F6F8FB">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F8FB;padding:32px 0">
       <tr><td align="center">
         <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:520px;max-width:92%">
-          <tr><td style="padding:0 4px 20px;font-family:Georgia,serif;font-size:21px;font-weight:700;color:#1C1815">
+          <tr><td style="padding:0 4px 20px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:21px;font-weight:700;color:#0B1730">
             <span style="display:inline-block;width:26px;height:26px;background:#D9531F;border-radius:7px;vertical-align:middle;margin-right:8px"></span>
-            Companies<span style="color:#D9531F">IQ</span>
+            CompaniesIQ
           </td></tr>
-          <tr><td style="background:#fff;border:1px solid #E2D8C8;border-radius:16px;padding:32px">
+          <tr><td style="background:#fff;border:1px solid #E2E8F1;border-radius:16px;padding:32px">
             ${inner}
             ${unsub}
           </td></tr>
-          <tr><td style="padding:16px 8px 0;font-family:Arial,sans-serif;font-size:12px;color:#A39A8E">${FROM_LABEL}</td></tr>
+          <tr><td style="padding:16px 8px 0;font-family:Arial,sans-serif;font-size:12px;color:#52617B">${FROM_LABEL}</td></tr>
         </table>
       </td></tr>
     </table>
@@ -64,26 +64,26 @@ function shell(inner: string, unsubToken?: string): string {
 
 function welcomeHtml(greeting: string, scope: string): string {
   return shell(
-    `<h1 style="margin:0 0 12px;font-family:Georgia,serif;font-size:23px;color:#1C1815">You’re subscribed ✓</h1>
-     <p style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#57514A">${esc(greeting)}, you’ll now get a free weekly email of <strong>${esc(scope)}</strong> — straight from the Companies House register, the day they form.</p>
-     <p style="margin:0;font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#57514A">Your first digest lands within a week. Want more — filters, watchlists, exports and daily alerts? <a href="${SITE_URL}/pricing" style="color:#D9531F">See the plans</a>.</p>`,
+    `<h1 style="margin:0 0 12px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:23px;color:#0B1730">You’re subscribed ✓</h1>
+     <p style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#33435F">${esc(greeting)}, you’ll now get a free weekly email of <strong>${esc(scope)}</strong> — straight from the Companies House register, the day they form.</p>
+     <p style="margin:0;font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#33435F">Your first digest lands within a week. Want more — filters, watchlists, exports and daily alerts? <a href="${SITE_URL}/pricing" style="color:#2457D6">See the plans</a>.</p>`,
   );
 }
 
 function digestHtml(greeting: string, scope: string, rows: { number: string; name: string; sub: string }[], total: number, token: string): string {
   const items = rows
     .map(
-      (r) => `<tr><td style="padding:12px 0;border-bottom:1px solid #F0E9DD">
-        <a href="${SITE_URL}/company/${r.number}" style="font-family:Arial,sans-serif;font-size:15px;font-weight:700;color:#1C1815;text-decoration:none">${esc(r.name)}</a>
-        <div style="font-family:Arial,sans-serif;font-size:12.5px;color:#7A7065;margin-top:2px">${esc(r.sub)}</div>
+      (r) => `<tr><td style="padding:12px 0;border-bottom:1px solid #E2E8F1">
+        <a href="${SITE_URL}/company/${r.number}" style="font-family:Arial,sans-serif;font-size:15px;font-weight:700;color:#0B1730;text-decoration:none">${esc(r.name)}</a>
+        <div style="font-family:Arial,sans-serif;font-size:12.5px;color:#52617B;margin-top:2px">${esc(r.sub)}</div>
       </td></tr>`,
     )
     .join("");
   return shell(
-    `<h1 style="margin:0 0 6px;font-family:Georgia,serif;font-size:23px;color:#1C1815">${total.toLocaleString("en-GB")} new ${total === 1 ? "company" : "companies"} this week</h1>
-     <p style="margin:0 0 18px;font-family:Arial,sans-serif;font-size:14px;color:#57514A">${esc(greeting)} — here are ${total > rows.length ? `${rows.length} of the` : "the"} <strong>${esc(scope)}</strong> added to the register.</p>
+    `<h1 style="margin:0 0 6px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:23px;color:#0B1730">${total.toLocaleString("en-GB")} new ${total === 1 ? "company" : "companies"} this week</h1>
+     <p style="margin:0 0 18px;font-family:Arial,sans-serif;font-size:14px;color:#33435F">${esc(greeting)} — here are ${total > rows.length ? `${rows.length} of the` : "the"} <strong>${esc(scope)}</strong> added to the register.</p>
      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>
-     <p style="margin:22px 0 0"><a href="${SITE_URL}/search" style="background:#D9531F;color:#fff;padding:11px 18px;border-radius:9px;text-decoration:none;font-family:Arial,sans-serif;font-size:14px;font-weight:600">Search all new companies →</a></p>`,
+     <p style="margin:22px 0 0"><a href="${SITE_URL}/search" style="background:#C2410C;color:#fff;padding:11px 18px;border-radius:9px;text-decoration:none;font-family:Arial,sans-serif;font-size:14px;font-weight:600">Search all new companies →</a></p>`,
     token,
   );
 }

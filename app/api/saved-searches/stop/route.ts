@@ -5,14 +5,14 @@ import { isStopToken, stopByToken } from "@/lib/saved-searches";
 
 export const dynamic = "force-dynamic";
 
-const BUTTON = "background:#B5491B;color:#fff;padding:11px 18px;border:0;border-radius:9px;text-decoration:none;font:600 14px Arial,sans-serif;cursor:pointer";
+const BUTTON = "background:#0B1730;color:#fff;padding:11px 18px;border:0;border-radius:9px;text-decoration:none;font:600 14px Arial,sans-serif;cursor:pointer";
 
 function page(title: string, body: string, action: string, status = 200): NextResponse {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex"/><title>${title} · CompaniesIQ</title></head>
-  <body style="margin:0;padding:0 16px;background:#FAF6EF;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif">
-    <div style="max-width:440px;margin:12vh auto;background:#fff;border:1px solid #E2D8C8;border-radius:16px;padding:36px;text-align:center">
-      <h1 style="font-size:20px;color:#1C1815;margin:0 0 10px">${title}</h1>
-      <p style="font-size:14px;color:#57514A;line-height:1.55;margin:0 0 20px">${body}</p>
+  <body style="margin:0;padding:0 16px;background:#F6F8FB;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif">
+    <div style="max-width:440px;margin:12vh auto;background:#fff;border:1px solid #E2E8F1;border-radius:16px;padding:36px;text-align:center">
+      <h1 style="font-size:20px;color:#0B1730;margin:0 0 10px">${title}</h1>
+      <p style="font-size:14px;color:#33435F;line-height:1.55;margin:0 0 20px">${body}</p>
       ${action}
     </div>
   </body></html>`;

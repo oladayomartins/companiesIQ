@@ -21,20 +21,20 @@ function utm(path: string, campaign: string): string {
 }
 
 function button(href: string, label: string): string {
-  return `<p style="margin:22px 0"><a href="${href}" style="background:#D9531F;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:600">${esc(label)}</a></p>`;
+  return `<p style="margin:22px 0"><a href="${href}" style="background:#C2410C;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:600">${esc(label)}</a></p>`;
 }
 
 function shell(inner: string, unsubToken: string): string {
-  return `<div style="margin:0;padding:0;background:#FAF6EF">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF6EF;padding:32px 0"><tr><td align="center">
+  return `<div style="margin:0;padding:0;background:#F6F8FB">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F8FB;padding:32px 0"><tr><td align="center">
     <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:520px;max-width:92%">
-      <tr><td style="padding:0 4px 20px;font-family:Georgia,serif;font-size:21px;font-weight:700;color:#1C1815">
-        <span style="display:inline-block;width:26px;height:26px;background:#D9531F;border-radius:7px;vertical-align:middle;margin-right:8px"></span>Companies<span style="color:#D9531F">IQ</span>
+      <tr><td style="padding:0 4px 20px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:21px;font-weight:700;color:#0B1730">
+        <span style="display:inline-block;width:26px;height:26px;background:#D9531F;border-radius:7px;vertical-align:middle;margin-right:8px"></span>CompaniesIQ
       </td></tr>
-      <tr><td style="background:#fff;border:1px solid #E2D8C8;border-radius:16px;padding:32px;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1C1815">
+      <tr><td style="background:#fff;border:1px solid #E2E8F1;border-radius:16px;padding:32px;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#0B1730">
         ${inner}
-        <p style="margin:22px 0 0;font-size:12px;color:#A39A8E">You're getting this because you have a CompaniesIQ account.
-        <a href="${SITE_URL}/api/growth/unsubscribe?token=${unsubToken}" style="color:#A39A8E">Unsubscribe from these emails</a>.</p>
+        <p style="margin:22px 0 0;font-size:12px;color:#52617B">You're getting this because you have a CompaniesIQ account.
+        <a href="${SITE_URL}/api/growth/unsubscribe?token=${unsubToken}" style="color:#52617B">Unsubscribe from these emails</a>.</p>
       </td></tr>
     </table>
   </td></tr></table></div>`;
@@ -86,9 +86,9 @@ export function renderEmail({ decision, name, token }: RenderInput): { subject: 
       inner: `<p>${hi}</p>
         <p>Thanks for joining CompaniesIQ. Three quick ways people get value in their first session:</p>
         <ol style="padding-left:18px">
-          <li><a href="${utm("/search", "activation")}" style="color:#D9531F">Look up any UK company</a> — status, filings, officers and a scored summary.</li>
-          <li><a href="${utm("/free-alerts", "activation")}" style="color:#D9531F">Get new companies in your sector</a> emailed weekly, free.</li>
-          <li><a href="${utm("/blog/newly-registered-companies-uk", "activation")}" style="color:#D9531F">Prospect newly registered companies</a> before anyone else calls them.</li>
+          <li><a href="${utm("/search", "activation")}" style="color:#2457D6">Look up any UK company</a> — status, filings, officers and a scored summary.</li>
+          <li><a href="${utm("/free-alerts", "activation")}" style="color:#2457D6">Get new companies in your sector</a> emailed weekly, free.</li>
+          <li><a href="${utm("/blog/newly-registered-companies-uk", "activation")}" style="color:#2457D6">Prospect newly registered companies</a> before anyone else calls them.</li>
         </ol>
         <p>When you need full reports, exports and watchlists, ${esc(plan.name)} starts at £${plan.monthly}/month. Reply any time with questions.</p>`,
     },
@@ -132,20 +132,20 @@ export function renderDigest(leads: DigestLead[], summary: string): { subject: s
   const rows = leads
     .map(
       (l) => `<tr>
-        <td style="padding:8px 6px;border-bottom:1px solid #EEE6D8"><a href="mailto:${esc(l.email)}" style="color:#1C1815">${esc(l.email)}</a><br><span style="color:#7A7065;font-size:12px">${esc(l.signals.join(" · "))}</span></td>
-        <td style="padding:8px 6px;border-bottom:1px solid #EEE6D8;text-align:right;font-weight:700">${l.score}</td>
-        <td style="padding:8px 6px;border-bottom:1px solid #EEE6D8;font-size:13px">${esc(l.stage)}<br><span style="color:#7A7065">${esc(l.action)}</span></td>
+        <td style="padding:8px 6px;border-bottom:1px solid #E2E8F1"><a href="mailto:${esc(l.email)}" style="color:#0B1730">${esc(l.email)}</a><br><span style="color:#52617B;font-size:12px">${esc(l.signals.join(" · "))}</span></td>
+        <td style="padding:8px 6px;border-bottom:1px solid #E2E8F1;text-align:right;font-weight:700">${l.score}</td>
+        <td style="padding:8px 6px;border-bottom:1px solid #E2E8F1;font-size:13px">${esc(l.stage)}<br><span style="color:#52617B">${esc(l.action)}</span></td>
       </tr>`,
     )
     .join("");
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1C1815;max-width:640px">
-    <h2 style="font-family:Georgia,serif;margin:0 0 6px">Revenue Autopilot — daily digest</h2>
-    <p style="color:#7A7065;margin:0 0 16px">${esc(summary)}</p>
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#0B1730;max-width:640px">
+    <h2 style="font-family:'Plus Jakarta Sans',Arial,sans-serif;margin:0 0 6px">Revenue Autopilot — daily digest</h2>
+    <p style="color:#52617B;margin:0 0 16px">${esc(summary)}</p>
     <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">
-      <tr><th align="left" style="padding:6px;font-size:11px;color:#7A7065">ACCOUNT</th><th align="right" style="padding:6px;font-size:11px;color:#7A7065">INTENT</th><th align="left" style="padding:6px;font-size:11px;color:#7A7065">STAGE / ACTION</th></tr>
+      <tr><th align="left" style="padding:6px;font-size:11px;color:#52617B">ACCOUNT</th><th align="right" style="padding:6px;font-size:11px;color:#52617B">INTENT</th><th align="left" style="padding:6px;font-size:11px;color:#52617B">STAGE / ACTION</th></tr>
       ${rows}
     </table>
-    <p style="margin-top:18px"><a href="${SITE_URL}/app/revenue" style="color:#D9531F">Open the Revenue screen →</a></p>
+    <p style="margin-top:18px"><a href="${SITE_URL}/app/revenue" style="color:#2457D6">Open the Revenue screen →</a></p>
   </div>`;
   return { subject: `Autopilot: ${leads.length} hot lead${leads.length === 1 ? "" : "s"} worth a personal note`, html };
 }

@@ -11,10 +11,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function page(title: string, body: string, status = 200) {
   const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · CompaniesIQ</title>
-<body style="margin:0;background:#FAF6EF;font-family:Arial,sans-serif;color:#1C1815">
-<div style="max-width:480px;margin:12vh auto;padding:32px;background:#fff;border:1px solid #E2D8C8;border-radius:16px">
-<h1 style="font-family:Georgia,serif;font-size:22px;margin:0 0 10px">${title}</h1><p style="line-height:1.6">${body}</p>
-<p><a href="/" style="color:#D9531F">Back to CompaniesIQ</a></p></div></body>`;
+<body style="margin:0;background:#F6F8FB;font-family:Arial,sans-serif;color:#0B1730">
+<div style="max-width:480px;margin:12vh auto;padding:32px;background:#fff;border:1px solid #E2E8F1;border-radius:16px">
+<h1 style="font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:22px;margin:0 0 10px">${title}</h1><p style="line-height:1.6">${body}</p>
+<p><a href="/" style="color:#2457D6">Back to CompaniesIQ</a></p></div></body>`;
   return new NextResponse(html, { status, headers: { "content-type": "text/html; charset=utf-8" } });
 }
 

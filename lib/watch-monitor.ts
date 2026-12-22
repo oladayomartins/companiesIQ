@@ -76,27 +76,27 @@ export function watchDigestHtml(companies: CompanyChanges[]): string {
       const rows = c.events
         .map(
           (e) =>
-            `<tr><td style="padding:7px 0;border-bottom:1px solid #ECE4D8;font-size:14px"><strong>${esc(e.label)}</strong>${
-              e.detail ? `<br><span style="color:#6b635b;font-size:13px">${esc(e.detail)}</span>` : ""
-            }</td><td style="padding:7px 0;border-bottom:1px solid #ECE4D8;font-size:13px;color:#6b635b;text-align:right;white-space:nowrap;vertical-align:top">${esc(
+            `<tr><td style="padding:7px 0;border-bottom:1px solid #E2E8F1;font-size:14px"><strong>${esc(e.label)}</strong>${
+              e.detail ? `<br><span style="color:#52617B;font-size:13px">${esc(e.detail)}</span>` : ""
+            }</td><td style="padding:7px 0;border-bottom:1px solid #E2E8F1;font-size:13px;color:#52617B;text-align:right;white-space:nowrap;vertical-align:top">${esc(
               fmtDate(e.date)
             )}</td></tr>`
         )
         .join("");
       return `<div style="margin:0 0 24px"><a href="${SITE_URL}/company/${encodeURIComponent(
         c.number
-      )}" style="color:#1C1815;text-decoration:none;font-weight:700;font-size:16px">${esc(c.name)}</a> <span style="color:#6b635b;font-family:monospace;font-size:12px">${esc(
+      )}" style="color:#0B1730;text-decoration:none;font-weight:700;font-size:16px">${esc(c.name)}</a> <span style="color:#52617B;font-family:monospace;font-size:12px">${esc(
         c.number
       )}</span><table style="width:100%;border-collapse:collapse;margin-top:6px">${rows}</table></div>`;
     })
     .join("");
-  return `<div style="background:#FAF6EF;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1C1815">
+  return `<div style="background:#F6F8FB;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0B1730">
     <div style="max-width:560px;margin:0 auto">
-      <div style="font-size:20px;font-weight:800;margin-bottom:4px">Companies<span style="color:#D9531F">IQ</span></div>
+      <div style="font-size:20px;font-weight:800;margin-bottom:4px">CompaniesIQ</div>
       <div style="font-size:22px;font-weight:800;margin:12px 0 4px">Changes on your watchlist</div>
-      <div style="font-size:14px;color:#5c544c;margin-bottom:24px">New filings at Companies House for ${companies.length} compan${companies.length === 1 ? "y" : "ies"} you watch.</div>
+      <div style="font-size:14px;color:#33435F;margin-bottom:24px">New filings at Companies House for ${companies.length} compan${companies.length === 1 ? "y" : "ies"} you watch.</div>
       ${blocks}
-      <div style="color:#6b635b;font-size:12px;margin-top:24px;border-top:1px solid #ECE4D8;padding-top:14px">You get this because you watch these companies. To stop, remove them from <a href="${SITE_URL}/app/watchlists" style="color:#6b635b">your watchlist</a>. Sourced from Companies House.</div>
+      <div style="color:#52617B;font-size:12px;margin-top:24px;border-top:1px solid #E2E8F1;padding-top:14px">You get this because you watch these companies. To stop, remove them from <a href="${SITE_URL}/app/watchlists" style="color:#52617B">your watchlist</a>. Sourced from Companies House.</div>
     </div>
   </div>`;
 }

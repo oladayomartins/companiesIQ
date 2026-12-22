@@ -52,9 +52,9 @@ async function sendConfirmation(lead: LeadInput, token: string, baseUrl: string)
     <p>Hi ${name},</p>
     <p>Thanks for requesting your growth report for <strong>${co}</strong>.</p>
     <p>Please confirm your email to unlock the full report:</p>
-    <p><a href="${verifyUrl}" style="background:#D9531F;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Confirm &amp; open report</a></p>
+    <p><a href="${verifyUrl}" style="background:#C2410C;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Confirm &amp; open report</a></p>
     <p>Or open it here: <a href="${reportUrl}">${reportUrl}</a></p>
-    <p style="color:#7A7065;font-size:12px">Market data sourced from Companies House, ONS &amp; Nomis · CompaniesIQ</p>`;
+    <p style="color:#52617B;font-size:12px">Market data sourced from Companies House, ONS &amp; Nomis · CompaniesIQ</p>`;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
