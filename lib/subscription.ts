@@ -117,8 +117,6 @@ export const PLANS: Plan[] = [
       "Unlimited contact discovery",
       "API access · 250k calls/mo",
       "Account audit log",
-      "Dedicated success manager",
-      "SLA & onboarding",
     ],
     caps: { fullReport: true, historicalData: true, watchlists: -1, alerts: true, savedSearches: true, dailyMarkets: 50, csvExport: true, api: true, contactLookups: -1, directorLookups: -1 },
   },
