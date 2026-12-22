@@ -38,10 +38,10 @@ export function TrendLine({ data }: { data: { month: string; value: number }[] }
   return (
     <div style={{ width: "100%", height: 170 }}>
       <ResponsiveContainer>
-        <LineChart data={data} margin={{ top: 8, right: 10, left: -18, bottom: 0 }}>
+        <LineChart data={data} margin={{ top: 8, right: 22, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="var(--border-hair)" vertical={false} />
           <XAxis dataKey="month" tickLine={false} axisLine={false} tick={AXIS} interval="preserveStartEnd" minTickGap={24} />
-          <YAxis tickLine={false} axisLine={false} tick={AXIS} width={42} />
+          <YAxis tickLine={false} axisLine={false} tick={AXIS} width={42} tickFormatter={(v: number) => v.toLocaleString("en-GB")} />
           <Tooltip
             cursor={{ stroke: "var(--accent)", strokeWidth: 1, strokeDasharray: "3 3" }}
             contentStyle={tooltipStyle}

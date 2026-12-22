@@ -8,7 +8,7 @@ export const OG_CONTENT_TYPE = "image/png";
 
 const PAPER = "linear-gradient(160deg, #F4F7FF, #C3D2FB)";
 const LOGO = "#CF4411";
-const ACCENT = "#2347AE";
+const ACCENT = "#1D46B0";
 const INK = "#0B1730";
 const MUTE = "#33435F";
 const SUB = "#33435F";

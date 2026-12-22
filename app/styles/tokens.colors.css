@@ -1,16 +1,36 @@
 /* ============================================================
    CompaniesIQ — Color tokens
    ------------------------------------------------------------
-   Two surfaces:
-     · LIGHT  — cool page, white cards (marketing, public data, reports).
-                Blue draws data and links; orange (--action) is only the
-                thing to press.
-     · INK    — dark, warm, data-terminal (the app/dashboard)
+   One brand on two surfaces:
+     · LIGHT  — cool page, white cards (marketing, public data, reports)
+     · NAVY   — the signed-in app
+   On both, Register Blue is the brand: data, links, selection, focus.
+   Navy grounds it. Orange is the logo and the one main button (--action).
    Base ramps first, then semantic aliases. Reference semantics
    (--text-*, --surface-*, --border-*) in components, not raw hex.
    ============================================================ */
 :root {
-  /* ---- Brand · warm orange ramp ---------------------------- */
+  /* ---- Brand · Register Blue ------------------------------- */
+  --brand-50:   #F1F5FF;
+  --brand-100:  #E6EDFD;
+  --brand-200:  #C6D6FB;
+  --brand-300:  #A9BFF8;
+  --brand-400:  #8AAAF9;   /* the blue on navy — 7.8:1 */
+  --brand-500:  #2457D6;   /* Register Blue — 6.2:1 on white */
+  --brand-600:  #1D46B0;
+  --brand-700:  #173A93;
+  --brand-900:  #1B2F5E;
+
+  /* ---- Brand · navy (text on light, surfaces in the app) --- */
+  --navy-700:   #34486F;
+  --navy-750:   #263857;
+  --navy-800:   #182846;
+  --navy-850:   #121F38;
+  --navy-900:   #0B1730;   /* Ink navy */
+  --navy-950:   #0A1427;
+
+
+  /* ---- Warm orange ramp ---------------------------- */
   --orange-50:  #FCEEE4;
   --orange-100: #FAD9C2;
   --orange-200: #F6B488;
@@ -57,13 +77,13 @@
   /* =========================================================
      SEMANTIC ALIASES — LIGHT is the default scope
      ========================================================= */
-  --accent:            #2F5BD8;
-  --accent-hover:      #2347AE;
-  --accent-press:      #1C3A90;
+  --accent:            var(--brand-500);
+  --accent-hover:      var(--brand-600);
+  --accent-press:      var(--brand-700);
   --accent-contrast:   #FFFFFF;
-  --accent-tint:       #E6EDFD;
-  --accent-text:       #2F5BD8;
-  --accent-text-hover: #2347AE;
+  --accent-tint:       var(--brand-100);
+  --accent-text:       var(--brand-500);
+  --accent-text-hover: var(--brand-600);
   /* Primary buttons. White on it is 5.2:1, 6.6:1 on hover. */
   --action:            #C2410C;
   --action-hover:      #A8350A;
@@ -73,7 +93,7 @@
   --border-control:    #8391AA;
   --wash:              linear-gradient(120deg, #E9EFFE, #C6D6FB);
   --wash-line:         #B9CBF8;
-  --data-soft:         #A9BFF8;
+  --data-soft:         var(--brand-300);
 
   --bg-page:           #F6F8FB;
   --surface-card:      #FFFFFF;
@@ -105,39 +125,40 @@
 }
 
 /* =========================================================
-   DARK (ink) scope — the data-terminal app.
+   NAVY scope — the signed-in app.
    Apply to a subtree with class="ciq-dark" or [data-theme="ink"].
    ========================================================= */
 .ciq-dark,
 [data-theme="ink"] {
-  --accent:            var(--orange-400);
-  --accent-hover:      var(--orange-300);
-  --accent-press:      var(--orange-500);
-  --accent-contrast:   var(--warm-950);
-  --accent-tint:       var(--orange-900);
-  --accent-text:       var(--orange-400);
-  --accent-text-hover: var(--orange-300);
-  --action:            var(--accent);
-  --action-hover:      var(--accent-hover);
-  --action-press:      var(--accent-press);
-  --border-control:    var(--border-strong);
+  --accent:            var(--brand-400);
+  --accent-hover:      #A6BFFB;
+  --accent-press:      #6E95F5;
+  --accent-contrast:   var(--navy-900);
+  --accent-tint:       var(--brand-900);
+  --accent-text:       var(--brand-400);
+  --accent-text-hover: #A6BFFB;
+  /* Navy words on it are 5.7:1. */
+  --action:            var(--orange-400);
+  --action-hover:      var(--orange-300);
+  --action-press:      #E0591A;
+  --border-control:    #6C80A8;
 
-  --bg-page:           var(--warm-950);
-  --surface-card:      var(--warm-900);
-  --surface-sunken:    var(--warm-950);
-  --surface-raised:    var(--warm-850);
-  --surface-inverse:   var(--warm-25);
+  --bg-page:           var(--navy-950);
+  --surface-card:      var(--navy-850);
+  --surface-sunken:    var(--navy-950);
+  --surface-raised:    var(--navy-800);
+  --surface-inverse:   #F3F6FC;
 
-  --text-strong:       var(--warm-25);
-  --text-body:         #D8CFC3;
-  --text-muted:        #A89D90;
-  --text-faint:        var(--warm-400);
-  --text-on-accent:    var(--warm-950);
-  --text-inverse:      var(--warm-950);
+  --text-strong:       #F3F6FC;
+  --text-body:         #CBD5E8;
+  --text-muted:        #A0AEC8;
+  --text-faint:        #8896B3;
+  --text-on-accent:    var(--navy-900);
+  --text-inverse:      var(--navy-900);
 
-  --border-hair:       #3A332D;
-  --border-strong:     #4A4138;
-  --border-focus:      var(--orange-400);
+  --border-hair:       var(--navy-750);
+  --border-strong:     var(--navy-700);
+  --border-focus:      var(--brand-400);
 
   --pos:               var(--green-400);
   --pos-bg:            color-mix(in srgb, var(--green-400) 16%, transparent);
@@ -148,5 +169,5 @@
   --info:              var(--blue-400);
   --info-bg:           color-mix(in srgb, var(--blue-400) 16%, transparent);
 
-  --focus-ring:        color-mix(in srgb, var(--orange-400) 45%, transparent);
+  --focus-ring:        color-mix(in srgb, var(--brand-400) 45%, transparent);
 }
