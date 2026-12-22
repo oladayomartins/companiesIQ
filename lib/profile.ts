@@ -10,6 +10,7 @@ import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { deriveIdentity } from "@/lib/identity";
+import { onboardingQuestions } from "@/lib/onboarding";
 
 /** The user's saved full name, or null if none set. */
 async function getFullName(userId: string): Promise<string | null> {
@@ -33,28 +34,21 @@ export async function getGreeting(user: User | null): Promise<{ firstName: strin
 }
 
 /**
- * Whether to show the first-run onboarding prompt: only when the user has no
- * saved name AND hasn't already completed/skipped it (onboarded_at). Returns
- * email-derived suggestions to pre-fill the fields.
+ * Which first-run questions the dashboard should still ask (lib/onboarding.ts),
+ * with email-derived suggestions to pre-fill the name fields.
  */
 export async function getOnboardingState(
   user: User | null,
-): Promise<{ needs: boolean; suggestedName: string; suggestedCompany: string }> {
-  const empty = { needs: false, suggestedName: "", suggestedCompany: "" };
+): Promise<{ askName: boolean; askLens: boolean; suggestedName: string; suggestedCompany: string }> {
+  const empty = { askName: false, askLens: false, suggestedName: "", suggestedCompany: "" };
   if (!user) return empty;
   const admin = getSupabaseAdmin();
   if (!admin) return empty;
-  let full: string | null = null;
-  let onboardedAt: string | null = null;
-  try {
-    const { data } = await admin.from("profiles").select("full_name, onboarded_at").eq("id", user.id).maybeSingle();
-    full = ((data?.full_name as string | undefined) || "").trim() || null;
-    onboardedAt = (data?.onboarded_at as string | undefined) || null;
-  } catch {
-    return empty;
-  }
+  // A failed read asks nothing, rather than asking everyone again.
+  const { data, error } = await admin.from("profiles").select("full_name, onboarded_at, lens_profile").eq("id", user.id).maybeSingle();
+  if (error) return empty;
   const id = deriveIdentity(user.email ?? "");
-  return { needs: !full && !onboardedAt, suggestedName: id.firstName ?? "", suggestedCompany: id.company ?? "" };
+  return { ...onboardingQuestions(data ?? {}), suggestedName: id.firstName ?? "", suggestedCompany: id.company ?? "" };
 }
 
 /**
@@ -80,7 +74,7 @@ export async function setProfileNameIfEmpty(userId: string, email: string | null
 
 /**
  * The user's saved default lens (what they sell), or null. Read on the company
- * report so a Pro user's pinned choice wins over the per-session default; the
+ * report and search so the saved choice wins over the general default; the
  * client still overrides it with a session switch from localStorage.
  */
 export async function getSavedLens(userId: string): Promise<string | null> {

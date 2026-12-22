@@ -126,8 +126,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <Suspense fallback={null}>
         <CheckoutSuccess />
       </Suspense>
-      {onboarding.needs ? (
-        <OnboardingPrompt suggestedName={onboarding.suggestedName} suggestedCompany={onboarding.suggestedCompany} />
+      {onboarding.askName || onboarding.askLens ? (
+        <OnboardingPrompt askName={onboarding.askName} askLens={onboarding.askLens} suggestedName={onboarding.suggestedName} suggestedCompany={onboarding.suggestedCompany} />
       ) : null}
       <div className="screen-head">
         <div>

@@ -175,7 +175,7 @@ export function CompanyProfile({
     className: "report-panel",
   });
 
-  // Lens: the Pro user's saved default, overridden by a per-session switch.
+  // Lens: the user's saved default, overridden by a per-session switch.
   const { profileKey, otherText, choose } = useLensProfile(savedLens);
   const lensKey = lensForProfile(profileKey);
   const lens = LENSES[lensKey];
@@ -606,7 +606,6 @@ export function CompanyProfile({
         otherText={otherText}
         onChoose={choose}
         savedDefault={savedLens}
-        canSave={unlocked}
         signedIn={signedIn}
       />
       </div>

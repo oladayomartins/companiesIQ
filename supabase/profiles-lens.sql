@@ -2,8 +2,8 @@
 -- Profiles — saved default lens
 -- ------------------------------------------------------------
 -- The company report re-weights its score, signals and actions for what the
--- user sells (lib/lens.ts). Anonymous and free visitors keep a session choice
--- in localStorage; Pro users can pin one as their default, stored here.
+-- user sells (lib/lens.ts). Signed-out visitors keep their choice in
+-- localStorage; every account can save one, asked at sign-up, stored here.
 --
 -- lens_profile  a PROFILES key from lib/lens.ts, e.g. 'accountancy'
 -- lens_other    free text captured when the user picks "Other — not listed";
