@@ -51,6 +51,9 @@ export interface UseCase {
   markets?: { id: string; angle: string }[];
 }
 
+/** Sectors listed with live counts on /business-leads. */
+export const LEAD_SECTORS = ["Construction", "Technology", "Professional services", "Hospitality", "Real estate", "Retail & wholesale"];
+
 export const USE_CASES: UseCase[] = [
   // ---------------------------------------------------------- Accountants
   {
