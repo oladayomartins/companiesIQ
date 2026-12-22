@@ -79,7 +79,7 @@ export function RegisterField({ records, tall = false }: { records?: FieldRecord
     const shows = (x: number, y: number) => {
       // On a phone the words fill the width, so only the strip under them is used.
       if (w < 720) return tall ? 0.9 * ease(y / h, 0.5, 0.88) : 0.6 * ease(y, h - 44, h - 8);
-      return (0.25 + 0.75 * ease(y / h, 0, 0.55)) * ease(Math.abs(x - w / 2), 340, 470);
+      return (tall ? 0.4 + 0.6 * ease(y / h, 0, 0.4) : 0.25 + 0.75 * ease(y / h, 0, 0.55)) * ease(Math.abs(x - w / 2), 340, 470);
     };
 
     const size = () => {
@@ -169,7 +169,8 @@ export function RegisterField({ records, tall = false }: { records?: FieldRecord
     };
 
     const drawCards = () => {
-      const side = w / 2 - (tall ? 416 : 370); // clear space beside the page's words
+      const side = w / 2 - 370; // clear space beside the page's words
+      const floor = tall ? h * 0.48 : h - 72; // the homepage's search card starts just below this
       const room = Math.min(250, side - 40);
       if (room < 150) return;
       for (let i = 0; i < CARDS; i++) {
@@ -190,7 +191,7 @@ export function RegisterField({ records, tall = false }: { records?: FieldRecord
         const slack = side - 40 - width;
         const inset = 20 + Math.max(0, slack) * hash(i, 9);
         const x = i % 2 ? w - inset - width : inset;
-        const y = Math.max(16, Math.min(h - height - 72, h * HEIGHTS[i] - height / 2)) + (1 - ease(age, 0, 350)) * 6;
+        const y = Math.max(16, Math.min(floor - height, (tall ? floor : h) * HEIGHTS[i] - height / 2)) + (1 - ease(age, 0, 350)) * 6;
 
         ctx.globalAlpha = show;
         ctx.shadowColor = "rgba(28,56,130,0.22)";
