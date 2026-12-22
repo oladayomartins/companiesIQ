@@ -17,9 +17,16 @@ const TIMEOUT_MS = 15_000;
 
 const redact = (s: string) => s.replace(/[^\s@<>"']+@[^\s@<>"']+/g, "[email]").slice(0, 200);
 
-export async function sendProductEmail(kind: string, to: string, subject: string, html: string): Promise<SendResult> {
+export interface SendOptions {
+  /** Sender to use instead of ALERTS_FROM_EMAIL. */
+  from?: string;
+  replyTo?: string;
+  headers?: Record<string, string>;
+}
+
+export async function sendProductEmail(kind: string, to: string | string[], subject: string, html: string, opts: SendOptions = {}): Promise<SendResult> {
   const key = process.env.RESEND_API_KEY;
-  const from = process.env.ALERTS_FROM_EMAIL;
+  const from = opts.from || process.env.ALERTS_FROM_EMAIL;
   if (!key || !from) {
     console.error(`[email] ${kind} not sent: RESEND_API_KEY and ALERTS_FROM_EMAIL must both be set`);
     return { ok: false, detail: "email provider not configured" };
@@ -28,7 +35,7 @@ export async function sendProductEmail(kind: string, to: string, subject: string
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, subject, html }),
+      body: JSON.stringify({ from, to, subject, html, reply_to: opts.replyTo, headers: opts.headers }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.ok) return { ok: true, detail: `email ${res.status}` };

@@ -13,6 +13,7 @@
 // ============================================================
 
 import { SEARCH_INTENT_POINTS, type SearchIntent } from "@/lib/growth/intent";
+import { planById, type PlanId } from "@/lib/subscription";
 
 export type Template = "checkout_recovery" | "checkout_recovery_2" | "paywall_followup" | "activation";
 
@@ -22,6 +23,41 @@ export const TEMPLATE_LABELS: Record<Template, string> = {
   paywall_followup: "Paywall follow-up",
   activation: "Activation",
 };
+
+/** What someone was trying to do when a paid feature stopped them. */
+export type WallTopic = "search" | "reports" | "markets" | "lists" | "watchlists" | "alerts" | "saved_markets" | "export" | "general";
+
+const TOPIC_BY_REF: Record<string, WallTopic> = {
+  "Company search": "search",
+  see_all_matches: "search",
+  "Company report": "reports",
+  "Market intelligence": "markets",
+  "Industry intelligence": "markets",
+  "Prospect lists": "lists",
+  "Enrich your list": "lists",
+  Watchlists: "watchlists",
+  Alerts: "alerts",
+  save_search: "saved_markets",
+  save_market: "saved_markets",
+  export: "export",
+  export_market: "export",
+};
+const WALLS = new Set(["paywall_view", "search_capped", "gated_action"]);
+
+/** The feature they were stopped at most often; the latest wins a tie. */
+export function wallTopic(events: UserEvent[], since: number): WallTopic {
+  const tally = new Map<WallTopic, number>();
+  for (const e of events) {
+    if (!WALLS.has(e.event) || e.at < since) continue;
+    const topic = e.event === "search_capped" ? "search" : (TOPIC_BY_REF[e.ref ?? ""] ?? "general");
+    tally.set(topic, (tally.get(topic) ?? 0) + 1);
+  }
+  // Events run newest first and sort is stable, so ties keep the latest topic.
+  return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "general";
+}
+
+/** A plan with a price we can quote; Enterprise is sold by a person. */
+const sellable = (plan: string | null | undefined): string => (plan && planById(plan as PlanId).monthly ? plan : "analyst");
 
 export interface UserEvent {
   event: string;
@@ -58,6 +94,10 @@ export interface Decision {
   plan: string; // plan to pitch / resume
   billing: "monthly" | "annual";
   reason: string;
+  /** paywall_followup only: what the email should talk about. */
+  topic?: WallTopic;
+  /** checkout_recovery_2 only: they had picked yearly billing. */
+  wasAnnual?: boolean;
 }
 
 export interface Assessment {
@@ -163,7 +203,7 @@ function decide(s: UserSnapshot, now: number): Decision | null {
   if (s.emails[0] && now - s.emails[0].at < MIN_GAP_MS) return null;
 
   const open = openCheckout(s);
-  const pitchPlan = open?.plan || s.events.find((e) => e.plan)?.plan || "analyst";
+  const pitchPlan = sellable(open?.plan || s.events.find((e) => e.plan)?.plan);
   const billing: "monthly" | "annual" = open?.billing === "annual" ? "annual" : "monthly";
 
   // 1. Abandoned checkout — wait an hour (they may still be on Stripe), give up
@@ -184,7 +224,7 @@ function decide(s: UserSnapshot, now: number): Decision | null {
     now - open.at <= 14 * DAY &&
     !sentTemplate(s, "checkout_recovery_2")
   ) {
-    return { template: "checkout_recovery_2", ref: "", plan: pitchPlan, billing: "monthly", reason: "Recovery email didn't convert" };
+    return { template: "checkout_recovery_2", ref: "", plan: pitchPlan, billing: "monthly", wasAnnual: open.billing === "annual", reason: "Recovery email didn't convert" };
   }
 
   // 3. Repeated paywall / pricing interest with no checkout in 14 days.
@@ -199,7 +239,10 @@ function decide(s: UserSnapshot, now: number): Decision | null {
     (walls >= 2 || (walls >= 1 && pricing >= 1)) &&
     (!lastPaywallMail || now - lastPaywallMail.at > 30 * DAY)
   ) {
-    return { template: "paywall_followup", ref: "", plan: pitchPlan, billing: "monthly", reason: `${walls} paywall/cap hits, no checkout` };
+    const topic = wallTopic(s.events, since14);
+    // Alerts are the one wall Analyst doesn't open.
+    const plan = topic === "alerts" ? "team" : pitchPlan;
+    return { template: "paywall_followup", ref: "", plan, billing: "monthly", topic, reason: `${walls} paywall/cap hits, no checkout` };
   }
 
   // 4. Activation — signed up 1–4 days ago and hasn't done anything yet. Once ever.

@@ -127,7 +127,9 @@ export async function middleware(req: NextRequest) {
   if (!user && req.nextUrl.pathname.startsWith("/app")) {
     const signIn = req.nextUrl.clone();
     signIn.pathname = "/sign-in";
-    signIn.searchParams.set("next", req.nextUrl.pathname);
+    // Keep the query: an email link to /app/upgrade carries the chosen plan in it.
+    signIn.search = "";
+    signIn.searchParams.set("next", req.nextUrl.pathname + req.nextUrl.search);
     return NextResponse.redirect(signIn);
   }
 

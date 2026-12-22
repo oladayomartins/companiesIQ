@@ -177,14 +177,18 @@ export async function runAutopilot(opts: { trigger: string; now?: number } = { t
       let status: "sent" | "failed" | "dry_run" = "dry_run";
       if (mode === "live") {
         const { subject, html } = renderEmail({ decision: x.next, name: a.name, token: a.token });
-        status = (await sendEmail(a.email, subject, html)) ? "sent" : "failed";
+        status = (await sendEmail(a.email, subject, html, a.token)) ? "sent" : "failed";
       }
-      await admin
+      // A repeat updates the row's date: the playbook counts days from it, so an
+      // ignored repeat would be due again tomorrow, and every day after.
+      const { error } = await admin
         .from("growth_emails")
         .upsert(
-          { user_id: a.userId, email: a.email, template: x.next.template, ref: x.next.ref, status, score: x.score },
-          { onConflict: "user_id,template,ref,status", ignoreDuplicates: true },
+          { user_id: a.userId, email: a.email, template: x.next.template, ref: x.next.ref, status, score: x.score, created_at: new Date(now).toISOString() },
+          { onConflict: "user_id,template,ref,status" },
         );
+      // Without a record the same people would be emailed again next run.
+      if (error && status === "sent") throw new Error(`Stopped: an email was sent but not recorded (${error.message})`);
       if (status === "sent") result.sent++;
       else if (status === "failed") result.failed++;
       else result.dryRun++;
