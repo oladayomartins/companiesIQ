@@ -21,6 +21,7 @@
 // non-zero exit, once Companies House is clearly not answering.
 import { readFileSync } from "node:fs";
 import { parseIxbrlConcepts } from "../lib/enrichment/ixbrl-parse.ts";
+import { latestAccounts, madeUpDate } from "../lib/enrichment/accounts-filing.ts";
 import { QuotaGuard } from "../lib/ch-quota.ts";
 
 function env(name: string): string | null {
@@ -152,10 +153,10 @@ async function computeFinancials(number: string): Promise<FinRow> {
   const nowIso = new Date().toISOString();
   const empty: FinRow = { fin_turnover: null, fin_net_assets: null, fin_cash: null, fin_employees: null, fin_accounts_type: null, fin_period_end: null, fin_prev_turnover: null, fin_prev_net_assets: null, fin_prev_employees: null, fin_prev_period_end: null, fin_checked_at: nowIso };
   const fh = await chJson(`${CH}/company/${encodeURIComponent(number)}/filing-history?category=accounts&items_per_page=10`);
-  const acc = (fh?.items || []).find((f: any) => (f.category === "accounts" || (f.type || "").startsWith("AA")) && f.links?.document_metadata);
+  const acc = latestAccounts<any>(fh?.items || []);
   if (!acc?.links?.document_metadata) return empty;
   const accountsType = accountsTypeOf(acc.description);
-  const row: FinRow = { ...empty, fin_accounts_type: accountsType, fin_period_end: acc.description_values?.made_up_date ?? null };
+  const row: FinRow = { ...empty, fin_accounts_type: accountsType, fin_period_end: madeUpDate(acc) };
   if (accountsType === "dormant") return row;
 
   const meta = await chJson(acc.links.document_metadata);
