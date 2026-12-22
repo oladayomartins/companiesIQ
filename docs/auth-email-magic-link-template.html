@@ -1,12 +1,12 @@
 <!-- CompaniesIQ — Supabase Auth "Magic Link" email template (one-time CODE flow).
      Paste into: Supabase → Authentication → Emails → Magic Link.
      Subject: Your CompaniesIQ sign-in code
-     Variable: {{ .Token }}  (the one-time code; length follows your project's
+     Variable: Token  (the one-time code; length follows your project's
      Email OTP Length setting — the sign-in screen accepts 6–8 digits)
 
      IMPORTANT: this template shows the CODE only and deliberately has NO
      clickable link. The magic-link URL and the code verify the SAME
-     one-time token, so if the email also contained {{ .ConfirmationURL }} an
+     one-time token, so if the email also contained the ConfirmationURL link an
      email scanner or browser prefetch could open it and burn the token before
      the user types the code — the exact bug this flow fixes. Do not re-add a
      link. -->
