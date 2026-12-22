@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Badge, Button, Icon } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
 import { getRegisterTotals, getSectorTotals } from "@/lib/register-snapshot";
@@ -87,6 +88,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
       />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">{uc.forLabel}</span>
         <h1 className="pricing-hero__title">{uc.h1}</h1>
         <p className="pricing-hero__sub">{uc.intro}</p>
@@ -123,7 +125,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
       </section>
 
       {focus.length ? (
-        <section className="section section--alt">
+        <section className="section">
           <div className="section__head">
             <span className="eyebrow">Live on the register</span>
             <h2 className="section__title">Where the demand is this month.</h2>
@@ -187,7 +189,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
         </p>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">How CompaniesIQ helps</span>
           <h2 className="section__title">What you get.</h2>
@@ -221,7 +223,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Where to start</span>
           <h2 className="section__title">Point it at the right companies.</h2>
@@ -238,7 +240,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
         </div>
       </section>
 
-      <section className="section section--alt" id="weekly">
+      <section className="section" id="weekly">
         <div className="section__head">
           <span className="eyebrow">Free weekly email</span>
           <h2 className="section__title">New businesses in your trades, every week.</h2>
@@ -263,7 +265,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
         </div>
       </section>
 
-      <section className="section">
+      <section className="section section--tail">
         <div className="prose">
           <p style={{ fontSize: "var(--text-ui)" }}>
             Explore more <Link href="/use-cases">use cases</Link>, or see the{" "}
@@ -273,7 +275,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
         </div>
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">{uc.ctaTitle}</h2>
           <p className="cta__sub">{uc.ctaSub}</p>

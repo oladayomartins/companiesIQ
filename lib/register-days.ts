@@ -22,7 +22,10 @@ const DAY_MS = 86_400_000;
 const READ = 5000; // most rows Companies House returns in one request
 const NEWEST_KEPT = 10;
 
-export type NewCompany = Pick<SearchResult, "number" | "name" | "status" | "incorporated" | "region" | "locality">;
+export type NewCompany = Pick<SearchResult, "number" | "name" | "status" | "incorporated" | "region" | "locality"> & {
+  /** What it does, from its first SIC code. Missing on tallies cached before this was kept. */
+  trade?: string;
+};
 
 export interface DayTally {
   date: string;
@@ -82,7 +85,7 @@ async function readDay(date: string, priority: Priority): Promise<DayTally> {
     .filter((c) => c.status === "active")
     .sort(byNumber)
     .slice(0, NEWEST_KEPT)
-    .map(({ number, name, status, incorporated, region, locality }) => ({ number, name, status, incorporated, region, locality: locality && titleTown(locality) }));
+    .map(({ number, name, status, incorporated, region, locality, classification }) => ({ number, name, status, incorporated, region, locality: locality && titleTown(locality), trade: classification?.category }));
   return t;
 }
 

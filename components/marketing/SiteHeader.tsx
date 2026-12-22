@@ -75,8 +75,8 @@ export function SiteHeader() {
               <Link className="site-nav__link" href="/sign-in">
                 Sign in
               </Link>
-              <Button href="/app" variant="inverse">
-                Get started
+              <Button href="/app" variant="primary">
+                Start free
               </Button>
             </>
           )}
@@ -120,8 +120,8 @@ export function SiteHeader() {
               <Button href="/sign-in" variant="secondary" block>
                 Sign in
               </Button>
-              <Button href="/app" variant="inverse" block>
-                Get started
+              <Button href="/app" variant="primary" block>
+                Start free
               </Button>
             </>
           )}

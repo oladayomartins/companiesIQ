@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { FitDemo } from "@/components/marketing/FitDemo";
 import { RegisterFigures, RegisterPanel } from "@/components/marketing/Register";
 import { FIT_MODELS } from "@/lib/fit-models";
@@ -37,21 +38,21 @@ const CAPABILITIES: { icon: IconName; title: string; body: string; href: string;
   {
     icon: "search",
     title: "Search that understands business",
-    body: "Query 5.5M companies by sector, region, size, age and status in plain language — not raw SIC-code soup. Turn a vague idea of a market into an exact, exportable list.",
+    body: "Query 5.5M companies by sector, region, size, age and status in plain language, not raw SIC-code soup. Turn a vague idea of a market into an exact, exportable list.",
     href: "/industry",
     cta: "Browse by industry",
   },
   {
     icon: "building",
     title: "Every company, in full",
-    body: "Officers, persons with significant control, charges, accounts and the complete filing history — assembled into one readable intelligence report instead of a dozen register pages.",
+    body: "Officers, persons with significant control, charges, accounts and the complete filing history, assembled into one readable intelligence report instead of a dozen register pages.",
     href: "/sources",
     cta: "What's in a report",
   },
   {
     icon: "barChart",
     title: "Markets, not just records",
-    body: "Roll millions of filings up into sector, regional and city trends to size a market or spot what's forming — the view the register itself never gives you.",
+    body: "Roll millions of filings up into sector, regional and city trends to size a market or spot what's forming: the view the register itself never gives you.",
     href: "/market",
     cta: "Explore markets",
   },
@@ -65,14 +66,14 @@ const CAPABILITIES: { icon: IconName; title: string; body: string; href: string;
   {
     icon: "shield",
     title: "Contact details you can actually check",
-    body: "Find the email address and phone number a company publishes on its own website — and see the evidence behind each one: the page it came from, whether the domain matches the verified site, and what we haven't verified. No bought-in contact database, no invented addresses, no confidence you can't audit.",
+    body: "The email address and phone number a company publishes on its own website, with the page each one came from. No bought-in contact database and no invented addresses.",
     href: "/sources",
     cta: "How we verify it",
   },
   {
     icon: "download",
     title: "Yours to take with you",
-    body: "Export any search, report or list to CSV, or pull it through the API — every figure sourced from the public register and dated, so it drops straight into your CRM or model.",
+    body: "Export any search, report or list to CSV, or pull it through the API. Every figure is sourced from the public register and dated, so it drops straight into your CRM or model.",
     href: "/pricing",
     cta: "See plans & API",
   },
@@ -168,10 +169,11 @@ export default async function ProductPage() {
       <JsonLd data={[WEBPAGE, SOFTWARE, BREADCRUMB, FAQ_SCHEMA]} />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Product</span>
         <h1 className="pricing-hero__title">The UK register, made usable.</h1>
         <p className="pricing-hero__sub">
-          CompaniesIQ turns Companies House into intelligence you can act on — search 5.5M companies, read a full report
+          CompaniesIQ turns Companies House into intelligence you can act on: search 5.5M companies, read a full report
           on any of them, track new formations, and get a daily email when the register changes.
         </p>
         <div className="hero__actions">
@@ -210,7 +212,7 @@ export default async function ProductPage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">How it works</span>
           <h2 className="section__title">From the register to a decision, in three steps.</h2>
@@ -234,11 +236,11 @@ export default async function ProductPage() {
         <FitDemo models={FIT_MODELS} />
       </section>
 
-      <section className="section section--alt split">
+      <section className="section">
         <div className="section__head">
           <h2 className="section__title">Built for whoever needs to move first.</h2>
         </div>
-        <ul className="rows rows--links">
+        <ul className="rows">
           {USE_CASES.map((u) => (
             <li key={u.slug}>
               <Link className="rows__i" href={`/use-cases/${u.slug}`}>
@@ -258,7 +260,7 @@ export default async function ProductPage() {
         </div>
         <div className="prose">
           <p>
-            Every figure comes from the public record — the Companies House register under the Open Government Licence,
+            Every figure comes from the public record: the Companies House register under the Open Government Licence,
             with ONS and Nomis for regional economic context. We never fabricate numbers, and each one is dated so you
             can trace it. See exactly what powers the platform on our{" "}
             <Link href="/data">data &amp; coverage</Link> page, or read how every figure is computed in our{" "}
@@ -282,7 +284,7 @@ export default async function ProductPage() {
         </div>
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">See new UK businesses before everyone else.</h2>
           <p className="cta__sub">Free to search. No card required. Upgrade when you&apos;re ready to track, alert and export.</p>

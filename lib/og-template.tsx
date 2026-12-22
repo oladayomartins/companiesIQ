@@ -6,11 +6,12 @@ import { ImageResponse } from "next/og";
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_CONTENT_TYPE = "image/png";
 
-const PAPER = "#FFFFFF";
-const ACCENT = "#C4471E";
-const INK = "#14110F";
-const MUTE = "#655C52";
-const SUB = "#5c544c";
+const PAPER = "linear-gradient(160deg, #F4F7FF, #C3D2FB)";
+const LOGO = "#CF4411";
+const ACCENT = "#2347AE";
+const INK = "#0B1730";
+const MUTE = "#33435F";
+const SUB = "#33435F";
 
 export function renderOg({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {
   return new ImageResponse(
@@ -34,7 +35,7 @@ export function renderOg({ eyebrow, title, sub }: { eyebrow: string; title: stri
               width: 56,
               height: 56,
               borderRadius: 14,
-              background: ACCENT,
+              background: LOGO,
               display: "flex",
               alignItems: "flex-end",
               justifyContent: "center",
@@ -47,8 +48,7 @@ export function renderOg({ eyebrow, title, sub }: { eyebrow: string; title: stri
             <div style={{ width: 7, height: 19, background: "#fff", borderRadius: 2, display: "flex" }} />
           </div>
           <div style={{ display: "flex", fontSize: 34, fontWeight: 800, color: INK }}>
-            <span>Companies</span>
-            <span style={{ color: ACCENT }}>IQ</span>
+            CompaniesIQ
           </div>
         </div>
 

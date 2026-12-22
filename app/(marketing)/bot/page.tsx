@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { SuppressForm } from "@/components/marketing/SuppressForm";
 
 // The page CompaniesIQBot's user-agent string points at. A site owner who sees
@@ -18,6 +19,7 @@ export default function BotPage() {
   return (
     <main className="site" id="main-content" tabIndex={-1}>
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Our crawler</span>
         <h1 className="pricing-hero__title">CompaniesIQBot</h1>
         <p className="pricing-hero__sub">

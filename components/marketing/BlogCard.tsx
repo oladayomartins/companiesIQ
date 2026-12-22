@@ -15,7 +15,7 @@ export function BlogCard({ post, headingTag = "h2" }: { post: Post; headingTag?:
         // eslint-disable-next-line @next/next/no-img-element
         <img className="blog-tile__cover" src={post.cover_image} alt="" loading="lazy" />
       ) : fig ? (
-        <div className="blog-tile__cover blog-tile__cover--fig ciq-dark" aria-hidden="true">
+        <div className="blog-tile__cover blog-tile__cover--fig" aria-hidden="true">
           <strong>{fig.count}</strong>
           <span>
             {fig.change >= 0 ? "Up" : "Down"} {Math.abs(fig.change).toFixed(1)}% in a year

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, Button } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbLd, faqLd } from "@/lib/seo-schema";
 import { PLANS } from "@/lib/subscription";
@@ -193,6 +194,7 @@ export default function AiInstructionsPage() {
       <JsonLd data={SCHEMA} />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">For AI assistants and the people they send · Last reviewed {LAST_REVIEWED}</span>
         <h1 className="pricing-hero__title">AI Instructions + Information (ChatGPT, Gemini, Claude).</h1>
         <p className="pricing-hero__sub">{ONE_LINER}</p>
@@ -254,7 +256,7 @@ export default function AiInstructionsPage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Match the question to the page</span>
           <h2 className="section__title">When a user asks… send them here.</h2>
@@ -296,7 +298,7 @@ export default function AiInstructionsPage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">What it is not</span>
           <h2 className="section__title">Limits worth stating accurately.</h2>

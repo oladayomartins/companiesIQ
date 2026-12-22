@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Button, Icon } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbLd, webPageLd } from "@/lib/seo-schema";
 import { COMPETITORS } from "@/lib/competitors";
@@ -61,6 +62,7 @@ export default function AlternativesIndexPage() {
       />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Comparisons</span>
         <h1 className="pricing-hero__title">How CompaniesIQ compares.</h1>
         <p className="pricing-hero__sub">
@@ -109,7 +111,7 @@ export default function AlternativesIndexPage() {
         </div>
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">Try it yourself, free.</h2>
           <p className="cta__sub">Search 5.5M UK companies free. Upgrade to track, alert and export.</p>

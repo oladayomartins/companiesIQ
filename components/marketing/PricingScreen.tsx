@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Badge, Icon, Card } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { BillingToggle } from "@/components/marketing/BillingToggle";
 import { PRICING_TIERS, type Plan } from "@/lib/subscription";
 import { FAQS } from "@/lib/pricing-faqs";
@@ -22,7 +23,7 @@ function PricingTier({ tier, annual, onChoose, busy }: { tier: Plan; annual: boo
           : "billed annually"
         : "billed monthly";
   return (
-    <Card className={"tier" + (tier.popular ? " tier--popular ciq-dark" : "")} variant={tier.popular ? "raised" : "default"}>
+    <Card className={"tier" + (tier.popular ? " tier--popular" : "")} variant={tier.popular ? "raised" : "default"}>
       <div className="tier__inner">
         {/* Rendered on every card, badge or not: when only the popular card
             carried it, that column's name, price and CTA sat 38px lower than
@@ -157,6 +158,7 @@ export function PricingScreen() {
   return (
     <main className="site" id="main-content" tabIndex={-1}>
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Pricing</span>
         <h1 className="pricing-hero__title">Free to search. Paid when it brings you work.</h1>
         <p className="pricing-hero__sub">Search every UK company for nothing. Upgrade to get new matches every morning, contact details and exports.</p>

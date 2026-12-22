@@ -22,6 +22,8 @@ const PATHS: Record<string, string[]> = {
   chevronRight: ['<path d="m9 18 6-6-6-6"/>'],
   check: ['<path d="M20 6 9 17l-5-5"/>'],
   x: ['<path d="M18 6 6 18M6 6l12 12"/>'],
+  pause: ['<path d="M8 5v14M16 5v14"/>'],
+  play: ['<path d="M7 4.5v15l12-7.5Z"/>'],
   arrowRight: ['<path d="M5 12h14"/>', '<path d="m12 5 7 7-7 7"/>'],
   pin: ['<path d="M20 10c0 4.4-8 12-8 12s-8-7.6-8-12a8 8 0 0 1 16 0Z"/>', '<circle cx="12" cy="10" r="3"/>'],
   calendar: ['<path d="M8 2v4M16 2v4"/>', '<rect width="18" height="18" x="3" y="4" rx="2"/>', '<path d="M3 10h18"/>'],

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
 import { getRegisterTotals, getSectorTotals } from "@/lib/register-snapshot";
@@ -113,6 +114,7 @@ export default async function BusinessLeadsPage() {
       />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">UK business leads</span>
         <h1 className="pricing-hero__title">Fresh B2B leads, straight from the register.</h1>
         <p className="pricing-hero__sub">
@@ -158,7 +160,7 @@ export default async function BusinessLeadsPage() {
         </p>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Live on the register</span>
           <h2 className="section__title">New business leads this month, by industry.</h2>
@@ -202,7 +204,7 @@ export default async function BusinessLeadsPage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Who it&apos;s for</span>
           <h2 className="section__title">Leads for whatever you sell.</h2>
@@ -260,7 +262,7 @@ export default async function BusinessLeadsPage() {
         </div>
       </section>
 
-      <section className="section section--alt" id="weekly">
+      <section className="section" id="weekly">
         <div className="section__head">
           <span className="eyebrow">Free weekly email</span>
           <h2 className="section__title">Get new business leads in your inbox every week.</h2>
@@ -285,7 +287,7 @@ export default async function BusinessLeadsPage() {
         </div>
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">Find your next customers before anyone else.</h2>
           <p className="cta__sub">Free to search the register. Upgrade to build, enrich and export targeted prospect lists.</p>

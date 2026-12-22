@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -12,6 +13,7 @@ export default function TermsPage() {
   return (
     <main className="site" id="main-content" tabIndex={-1}>
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Legal</span>
         <h1 className="pricing-hero__title">Terms of Service</h1>
         <p className="pricing-hero__sub">Last updated 8 June 2026. The terms governing your use of CompaniesIQ.</p>

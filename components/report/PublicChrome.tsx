@@ -25,9 +25,9 @@ export function PublicReportChrome({
       <header className="rep-head">
         <Link className="rep-head__logo" href="/">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo/ciq-mark-ink.svg" width={26} height={26} alt="" />
+          <img src="/logo/ciq-mark.svg" width={26} height={26} alt="" />
           <span className="rep-head__word">
-            Companies<span className="rep-head__iq">IQ</span>
+            CompaniesIQ
           </span>
         </Link>
         <div className="rep-head__cta">
@@ -65,7 +65,7 @@ export function PublicReportChrome({
       <footer className="rep-foot">
         <div className="rep-foot__inner">
           <span className="rep-foot__brand">
-            Companies<span className="rep-head__iq">IQ</span>
+            CompaniesIQ
           </span>
           <span className="rep-foot__note">
             Public business data from Companies House, reused under the Open Government Licence.

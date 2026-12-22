@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { SOURCES, LIVE_SOURCES, REFERENCE_SOURCES } from "@/lib/sources";
 
 export const metadata = {
@@ -16,6 +17,7 @@ export default function SourcesPage() {
   return (
     <main className="site" id="main-content" tabIndex={-1}>
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Methodology · Last reviewed {LAST_REVIEWED}</span>
         <h1 className="pricing-hero__title">Sources &amp; methodology.</h1>
         <p className="pricing-hero__sub">
@@ -37,7 +39,7 @@ export default function SourcesPage() {
         </p>
       </section>
 
-      <section className="faq" style={{ paddingTop: 24 }}>
+      <section className="faq">
         <div className="src-table">
           <div className="src-row src-row--head">
             <span>Source</span>
@@ -72,7 +74,7 @@ export default function SourcesPage() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">How to read it</span>
           <h2 className="section__title">Live vs. reference.</h2>
@@ -103,7 +105,7 @@ export default function SourcesPage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Show the working</span>
           <h2 className="section__title">How the figures are computed.</h2>
@@ -174,7 +176,7 @@ export default function SourcesPage() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Reading the data responsibly</span>
           <h2 className="section__title">Signals, not verdicts.</h2>

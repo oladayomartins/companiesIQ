@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { guidesForMonitoring } from "@/lib/guides";
 import { JsonLd } from "@/components/JsonLd";
@@ -109,6 +110,7 @@ export default async function CompanyMonitoringPage() {
       />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Company monitoring</span>
         <h1 className="pricing-hero__title">Get told within a day when a company changes.</h1>
         <p className="pricing-hero__sub">
@@ -150,7 +152,7 @@ export default async function CompanyMonitoringPage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">How it works</span>
           <h2 className="section__title">Set it once, then get alerted.</h2>
@@ -218,11 +220,11 @@ export default async function CompanyMonitoringPage() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section section--tail">
         <RelatedGuides guides={guidesForMonitoring()} title="Learn the basics" />
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">Let the register do the watching.</h2>
           <p className="cta__sub">Start with free new-formation alerts. Upgrade to monitor directors, filings and changes on a watchlist.</p>

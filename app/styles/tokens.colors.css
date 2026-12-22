@@ -1,9 +1,11 @@
 /* ============================================================
    CompaniesIQ — Color tokens
    ------------------------------------------------------------
-   A single warm palette spans two surfaces:
-     · PAPER  — white (marketing site, public data pages, reports)
-     · INK    — dark, data-terminal (the app/dashboard)
+   Two surfaces:
+     · LIGHT  — cool page, white cards (marketing, public data, reports).
+                Blue draws data and links; orange (--action) is only the
+                thing to press.
+     · INK    — dark, warm, data-terminal (the app/dashboard)
    Base ramps first, then semantic aliases. Reference semantics
    (--text-*, --surface-*, --border-*) in components, not raw hex.
    ============================================================ */
@@ -53,34 +55,42 @@
   --blue-50:    #E4EDF5;
 
   /* =========================================================
-     SEMANTIC ALIASES — LIGHT (paper) is the default scope
+     SEMANTIC ALIASES — LIGHT is the default scope
      ========================================================= */
-  --accent:            var(--orange-500);
-  --accent-hover:      var(--orange-600);
-  --accent-press:      var(--orange-700);
+  --accent:            #2F5BD8;
+  --accent-hover:      #2347AE;
+  --accent-press:      #1C3A90;
   --accent-contrast:   #FFFFFF;
-  --accent-tint:       var(--orange-50);
-  /* The accent as TEXT. The fill above is tuned so white sits on it at AA;
-     orange that size-for-size carries a sentence has to be darker again. */
-  --accent-text:       var(--orange-600);
-  --accent-text-hover: var(--orange-700);
+  --accent-tint:       #E6EDFD;
+  --accent-text:       #2F5BD8;
+  --accent-text-hover: #2347AE;
+  /* Primary buttons. White on it is 5.2:1, 6.6:1 on hover. */
+  --action:            #C2410C;
+  --action-hover:      #A8350A;
+  --action-press:      #8F2C08;
+  /* Edges of controls: 3:1 or better on white and on the wash. */
+  --outline:           #566EA8;
+  --border-control:    #8391AA;
+  --wash:              linear-gradient(120deg, #E9EFFE, #C6D6FB);
+  --wash-line:         #B9CBF8;
+  --data-soft:         #A9BFF8;
 
-  --bg-page:           var(--warm-0);
-  --surface-card:      var(--warm-0);
-  --surface-sunken:    #F7F5F2;
-  --surface-raised:    var(--warm-0);
-  --surface-inverse:   var(--warm-950);
+  --bg-page:           #F6F8FB;
+  --surface-card:      #FFFFFF;
+  --surface-sunken:    #EEF2F8;
+  --surface-raised:    #FFFFFF;
+  --surface-inverse:   #0B1730;
 
-  --text-strong:       var(--warm-950);
-  --text-body:         var(--warm-700);
-  --text-muted:        var(--warm-500);
-  --text-faint:        var(--warm-450);
+  --text-strong:       #0B1730;
+  --text-body:         #33435F;
+  --text-muted:        #52617B;
+  --text-faint:        #5F6D86;
   --text-on-accent:    #FFFFFF;
-  --text-inverse:      var(--warm-25);
+  --text-inverse:      #FFFFFF;
 
-  --border-hair:       #E8E4DE;
-  --border-strong:     #D5CFC6;
-  --border-focus:      var(--orange-500);
+  --border-hair:       #E2E8F1;
+  --border-strong:     #C5CFDE;
+  --border-focus:      var(--accent);
 
   --pos:               var(--green-500);
   --pos-bg:            var(--green-50);
@@ -91,7 +101,7 @@
   --info:              var(--blue-500);
   --info-bg:           var(--blue-50);
 
-  --focus-ring:        color-mix(in srgb, var(--orange-500) 35%, transparent);
+  --focus-ring:        color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 /* =========================================================
@@ -107,6 +117,10 @@
   --accent-tint:       var(--orange-900);
   --accent-text:       var(--orange-400);
   --accent-text-hover: var(--orange-300);
+  --action:            var(--accent);
+  --action-hover:      var(--accent-hover);
+  --action-press:      var(--accent-press);
+  --border-control:    var(--border-strong);
 
   --bg-page:           var(--warm-950);
   --surface-card:      var(--warm-900);

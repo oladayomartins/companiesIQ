@@ -465,8 +465,8 @@
 .tourwelcome__hints li::before { content: "·"; margin-right: 6px; color: var(--accent); font-weight: var(--fw-bold); }
 .tourwelcome__cta { display: flex; gap: 8px; flex-wrap: wrap; }
 .tourbtn { height: 36px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface-card); color: var(--text-strong); font: inherit; font-size: var(--text-sm); cursor: pointer; }
-.tourbtn--primary { border-color: var(--accent); background: var(--accent); color: var(--text-on-accent); font-weight: var(--fw-semibold); }
-.tourbtn--primary:hover { background: var(--accent-hover); }
+.tourbtn--primary { border-color: var(--action); background: var(--action); color: var(--text-on-accent); font-weight: var(--fw-semibold); }
+.tourbtn--primary:hover { background: var(--action-hover); }
 .tourbtn:focus-visible, .tour__link:focus-visible { outline: var(--ring-w) solid var(--border-focus); outline-offset: 2px; }
 .tour__catch { position: fixed; inset: 0; z-index: 70; }
 .tour__spot {

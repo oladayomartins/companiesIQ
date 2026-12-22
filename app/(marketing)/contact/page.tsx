@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 
 export const metadata: Metadata = {
   title: "Contact",
@@ -18,6 +19,7 @@ export default function ContactPage() {
   return (
     <main className="site" id="main-content" tabIndex={-1}>
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Contact</span>
         <h1 className="pricing-hero__title">Get in touch.</h1>
         <p className="pricing-hero__sub">Questions about the data, a plan, or a partnership? We&apos;d love to hear from you.</p>

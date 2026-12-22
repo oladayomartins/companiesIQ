@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Button, Icon } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbLd, webPageLd } from "@/lib/seo-schema";
 import { USE_CASES } from "@/lib/use-cases";
@@ -57,6 +58,7 @@ export default function UseCasesIndexPage() {
       />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Use cases</span>
         <h1 className="pricing-hero__title">The register, put to work for your job.</h1>
         <p className="pricing-hero__sub">
@@ -94,7 +96,7 @@ export default function UseCasesIndexPage() {
         </div>
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">Put the UK register to work.</h2>
           <p className="cta__sub">Search 5.5M companies free. Upgrade to build, track and export the data your job needs.</p>
