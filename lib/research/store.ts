@@ -34,6 +34,7 @@ export async function saveDataset(d: Dataset): Promise<void> {
 }
 
 export async function getDataset(slug: string): Promise<Dataset | null> {
+  if (slug.startsWith("_")) return null; // internal rows, not editions (lib/register-snapshot.ts)
   const admin = getSupabaseAdmin();
   if (!admin) return null;
   const { data } = await admin.from("research_datasets").select("payload").eq("slug", slug).maybeSingle();

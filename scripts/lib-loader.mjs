@@ -76,6 +76,7 @@ export function fakeDb(tables, { fail = new Set(), emails = {} } = {}) {
       eq: (k, v) => (filters.push((r) => r[k] === v), q),
       in: (k, vs) => (filters.push((r) => vs.includes(r[k])), q),
       is: (k, v) => (filters.push((r) => (r[k] ?? null) === v), q),
+      gt: (k, v) => (filters.push((r) => r[k] != null && r[k] > v), q),
       lt: (k, v) => (filters.push((r) => r[k] != null && r[k] < v), q),
       order: () => q,
       limit: () => q,

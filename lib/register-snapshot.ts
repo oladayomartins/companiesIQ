@@ -1,11 +1,23 @@
 // The live figures shown on the marketing pages. Everything here is a real
 // count; a figure that can't be read is null and its tile is left out, because
 // an empty value under "live" advertises a dead feed.
+//
+// A deploy rebuilds these pages while the register is refusing low-priority
+// reads, which left them without figures for minutes (2026-12-22). So the cron
+// saves each complete reading, and a page that can't get its own shows that one.
+import "server-only";
 import { unstable_cache } from "next/cache";
 import { getRadarData, getRegisterKpis, URGENT_DAYS } from "@/lib/live-stats";
 import { addDays, daysBetween, getDayTallies, type NewCompany } from "@/lib/register-days";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 const DAYS = 30;
+
+/** The saved reading's row in research_datasets. The leading underscore keeps it
+ *  out of the public dataset downloads (lib/research/store.ts). */
+const SAVED = "_register-snapshot";
+/** Older than this, a saved reading is no longer "the last 30 days". */
+const SAVED_MAX_AGE_MS = 24 * 3600 * 1000;
 
 /** A page takes the shortest lifetime of anything it reads. Reading this one
  *  makes a page that rendered with figures missing (a build reads the register at
@@ -25,7 +37,7 @@ export interface RegisterSnapshot {
   region: { name: string; count: number } | null;
 }
 
-export async function getRegisterSnapshot(): Promise<RegisterSnapshot> {
+async function readRegister(): Promise<{ snapshot: RegisterSnapshot; complete: boolean }> {
   const today = new Date().toISOString().slice(0, 10);
   const dates = daysBetween(addDays(today, 1 - DAYS), today);
   const [kpis, tallies, radar] = await Promise.all([
@@ -33,7 +45,7 @@ export async function getRegisterSnapshot(): Promise<RegisterSnapshot> {
     getDayTallies(dates, URGENT_DAYS).catch(() => []),
     getRadarData(DAYS).catch(() => null),
   ]);
-  if (!kpis || tallies.length < dates.length || !radar?.newest || !radar.industries.length) await retrySoon();
+  const complete = !!kpis && tallies.length === dates.length && !!radar?.newest?.length && radar.industries.length > 0;
 
   const read = new Map(tallies.map((t) => [t.date, t.total]));
   const daily = tallies.length < dates.length / 2 ? [] : dates.map((d) => ({ label: dayLabel(d), value: read.get(d) ?? null }));
@@ -42,11 +54,50 @@ export async function getRegisterSnapshot(): Promise<RegisterSnapshot> {
   while (daily.length && daily[daily.length - 1].value === 0) daily.pop();
   const top = (b?: { label: string; count: number }) => (b ? { name: b.label, count: b.count } : null);
   return {
-    active: kpis?.active ?? null,
-    registered: kpis?.incorporations ?? null,
-    daily,
-    newest: radar?.newest ?? [],
-    industry: top(radar?.industries[0]),
-    region: top(radar?.regions[0]),
+    complete,
+    snapshot: {
+      active: kpis?.active ?? null,
+      registered: kpis?.incorporations ?? null,
+      daily,
+      newest: radar?.newest ?? [],
+      industry: top(radar?.industries[0]),
+      region: top(radar?.regions[0]),
+    },
   };
+}
+
+/** The last complete reading, if there is one from the past day. */
+async function savedSnapshot(): Promise<RegisterSnapshot | null> {
+  try {
+    // Next caches this request by its address, and that cache can outlive a
+    // deploy. The cut-off time makes every address new, so the row is never stale.
+    const cutoff = new Date(Date.now() - SAVED_MAX_AGE_MS).toISOString();
+    const res = await getSupabaseAdmin()?.from("research_datasets").select("payload").eq("slug", SAVED).gt("generated_at", cutoff).maybeSingle();
+    return (res?.data?.payload as RegisterSnapshot) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Figures for a page: read now, or the last complete reading if any are missing. */
+export async function getRegisterSnapshot(): Promise<RegisterSnapshot> {
+  const { snapshot, complete } = await readRegister();
+  if (complete) return snapshot;
+  await retrySoon();
+  return (await savedSnapshot()) ?? snapshot;
+}
+
+/** Save the current figures for getRegisterSnapshot to fall back on. Run every 15
+ *  minutes by /api/ingest; an incomplete reading never replaces a complete one. */
+export async function saveRegisterSnapshot(): Promise<boolean> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return false;
+  const { snapshot, complete } = await readRegister();
+  if (!complete) return false;
+  const now = new Date().toISOString();
+  const { error } = await admin
+    .from("research_datasets")
+    .upsert({ slug: SAVED, study: "register-snapshot", period_id: "latest", title: "Latest register figures", payload: snapshot, generated_at: now, updated_at: now }, { onConflict: "slug" });
+  if (error) console.error(`[register-snapshot] save failed: ${error.message}`);
+  return !error;
 }
