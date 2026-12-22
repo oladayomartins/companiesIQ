@@ -84,6 +84,8 @@ test("the pages don't claim what the product doesn't do", () => {
     // Sold on Enterprise until 2026-12 with nothing built behind them.
     /custom signal models?/i,
     /bulk data delivery/i,
+    /dedicated success manager/i,
+    /\bSLA\b/,
   ];
   const files = ["app", "components", "lib"].flatMap((d) =>
     readdirSync(d, { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => join(d, f))
