@@ -11,10 +11,10 @@
 // stored server-side. The cookie holds a month and a count and nothing else, so
 // it is not a profile and needs no consent banner.
 //
-// The meter never changes what a CRAWLER sees. The gated markup is in the DOM
-// either way, and the paywall declaration
-// (isAccessibleForFree/hasPart) already tells Google the section is gated —
-// metering only decides whether a human is shown the blur.
+// A CRAWLER gets what a first-time human gets: it arrives without the cookie, so
+// it is served the full report, ungated. The paywall declaration
+// (isAccessibleForFree/hasPart) is sent only once the meter is spent and the
+// blur is really on the page.
 // ============================================================
 
 export const METER_COOKIE = "ciq_meter";

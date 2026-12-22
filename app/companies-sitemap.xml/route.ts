@@ -2,13 +2,12 @@
 // 45k-company chunk. Referenced from robots.txt alongside /sitemap.xml.
 import { NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/site";
-import { companyCount, SITEMAP_CHUNK } from "@/lib/sitemap-companies";
+import { companyChunks } from "@/lib/sitemap-companies";
 
 export const revalidate = 86400;
 
 export async function GET() {
-  const total = await companyCount();
-  const chunks = Math.ceil(total / SITEMAP_CHUNK);
+  const chunks = await companyChunks();
   const items = Array.from(
     { length: chunks },
     (_, i) => `<sitemap><loc>${SITE_URL}/companies-sitemap/${i}</loc></sitemap>`,

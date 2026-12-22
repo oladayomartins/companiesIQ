@@ -286,10 +286,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
   // with isAccessibleForFree:false and a hasPart cssSelector pointing at it —
   // and the documented penalty is the page not appearing in search at all.
   //
-  // Only emitted when the page is actually gated. A signed-in reader has the
-  // content, so claiming otherwise would be its own inaccuracy.
+  // Only emitted when THIS response is gated. Signed-in readers have the
+  // content, and so does anyone still inside their metered free reports, which
+  // includes every crawler (they arrive without a meter cookie). Those renders
+  // have no .intelgate__veil, so the declaration would name a missing element
+  // and call content locked that we had just served in full.
   // https://developers.google.com/search/docs/appearance/structured-data/paywalled-content
-  const paywallSchema = !signedIn
+  const paywallSchema = !signedIn && !metered
     ? {
         "@context": "https://schema.org",
         "@type": "WebPage",

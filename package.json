@@ -18,6 +18,7 @@
     "test:lists": "node --test scripts/test-full-lists.mjs scripts/test-list-checks.mjs",
     "test:promises": "node --test scripts/test-promises.mjs",
     "test:dashboard": "node --test scripts/test-dashboard.mjs scripts/test-register-snapshot.mjs",
+    "test:sitemap": "node --test scripts/test-company-sitemap.mjs",
     "test:onboarding": "node --test scripts/test-onboarding.mjs",
     "test:contacts": "node --test scripts/test-contacts.mjs",
     "test:financials": "node --test scripts/test-financials.mjs scripts/test-backfill-financials.mjs"

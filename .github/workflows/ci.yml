@@ -47,6 +47,10 @@ jobs:
       - name: Unit tests (company financials)
         run: npm run test:financials
 
+      # No network: search engines are given the full intended list of pages.
+      - name: Unit tests (company sitemap)
+        run: npm run test:sitemap
+
       # The check itself runs on Vercel, before each production build.
       - name: Unit tests (database schema check)
         run: npm run test:db
