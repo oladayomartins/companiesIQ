@@ -114,11 +114,9 @@ export const PLANS: Plan[] = [
     cta: "Talk to sales",
     features: [
       "Everything in Team",
-      "Custom signal models",
       "Unlimited contact discovery",
       "API access · 250k calls/mo",
       "Account audit log",
-      "Bulk data delivery",
       "Dedicated success manager",
       "SLA & onboarding",
     ],
