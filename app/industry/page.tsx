@@ -126,7 +126,7 @@ export default async function IndustriesIndex() {
 
         <PublicCta
           title="Go deeper than the sector"
-          sub="Create a free account to read a full company intelligence report, or upgrade for unlimited access."
+          sub="Create a free account to read a full company intelligence report, or upgrade for watchlists, contact details and exports."
         />
       </div>
     </PublicShell>

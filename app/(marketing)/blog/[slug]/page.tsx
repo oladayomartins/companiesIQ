@@ -256,7 +256,7 @@ export default async function BlogPost({ params }: { params: Promise<{ slug: str
 
         <PublicCta
           title="Go from reading to research"
-          sub="Create a free account to read a full company intelligence report, or upgrade for unlimited access."
+          sub="Create a free account to read a full company intelligence report, or upgrade for watchlists, contact details and exports."
         />
       </article>
 

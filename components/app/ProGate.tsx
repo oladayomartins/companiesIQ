@@ -1,5 +1,5 @@
 import { Icon, Button, Card, CardBody, type IconName } from "@/components/ds";
-import { ENTRY_PAID_PLAN } from "@/lib/subscription";
+import { ENTRY_PAID_PLAN, type Plan } from "@/lib/subscription";
 import { GrowthBeacon } from "@/components/app/GrowthBeacon";
 
 /**
@@ -70,11 +70,14 @@ export function ProGate({
   title,
   features,
   shape = "list",
+  plan = ENTRY_PAID_PLAN,
 }: {
   icon: IconName;
   title: string;
   features: string[];
   shape?: PreviewShape;
+  /** The cheapest plan that opens this page. */
+  plan?: Plan;
 }) {
   return (
     <div className="screen">
@@ -90,11 +93,11 @@ export function ProGate({
                 <Icon name={icon} size={26} />
               </span>
               <h1 className="locked-intel__title">
-                {title} is included in {ENTRY_PAID_PLAN.name}
+                {title} {title.endsWith("s") ? "are" : "is"} included in {plan.name}
               </h1>
               <p className="locked-intel__sub">
-                Upgrade to unlock {title.toLowerCase()} — plus full intelligence reports, CSV exports and 10-year
-                filing history.
+                Upgrade to unlock {title.toLowerCase()} — plus full intelligence reports, CSV exports and the
+                complete filing history.
               </p>
               <ul className="progate__list">
                 {features.map((f) => (

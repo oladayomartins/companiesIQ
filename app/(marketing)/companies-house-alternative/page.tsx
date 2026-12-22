@@ -41,7 +41,7 @@ const GAPS: { icon: IconName; limit: string; fix: string }[] = [
   {
     icon: "alert",
     limit: "No change alerts",
-    fix: "Follow companies on a watchlist and get told the moment one files accounts, appoints or loses a director, moves address, registers a charge or dissolves.",
+    fix: "Follow companies on a watchlist and get a morning email when one files accounts, appoints or loses a director, moves address, registers a charge or dissolves.",
   },
   {
     icon: "barChart",
@@ -51,12 +51,12 @@ const GAPS: { icon: IconName; limit: string; fix: string }[] = [
   {
     icon: "building",
     limit: "Filings, not a report",
-    fix: "Officers, PSCs, charges, accounts and a decade of filing history assembled into one readable company report, instead of a dozen separate register pages.",
+    fix: "Officers, PSCs, charges, accounts and the complete filing history assembled into one readable company report, instead of a dozen separate register pages.",
   },
   {
     icon: "download",
     limit: "No bulk export or API",
-    fix: "Export any search, report or list to CSV, or pull companies and signals through the API straight into your CRM, spreadsheet or model.",
+    fix: "Export any search, report or list to CSV, or pull company records through the API straight into your CRM, spreadsheet or model.",
   },
 ];
 
@@ -68,7 +68,7 @@ const COMPARISON: [string, string, string][] = [
   ["Change & filing alerts", "Not available", "Watchlist alerts on any event"],
   ["Market & sector trends", "Not available", "Formation, growth & survival roll-ups"],
   ["Full company intelligence report", "Separate filing pages", "One assembled report per company"],
-  ["CSV export & API", "Bulk data files only", "Export any view; API on Pro"],
+  ["CSV export & API", "Bulk data files only", "CSV on paid plans; API from Team"],
   ["Price", "Free", "Free to search; Pro to track & export"],
 ];
 
@@ -99,7 +99,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "Can I try it free?",
-    "Yes. You can search all 5.5M companies and view public company profiles for free, with no card required. Upgrade to Analyst when you need full intelligence reports, 10-year filing history and CSV export.",
+    "Yes. You can search all 5.5M companies and read company reports for free, with no card required. Upgrade to Analyst when you need watchlists, contact details, the complete filing history and CSV export.",
   ],
 ];
 

@@ -48,7 +48,7 @@ export default function SignalsIndex() {
 
         <PublicCta
           title="Turn a signal into a shortlist"
-          sub="Create a free account to read full intelligence reports, or upgrade for unlimited reports, alerts and exports."
+          sub="Create a free account to read full intelligence reports, or upgrade for watchlists, contact details and exports."
         />
       </div>
     </PublicShell>

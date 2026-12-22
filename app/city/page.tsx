@@ -59,7 +59,7 @@ export default function CitiesIndex() {
 
         <PublicCta
           title="From city to company"
-          sub="Create a free account to read a full company intelligence report, or upgrade for unlimited access."
+          sub="Create a free account to read a full company intelligence report, or upgrade for watchlists, contact details and exports."
         />
       </div>
     </PublicShell>

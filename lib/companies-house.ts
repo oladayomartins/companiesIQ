@@ -18,6 +18,7 @@ import { resolveGeo } from "./geography";
 import { titleCaseName } from "./format";
 import { quota, type Priority } from "./ch-quota";
 import { cacheSecondsFor } from "./ch-cache-policy";
+import { FIRST_FILINGS, type FilingPage } from "./filings";
 import { telemetry, callerFromStack, captureStack, endpointShape, type Outcome } from "./ch-telemetry";
 
 const BASE = "https://api.company-information.service.gov.uk";
@@ -617,6 +618,7 @@ interface CHFilingItem {
   description_values?: Record<string, string>;
 }
 interface CHFilings {
+  total_count?: number;
   items: CHFilingItem[];
 }
 
@@ -637,18 +639,31 @@ const FILING_DESCRIPTIONS: Record<string, string> = {
  *  shared cache, which serves a stale copy first and would make every change
  *  email a day late. */
 export async function getFilingHistory(number: string, opts: { fresh?: boolean } = {}): Promise<Filing[]> {
+  return (await getFilingPage(number, opts)).filings;
+}
+
+/** One page of the filing history, newest first, with the register's total. */
+export async function getFilingPage(
+  number: string,
+  opts: { start?: number; size?: number; fresh?: boolean } = {}
+): Promise<FilingPage> {
+  const start = opts.start ?? 0;
   const data = await chFetch<CHFilings>(
-    `/company/${encodeURIComponent(number)}/filing-history?items_per_page=25`,
+    `/company/${encodeURIComponent(number)}/filing-history?items_per_page=${opts.size ?? FIRST_FILINGS}${start ? `&start_index=${start}` : ""}`,
     undefined,
     opts.fresh ? "low" : "high",
     opts.fresh ? 0 : undefined
   );
-  return (data.items || []).map((f) => ({
+  const items = data.items || [];
+  const end = start + items.length;
+  const total = data.total_count ?? end;
+  const filings = items.map((f) => ({
     id: f.transaction_id,
     date: f.date || "",
     type: (f.type || f.category || "").toUpperCase().slice(0, 6) || "FILING",
     label: f.description ? FILING_DESCRIPTIONS[f.description] || prettyDescription(f.description) : f.category || "Filing",
   }));
+  return { filings, total, next: items.length && end < total ? end : null };
 }
 
 /** An accounts filing as Companies House lists it, with the link to its document. */

@@ -16,6 +16,7 @@
     "test:quota": "node --test scripts/test-ch-quota.mjs scripts/test-ch-telemetry.mjs scripts/test-ch-cache-policy.mjs scripts/test-agent-telemetry.mjs",
     "test:subscribers": "node --test scripts/test-subscriber-jobs.mjs scripts/test-market-emails.mjs",
     "test:lists": "node --test scripts/test-full-lists.mjs scripts/test-list-checks.mjs",
+    "test:promises": "node --test scripts/test-promises.mjs",
     "test:dashboard": "node --test scripts/test-dashboard.mjs",
     "test:onboarding": "node --test scripts/test-onboarding.mjs",
     "test:contacts": "node --test scripts/test-contacts.mjs",

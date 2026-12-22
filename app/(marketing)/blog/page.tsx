@@ -125,7 +125,7 @@ export default async function BlogIndex({
 
         <PublicCta
           title="Put the data to work"
-          sub="Create a free account to read a full company intelligence report, or upgrade for unlimited access."
+          sub="Create a free account to read a full company intelligence report, or upgrade for watchlists, contact details and exports."
         />
       </section>
 

@@ -26,8 +26,8 @@ export default function TermsPage() {
 
         <h2>2. The service</h2>
         <p>
-          We present information from the UK public register and official statistics. Free accounts include a limited
-          number of full reports per month; paid subscriptions unlock unlimited reports, exports and alerts as described
+          We present information from the UK public register and official statistics. Visitors can read a limited
+          number of reports per month without an account; paid subscriptions add exports, watchlists and alerts as described
           on the <Link href="/pricing">pricing</Link> page.
         </p>
 

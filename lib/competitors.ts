@@ -105,7 +105,7 @@ export const COMPETITORS: Competitor[] = [
       ],
       [
         "Is CompaniesIQ free?",
-        "You can search the whole UK register and view companies free, with no card. Paid plans add unlimited reports, watchlist alerts and larger exports. See the pricing page.",
+        "You can search the whole UK register and view companies free, with no card. Paid plans add watchlist emails, contact details and CSV export. See the pricing page.",
       ],
     ],
     sources: [{ label: "endole.co.uk", url: "https://www.endole.co.uk" }],
@@ -165,7 +165,7 @@ export const COMPETITORS: Competitor[] = [
       ],
       [
         "Is CompaniesIQ free to try?",
-        "Yes — search the whole register and view companies free, no card. Upgrade for unlimited reports, alerts and larger exports. See pricing for limits.",
+        "Yes — search the whole register and view companies free, no card. Upgrade for watchlist emails, contact details and CSV export. See pricing for limits.",
       ],
     ],
     sources: [{ label: "datagardener.com", url: "https://www.datagardener.com" }],
@@ -225,7 +225,7 @@ export const COMPETITORS: Competitor[] = [
       ],
       [
         "Is CompaniesIQ free to try?",
-        "Yes — search the whole UK register and view companies free, with no card and no quote process. Upgrade for unlimited reports, alerts and larger exports.",
+        "Yes — search the whole UK register and view companies free, with no card and no quote process. Upgrade for watchlist emails, contact details and CSV export.",
       ],
     ],
     sources: [{ label: "globaldatabase.com", url: "https://www.globaldatabase.com" }],

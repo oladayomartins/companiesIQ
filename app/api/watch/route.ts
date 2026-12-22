@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   }
   if (res.reason === "limit") {
     return NextResponse.json(
-      { error: `Your plan includes ${WATCHLIST_COMPANY_LIMIT} watched companies. Upgrade for unlimited watchlists.`, limit: true },
+      { error: `Your plan includes ${WATCHLIST_COMPANY_LIMIT} watched companies. Upgrade to watch as many as you like.`, limit: true },
       { status: 403 }
     );
   }

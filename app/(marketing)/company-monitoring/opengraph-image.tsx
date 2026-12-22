@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export default function Image() {
   return renderOg({
     eyebrow: "Company monitoring",
-    title: "Get told the moment a company changes.",
+    title: "Get told within a day when a company changes.",
     sub: "Directors, filings, charges & dissolutions — on a watchlist.",
   });
 }

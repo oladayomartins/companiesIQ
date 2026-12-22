@@ -12,11 +12,12 @@
 // no-JS reader sees all of it.
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Card, CardHeader, CardBody, Badge, CompanyAvatar, Icon, IconButton, StatusPill } from "@/components/ds";
+import { Card, CardHeader, CardBody, Badge, Button, CompanyAvatar, Icon, IconButton, StatusPill } from "@/components/ds";
 import type { Company, Officer, Filing, Charge, PSC } from "@/lib/types";
 import type { DirectorNetwork } from "@/lib/network";
 import { toTimeline, statusSummary, type ChangeKind } from "@/lib/changes";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtNumber } from "@/lib/format";
+import { appendFilings, FIRST_FILINGS, type FilingPage } from "@/lib/filings";
 
 type Filter = "all" | ChangeKind;
 
@@ -73,6 +74,7 @@ export function RecordsPanel({
   network,
   unlocked,
   signedIn,
+  canLoadOlder,
   hasFiledAccounts,
   onExportFilings,
 }: {
@@ -86,16 +88,40 @@ export function RecordsPanel({
   network: DirectorNetwork | null;
   unlocked: boolean;
   signedIn: boolean;
+  /** The plan includes the complete history, so offer the filings before these. */
+  canLoadOlder: boolean;
   hasFiledAccounts: boolean;
-  onExportFilings: () => void;
+  onExportFilings: (rows: Filing[]) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
-  const events = useMemo(() => toTimeline(shownFilings, null), [shownFilings]);
+  const [older, setOlder] = useState<Filing[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  // A full first page means the register may hold more; null = nothing left.
+  const [next, setNext] = useState<number | null>(canLoadOlder && filings.length >= FIRST_FILINGS ? filings.length : null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const listed = useMemo(() => appendFilings(shownFilings, older), [shownFilings, older]);
+  async function loadOlder() {
+    if (next == null || busy) return;
+    setBusy(true);
+    setFailed(null);
+    const r = await fetch(`/api/filings?number=${encodeURIComponent(c.number)}&start=${next}`).catch(() => null);
+    const d = (await r?.json().catch(() => null)) as (FilingPage & { error?: string }) | null;
+    if (r?.ok && d) {
+      setOlder((prev) => appendFilings(prev, d.filings));
+      setTotal(d.total);
+      setNext(d.next);
+    } else {
+      setFailed(d?.error ?? "Couldn't load older filings. Try again.");
+    }
+    setBusy(false);
+  }
+  const events = useMemo(() => toTimeline(listed, null), [listed]);
   // The summary reads the FULL history: a strike-off outside the free window
   // still happened, and the sentence must not change with the reader's plan.
   const summary = useMemo(
-    () => statusSummary(toTimeline(filings, null), { accountsFiled: hasFiledAccounts }),
-    [filings, hasFiledAccounts]
+    () => statusSummary(toTimeline(appendFilings(filings, older), null), { accountsFiled: hasFiledAccounts }),
+    [filings, older, hasFiledAccounts]
   );
   const counts = {
     all: events.length,
@@ -133,7 +159,7 @@ export function RecordsPanel({
           title="Timeline"
           action={
             filings.length ? (
-              <IconButton icon="download" variant="solid" label="Export filings" onClick={onExportFilings} />
+              <IconButton icon="download" variant="solid" label="Export filings" onClick={() => onExportFilings(listed)} />
             ) : (
               <Badge tone="neutral">No events</Badge>
             )
@@ -183,9 +209,24 @@ export function RecordsPanel({
           {events.length === 0 ? <p className="icard__note">No filing history available.</p> : null}
           {truncated ? (
             <p className="icard__note">
-              Showing the {shownFilings.length} most recent of {filings.length} filings.{" "}
+              Showing the {shownFilings.length} most recent filings.{" "}
               <Link href="/app/upgrade">Upgrade for the complete history</Link>.
             </p>
+          ) : null}
+          {next != null ? (
+            <div className="icard__note" aria-live="polite">
+              <p style={{ margin: "0 0 10px" }}>
+                {total != null
+                  ? `Showing ${fmtNumber(listed.length)} of ${fmtNumber(total)} filings, newest first.`
+                  : `Showing the ${fmtNumber(listed.length)} most recent filings.`}
+              </p>
+              <Button variant="secondary" size="sm" onClick={loadOlder} disabled={busy}>
+                {busy ? "Loading…" : "Load older filings"}
+              </Button>
+              {failed ? <p role="alert" style={{ margin: "10px 0 0" }}>{failed}</p> : null}
+            </div>
+          ) : older.length ? (
+            <p className="icard__note" aria-live="polite">All {fmtNumber(listed.length)} filings on the register are shown.</p>
           ) : null}
         </CardBody>
       </Card>

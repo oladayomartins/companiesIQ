@@ -230,7 +230,6 @@ export function CompanyProfile({
   const hasFiledAccounts = !!c.accounts?.lastMadeUpTo || filings.some((f) => f.type === "AA");
   // Display only — every score and signal above still reads the full list.
   const shownFilings = filingLimit == null ? filings : filings.slice(0, filingLimit);
-  const filingsTruncated = shownFilings.length < filings.length;
 
   function exportReport() {
     const rows: (string | number | null | undefined)[][] = [
@@ -256,12 +255,12 @@ export function CompanyProfile({
     downloadCSV(`companiesiq-${c.number}.csv`, toCSV(["Field", "Value"], rows));
     toast("Report exported to CSV", { tone: "info" });
   }
-  function exportFilings() {
+  function exportFilings(rows: Filing[]) {
     downloadCSV(
       `companiesiq-${c.number}-filings.csv`,
-      toCSV(["Date", "Type", "Description"], filings.map((f) => [f.date, f.type, f.label]))
+      toCSV(["Date", "Type", "Description"], rows.map((f) => [f.date, f.type, f.label]))
     );
-    toast(`Exported ${filings.length} filing${filings.length === 1 ? "" : "s"} to CSV`, { tone: "info" });
+    toast(`Exported ${rows.length} filing${rows.length === 1 ? "" : "s"} to CSV`, { tone: "info" });
   }
 
   // Two SIC codes often share a category — show each category once.
@@ -1089,6 +1088,7 @@ export function CompanyProfile({
               network={network}
               unlocked={unlocked}
               signedIn={signedIn}
+              canLoadOlder={filingLimit == null && live}
               hasFiledAccounts={hasFiledAccounts}
               onExportFilings={exportFilings}
             />

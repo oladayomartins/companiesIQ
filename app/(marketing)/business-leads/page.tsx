@@ -9,6 +9,7 @@ import { breadcrumbLd, webPageLd, faqLd } from "@/lib/seo-schema";
 import { SITE_URL } from "@/lib/site";
 import { slugify } from "@/lib/slug";
 import { getMarketSummary } from "@/lib/market-summary";
+import { SectorCounts } from "@/components/marketing/SectorCounts";
 import { LeadListBuilder } from "@/components/marketing/LeadListBuilder";
 import { FreeAlertForm } from "@/components/FreeAlertForm";
 
@@ -167,14 +168,7 @@ export default async function BusinessLeadsPage() {
           {sectors.map(({ sector, m }) => (
             <div className="lead-sector" key={sector}>
               <h3 className="lead-sector__name">{sector}</h3>
-              {m ? (
-                <p className="lead-sector__stats">
-                  <strong>{fmtNumber(m.new30)}</strong> new in the last 30 days
-                  <span className="lead-sector__sub mono">{fmtNumber(m.active)} active UK companies</span>
-                </p>
-              ) : (
-                <p className="lead-sector__stats muted">Live counts unavailable right now</p>
-              )}
+              <SectorCounts sector={sector} initial={m} />
               <Link className="lead-sector__cta" href={`/search?q=${encodeURIComponent(`new ${sector} companies`)}`}>
                 See the newest {sector.toLowerCase()} leads →
               </Link>

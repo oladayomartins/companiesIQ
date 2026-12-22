@@ -12,5 +12,6 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const [sector, place, region] = ["sector", "place", "region"].map((k) => param(sp.get(k)));
   const summary = place ? await getTownSummary(sector, place) : await getMarketSummary({ sector, region });
-  return NextResponse.json({ summary }, { headers: { "cache-control": "public, max-age=600" } });
+  // A missing count means Companies House was busy just now: don't let it stick.
+  return NextResponse.json({ summary }, { headers: { "cache-control": summary ? "public, max-age=600" : "no-store" } });
 }

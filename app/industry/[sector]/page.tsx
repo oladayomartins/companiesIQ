@@ -286,7 +286,7 @@ export default async function IndustryPage({ params }: { params: Promise<{ secto
 
         <PublicCta
           title={`Track the ${stat.sector} sector`}
-          sub="Create a free account to read a full intelligence report, or upgrade for unlimited reports, alerts and exports across every UK company."
+          sub="Create a free account to read a full intelligence report, or upgrade for watchlists, contact details and exports across every UK company."
           ctaLabel={`Find ${stat.sector} companies`}
         />
       </div>

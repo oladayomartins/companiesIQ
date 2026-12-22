@@ -35,6 +35,10 @@ jobs:
       - name: Unit tests (full lists and exports)
         run: npm run test:lists
 
+      # No network: plan promises (filing history, alert timing) match the code.
+      - name: Unit tests (promises match the product)
+        run: npm run test:promises
+
       # No network: rankings and the newest list count every company.
       - name: Unit tests (dashboard figures)
         run: npm run test:dashboard

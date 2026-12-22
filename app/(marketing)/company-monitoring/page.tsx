@@ -17,12 +17,12 @@ const PATH = "/company-monitoring";
 export const metadata: Metadata = {
   title: "Company Monitoring — Companies House alerts on directors, filings & changes",
   description:
-    "Monitor UK companies and get alerted the moment they change: new directors, filed accounts, address changes, charges, dissolutions and new formations. Companies House monitoring on a watchlist. Free alerts to start.",
+    "Monitor UK companies and get an email within a day of a change: new directors, filed accounts, address changes, charges, dissolutions and new formations. Companies House monitoring on a watchlist. Free alerts to start.",
   alternates: { canonical: PATH },
   openGraph: {
     title: "CompaniesIQ — company monitoring & Companies House alerts",
     description:
-      "Track UK companies and get told the moment a director changes, accounts are filed, a charge is registered or a company dissolves.",
+      "Track UK companies and get a daily email when a director changes, accounts are filed, a charge is registered or a company dissolves.",
     url: `${SITE_URL}${PATH}`,
     type: "website",
   },
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 
 const EVENTS: { icon: IconName; title: string; body: string }[] = [
   { icon: "users", title: "Director & officer changes", body: "Get alerted when a company appoints or removes a director or secretary — a signal of growth, restructuring or risk, straight from the register." },
-  { icon: "file", title: "Accounts & filings", body: "Know the moment accounts, confirmation statements or other documents are filed — including when accounts are overdue." },
+  { icon: "file", title: "Accounts & filings", body: "Get a morning email when accounts, confirmation statements or other documents are filed — including when accounts are overdue." },
   { icon: "pin", title: "Address & status changes", body: "Track registered-office moves and status changes, from active to dissolved, liquidation or administration." },
   { icon: "alert", title: "Charges registered", body: "See when a mortgage or charge is registered against a company — a signal of new borrowing or secured lending." },
   { icon: "bell", title: "New formations", body: "Monitor a sector, region or theme and be told as new companies incorporate into it, within 24 hours of the register." },
@@ -39,8 +39,8 @@ const EVENTS: { icon: IconName; title: string; body: string }[] = [
 
 const STEPS: [string, string, string][] = [
   ["01", "Choose what to watch", "Add specific companies to a watchlist, or set a rule — a sector, region or theme — to monitor whole slices of the register."],
-  ["02", "We watch the register", "CompaniesIQ checks Companies House for you and detects new formations, filings, officer changes, charges and dissolutions as they land."],
-  ["03", "Get alerted & act", "Receive alerts the moment something changes, then open the full company report, export it, or reach out before the market notices."],
+  ["02", "We watch the register", "CompaniesIQ checks Companies House for you and detects new formations, filings, officer changes, charges and dissolutions every day."],
+  ["03", "Get alerted & act", "Get one email each morning with what changed, then open the full company report, export it, or reach out before the market notices."],
 ];
 
 const FAQS: [string, string][] = [
@@ -58,7 +58,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "Can I monitor my competitors?",
-    "Yes. Add competitors to a watchlist and you'll see when they file accounts, change directors, move address, register a charge or dissolve — the public signals of how a competitor is performing and changing, as they happen.",
+    "Yes. Add competitors to a watchlist and you'll see when they file accounts, change directors, move address, register a charge or dissolve — the public signals of how a competitor is performing and changing, within about a day.",
   ],
   [
     "Can I monitor companies filing new accounts or with overdue accounts?",
@@ -110,14 +110,14 @@ export default async function CompanyMonitoringPage() {
 
       <section className="pricing-hero">
         <span className="eyebrow">Company monitoring</span>
-        <h1 className="pricing-hero__title">Get told the moment a company changes.</h1>
+        <h1 className="pricing-hero__title">Get told within a day when a company changes.</h1>
         <p className="pricing-hero__sub">
           Stop re-checking Companies House by hand. Add companies to a watchlist and CompaniesIQ alerts you when a
           director changes, accounts are filed, a charge is registered, an address moves or a company dissolves — plus
           new formations as they appear.
         </p>
         <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
-          <Badge tone="pos" dot>Real-time change alerts</Badge>
+          <Badge tone="pos" dot>Checked every day</Badge>
           {kpis ? <Badge tone="neutral">{fmtNumber(kpis.incorporations)} new companies in 30 days</Badge> : null}
           <Badge tone="neutral">Directors · Filings · Charges</Badge>
           <Badge tone="neutral">Updated within 24h</Badge>
@@ -175,14 +175,14 @@ export default async function CompanyMonitoringPage() {
           <div className="faq-item">
             <h3 className="faq-item__q">Competitor tracking</h3>
             <p className="faq-item__a">
-              Watch competitors for filings, hires and structural changes as they happen — see it first on the{" "}
+              Watch competitors for filings, hires and structural changes within a day — see it first on the{" "}
               <Link href="/signals">signals</Link> pages.
             </p>
           </div>
           <div className="faq-item">
             <h3 className="faq-item__q">Prospect &amp; client monitoring</h3>
             <p className="faq-item__a">
-              Track prospects and clients so you know the moment something changes — pair it with{" "}
+              Track prospects and clients so you know within a day when something changes — pair it with{" "}
               <Link href="/business-leads">business leads</Link>.
             </p>
           </div>

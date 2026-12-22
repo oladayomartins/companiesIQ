@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 const DATA_TYPES: { icon: IconName; title: string; body: string }[] = [
   { icon: "building", title: "Companies", body: "Name, company number, type, incorporation date, registered office, SIC activity codes and live register status for every UK company." },
   { icon: "users", title: "Officers & PSCs", body: "Current and resigned directors and secretaries, plus persons with significant control — who owns and controls each company." },
-  { icon: "file", title: "Filing history", body: "Up to a decade of filings per company — accounts, confirmation statements, officer changes and more, each with its date." },
+  { icon: "file", title: "Filing history", body: "Every filing on the register for each company — accounts, confirmation statements, officer changes and more, each with its date." },
   { icon: "shield", title: "Charges", body: "Mortgages and charges registered against a company: lender, status and dates — a signal of borrowing and security." },
   { icon: "barChart", title: "Accounts & financials", body: "Where a company files machine-readable (iXBRL) accounts, we surface net worth, turnover, cash and headcount as a signal." },
   { icon: "globe", title: "Markets & regions", body: "Millions of filings rolled up by SIC sector, UK region and city, with ONS and Nomis for regional economic context." },
@@ -72,7 +72,7 @@ const DATASET = {
 const FAQS: [string, string][] = [
   [
     "What data does CompaniesIQ cover?",
-    "The entire UK Companies House register: around 5.5 million companies with their names, numbers, addresses, SIC activity codes and status, plus officers, persons with significant control (PSCs), charges, up to a decade of filing history, and — where filed in machine-readable form — accounts figures. Regional and sector context is added from ONS and Nomis.",
+    "The entire UK Companies House register: around 5.5 million companies with their names, numbers, addresses, SIC activity codes and status, plus officers, persons with significant control (PSCs), charges, the complete filing history, and — where filed in machine-readable form — accounts figures. Regional and sector context is added from ONS and Nomis.",
   ],
   [
     "How many UK companies are in the data?",
@@ -92,7 +92,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "Can I export the data or access it via API?",
-    "Yes. Any search, report or list exports to CSV, and Team and Enterprise add API access for pulling companies and signals into your own tools. See the pricing page for per-plan limits.",
+    "Yes. On a paid plan any search, report or list exports to CSV, and Team and Enterprise add API access for pulling company records into your own tools. See the pricing page for per-plan limits.",
   ],
 ];
 

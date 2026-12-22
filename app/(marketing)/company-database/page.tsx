@@ -31,10 +31,10 @@ export const metadata: Metadata = {
 const FIELDS: { icon: IconName; title: string; body: string }[] = [
   { icon: "building", title: "Every UK company", body: "Name, number, type, incorporation date, registered office, SIC activity codes and live status for all 5.5M companies on the register — plus dissolved history." },
   { icon: "users", title: "Officers & owners", body: "Current and resigned directors and secretaries, and persons with significant control — who runs and ultimately owns each company." },
-  { icon: "file", title: "Filings & accounts", body: "Up to a decade of filing history per company, and — where filed in machine-readable form — net worth, turnover, cash and headcount." },
+  { icon: "file", title: "Filings & accounts", body: "The complete filing history of every company, and — where filed in machine-readable form — net worth, turnover, cash and headcount." },
   { icon: "filter", title: "Real business filters", body: "Query by sector, region, city, company size, age and status in plain language, and combine filters until the list is exactly the market you want." },
   { icon: "bell", title: "New formations", body: "Every incorporation classified and searchable within 24 hours, so the database always includes the businesses that appeared this week." },
-  { icon: "download", title: "Export & API", body: "Take any search or list out as CSV, or pull companies and signals through the API into your CRM, spreadsheet or model." },
+  { icon: "download", title: "Export & API", body: "Take any search or list out as CSV, or pull company records through the API into your CRM, spreadsheet or model." },
 ];
 
 const USE_GRID: { icon: IconName; who: string; body: string; href: string }[] = [
@@ -59,11 +59,11 @@ const FAQS: [string, string][] = [
   ],
   [
     "Is the company database free?",
-    "You can search the whole database, view public company profiles and read a full intelligence report for free, with no card required. Paid plans add unlimited reports, saved lists, alerts, and CSV/API export limits — see the pricing page.",
+    "You can search the whole database, view public company profiles and read a full intelligence report for free, with no card required. Paid plans add saved lists, watchlists, contact details and CSV export, with API access from Team — see the pricing page.",
   ],
   [
     "Can I export the data or connect it to my CRM?",
-    "Yes. Any search, list or report exports to CSV, and Team and Enterprise include API access so you can pull companies and signals straight into your CRM, spreadsheet or model. Every field is sourced from the public register and dated.",
+    "Yes. On a paid plan any search, list or report exports to CSV, and Team and Enterprise include API access so you can pull company records straight into your CRM, spreadsheet or model. Every field is sourced from the public register and dated.",
   ],
   [
     "How is this different from downloading Companies House bulk data?",

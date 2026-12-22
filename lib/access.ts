@@ -103,7 +103,7 @@ async function capsFor(user: User): Promise<Plan["caps"]> {
   return planById((await getUserPlan(user)) as PlanId).caps;
 }
 
-/** Real-time signal alerts — sold on Team and above, not on Analyst. */
+/** Daily new-company alerts — sold on Team and above, not on Analyst. */
 export async function canUseAlerts(user: User | null): Promise<boolean> {
   if (!user) return false;
   if (isAdmin(user) || isPartner(user)) return true;
