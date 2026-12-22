@@ -10,6 +10,7 @@ const DISALLOW = [
   "/app/", // entire SaaS workspace is login-gated
   "/visibility-review/", // founder conversion funnel (noindex)
   "/sign-in",
+  "/join/", // private team invitations
   "/auth/",
 ];
 

@@ -1,5 +1,6 @@
 import { getCurrentUser, getSupabaseServer } from "@/lib/supabase/server";
 import { getBillingSummary } from "@/lib/billing";
+import { getTeamView, type TeamView } from "@/lib/team";
 import { isAdmin, isPartner } from "@/lib/admin";
 import { SettingsScreen } from "@/components/app/SettingsScreen";
 
@@ -20,6 +21,12 @@ export default async function SettingsPage() {
     }
   }
   const billing = await getBillingSummary(user);
+  let team: TeamView = null;
+  try {
+    team = await getTeamView(user);
+  } catch (e) {
+    console.error("[settings] team lookup failed", e instanceof Error ? e.message : e);
+  }
   const comped = isAdmin(user) || isPartner(user);
-  return <SettingsScreen email={user?.email ?? "—"} fullName={fullName} billing={billing} comped={comped} />;
+  return <SettingsScreen email={user?.email ?? "—"} fullName={fullName} billing={billing} team={team} comped={comped} />;
 }

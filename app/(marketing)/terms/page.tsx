@@ -51,6 +51,10 @@ export default function TermsPage() {
           Paid plans are billed via Stripe on the cycle you select and renew automatically until cancelled. You can
           cancel anytime via the billing portal; access continues until the end of the paid period.
         </p>
+        <p>
+          On the Team plan each person needs a seat. A seat added part-way through a period is charged for the rest of that
+          period; removing one lowers your next bill and isn&apos;t refunded for the period already paid.
+        </p>
 
         <h2>6. Liability</h2>
         <p>

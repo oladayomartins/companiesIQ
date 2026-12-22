@@ -3,10 +3,13 @@
 // Login-gated; reuses the user's Stripe customer if they've subscribed before.
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
-import { getCurrentUser } from "@/lib/supabase/server";
+import { getCurrentUser, getSupabaseAdmin } from "@/lib/supabase/server";
 import { priceIdFor, getStripeCustomerId, type BillingInterval } from "@/lib/subscriptions";
 import { isLive } from "@/lib/subscription-rules";
 import { recordGrowthEvent } from "@/lib/growth/events";
+import { planById, type PlanId } from "@/lib/subscription";
+import { MAX_SEATS } from "@/lib/team-rules";
+import { teamSeat } from "@/lib/team";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +18,14 @@ export const dynamic = "force-dynamic";
  * which shows the prorated amount before anything is charged. The webhook
  * (customer.subscription.updated) then moves them to the new plan.
  */
-async function changePlan(stripe: Stripe, current: Stripe.Subscription, price: string, customer: string, origin: string) {
+async function changePlan(stripe: Stripe, current: Stripe.Subscription, plan: string, price: string, customer: string, origin: string) {
   const item = current.items.data[0];
   if (item?.price?.id === price && !current.cancel_at_period_end) {
     return NextResponse.json({ error: "You're already on this plan. Manage billing in Settings." }, { status: 409 });
+  }
+  // Stripe would carry the seats over and bill for people the plan can't have.
+  if ((item?.quantity ?? 1) > 1 && !planById(plan as PlanId).caps.teammates) {
+    return NextResponse.json({ error: "That plan is for one person. In Settings, remove your teammates and reduce to 1 seat first." }, { status: 409 });
   }
   const return_url = `${origin}/app/settings`;
   try {
@@ -79,18 +86,25 @@ export async function POST(req: NextRequest) {
     const origin = req.nextUrl.origin;
     const existingCustomer = await getStripeCustomerId(user.id);
 
+    // On a colleague's team already: a plan of their own would bill twice.
+    const db = getSupabaseAdmin();
+    if (db && (await teamSeat(db, user.id))) {
+      return NextResponse.json({ error: "Your team already pays for your plan. To buy your own, leave the team in Settings first." }, { status: 409 });
+    }
+
     // Already subscribed? Change that subscription; a new checkout would start
     // a second one and bill both. Asked of Stripe, not our table, because the
     // table can lag a payment.
     if (existingCustomer) {
       const { data: subs } = await stripe.subscriptions.list({ customer: existingCustomer, status: "all", limit: 20 });
       const current = subs.find((s) => isLive(s.status));
-      if (current) return await changePlan(stripe, current, price, existingCustomer, origin);
+      if (current) return await changePlan(stripe, current, plan, price, existingCustomer, origin);
     }
 
+    const teammates = planById(plan as PlanId).caps.teammates;
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
-      line_items: [{ price, quantity: 1 }],
+      line_items: [{ price, quantity: 1, ...(teammates ? { adjustable_quantity: { enabled: true, minimum: 1, maximum: MAX_SEATS } } : {}) }],
       // Carry plan + interval + Stripe session id back so GA4 can fire a
       // `purchase` with value and transaction_id on the return page.
       success_url: `${origin}/app?subscribed=1&plan=${encodeURIComponent(plan)}&interval=${interval}&session_id={CHECKOUT_SESSION_ID}`,

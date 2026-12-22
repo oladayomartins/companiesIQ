@@ -19,7 +19,12 @@ export type AuditAction =
   | "export.csv"
   | "contact.reveal"
   | "search.save"
-  | "watch.add";
+  | "watch.add"
+  | "team.invite"
+  | "team.join"
+  | "team.leave"
+  | "team.remove"
+  | "team.seats";
 
 export interface AuditEntry {
   userId?: string | null;

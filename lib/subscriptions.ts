@@ -43,6 +43,8 @@ export interface SubscriptionRow {
   user_id: string;
   plan: string;
   status: string;
+  /** People paid for. Left out when unknown, so a known count isn't reset. */
+  seats?: number;
   stripe_customer_id?: string | null;
   stripe_subscription_id?: string | null;
   current_period_end?: string | null;

@@ -8,16 +8,20 @@ import { Button, Badge, Input, Icon } from "@/components/ds";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { fmtDate } from "@/lib/format";
 import { toast } from "@/lib/toast";
+import { TeamSection } from "@/components/app/TeamSection";
+import type { TeamView } from "@/lib/team";
 import type { BillingSummary } from "@/lib/billing";
 
 const PLAN_LABEL: Record<string, string> = { free: "Free", analyst: "Analyst", team: "Team", enterprise: "Enterprise" };
 
-export function SettingsScreen({ email, fullName, billing, comped = false }: { email: string; fullName: string; billing: BillingSummary; comped?: boolean }) {
+export function SettingsScreen({ email, fullName, billing, team = null, comped = false }: { email: string; fullName: string; billing: BillingSummary; team?: TeamView; comped?: boolean }) {
   const router = useRouter();
   const subscribed = billing.plan !== "free";
   // Comped = admin/partner (e.g. DigitWarehouse) with full Pro access but no
   // paid Stripe subscription. Show their access state, not an upgrade nudge.
   const compedOnly = comped && !subscribed;
+  // A teammate's plan is on somebody else's bill: nothing to manage or buy here.
+  const teamPlan = team?.role === "member" ? team.plan : null;
 
   // Profile
   const [name, setName] = useState(fullName);
@@ -112,10 +116,14 @@ export function SettingsScreen({ email, fullName, billing, comped = false }: { e
             <div>
               <div className="set-field__label">Current plan</div>
               <div className="set-billing__plan">
-                <Badge tone={subscribed || compedOnly ? "accent" : "neutral"} dot>
-                  {compedOnly ? "Full access" : PLAN_LABEL[billing.plan] ?? billing.plan}
+                <Badge tone={subscribed || compedOnly || teamPlan ? "accent" : "neutral"} dot>
+                  {compedOnly ? "Full access" : PLAN_LABEL[teamPlan ?? billing.plan] ?? billing.plan}
                 </Badge>
-                {subscribed ? (
+                {teamPlan ? (
+                  <span className="set-field__hint">
+                    Paid for by your team{subscribed ? `. You also pay for your own ${PLAN_LABEL[billing.plan] ?? billing.plan} plan: cancel it under Manage billing if you no longer need it` : ""}
+                  </span>
+                ) : subscribed ? (
                   <span className="set-field__hint">{billing.status}</span>
                 ) : compedOnly ? (
                   <span className="set-field__hint">Complimentary — partner / admin account</span>
@@ -134,7 +142,7 @@ export function SettingsScreen({ email, fullName, billing, comped = false }: { e
                 <Button variant="secondary" onClick={portal} disabled={!!busy}>
                   {busy === "portal" ? "Opening…" : "Manage billing"}
                 </Button>
-              ) : compedOnly ? null : (
+              ) : compedOnly || teamPlan ? null : (
                 <Button href="/app/upgrade" variant="primary" iconRight="arrowRight">
                   See plans
                 </Button>
@@ -172,7 +180,9 @@ export function SettingsScreen({ email, fullName, billing, comped = false }: { e
                   ? "No invoices yet — your first one will appear here."
                   : compedOnly
                     ? "No invoices — your access is complimentary, so there's nothing to bill."
-                    : "No billing history — you're on the free plan."}
+                    : teamPlan
+                      ? "No invoices — your team pays for your plan."
+                      : "No billing history — you're on the free plan."}
               </p>
             )}
             {subscribed ? (
@@ -183,6 +193,8 @@ export function SettingsScreen({ email, fullName, billing, comped = false }: { e
           </div>
         </div>
       </section>
+
+      {team ? <TeamSection team={team} /> : null}
 
       {/* Account */}
       <section className="set-section">

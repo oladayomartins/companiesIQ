@@ -200,6 +200,14 @@
 .set-invoice__links a { color: var(--accent); text-decoration: none; font-size: var(--text-xs); }
 .set-link { background: 0; border: 0; cursor: pointer; color: var(--accent); font-size: var(--text-sm); font-weight: 600; padding: 12px 0 0; text-align: left; }
 .set-link:hover { text-decoration: underline; }
+.team-list { margin: 0; }
+.team-who { min-width: 0; }
+.team-who .apikeys__name { overflow-wrap: anywhere; }
+.team-quote { display: flex; flex-direction: column; gap: 12px; padding: 14px 15px; border: 1px solid var(--border-hair); border-radius: var(--radius-lg); background: var(--surface-sunken); }
+.team-quote p, .team-error { margin: 0; font-size: var(--text-sm); color: var(--text-body); line-height: 1.5; }
+.team-error { color: var(--neg); }
+.team-invite { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.team-invite .ciq-field { flex: 1; min-width: min(240px, 100%); }
 @media (max-width: 560px) { .set-invoice { grid-template-columns: 1fr auto; gap: 6px 10px; } }
 
 /* Free-tier list locks (dashboard ranked lists + tables) */
