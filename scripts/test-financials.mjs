@@ -155,18 +155,44 @@ test("backfill: a refused company stays unchecked and is counted apart", async (
   const companies = ["1", "2"].map((n) => ({ number: n, name: `Co ${n}`, incorporated: "2020-01-01", fin_checked_at: null }));
   list = (url) => (url.includes("/company/2/") ? status(429)() : Response.json({ items: [filing()] }));
   const { backfillFinancialsBatch } = await lib(companies);
-  assert.deepEqual(await backfillFinancialsBatch(), { checked: 1, withFigures: 1, unavailable: 1 });
+  assert.deepEqual(await backfillFinancialsBatch(), { checked: 1, withFigures: 1, unavailable: 1, stoppedEarly: false });
   assert.ok(companies[0].fin_checked_at);
   assert.equal(companies[1].fin_checked_at, null);
   list = () => Response.json({ items: [filing()] });
-  assert.deepEqual(await backfillFinancialsBatch(), { checked: 1, withFigures: 1, unavailable: 0 });
+  // Right after a refusal it holds off; a later run (a fresh instance) carries on.
+  assert.deepEqual(await backfillFinancialsBatch(), { checked: 0, withFigures: 0, unavailable: 0, stoppedEarly: true });
+  const later = await lib(companies);
+  assert.deepEqual(await later.backfillFinancialsBatch(), { checked: 1, withFigures: 1, unavailable: 0, stoppedEarly: false });
+});
+
+test("backfill: a company with no incorporation date is checked, one too new to have filed is not", async () => {
+  const companies = [
+    { number: "1", name: "No date" },
+    { number: "2", name: "New", incorporated: new Date().toISOString().slice(0, 10) },
+  ];
+  const { backfillFinancialsBatch } = await lib(companies);
+  assert.equal((await backfillFinancialsBatch()).checked, 1);
+  assert.deepEqual(companies.map((c) => !!c.fin_checked_at), [true, false]);
+});
+
+test("backfill: stops when the allowance is down to the site's reserve", async () => {
+  const companies = Array.from({ length: 20 }, (_, i) => ({ number: String(i), name: `Co ${i}`, incorporated: "2020-01-01" }));
+  let remain = 270; // reserve 250, plus the 12 the workers may be about to spend
+  const reset = String(Math.floor(Date.now() / 1000) + 300);
+  list = () => Response.json({ items: [] }, { headers: { "x-ratelimit-remain": String(--remain), "x-ratelimit-reset": reset } });
+  const { backfillFinancialsBatch } = await lib(companies);
+  const r = await backfillFinancialsBatch();
+  assert.equal(r.stoppedEarly, true);
+  assert.ok(r.checked > 0 && r.checked < 20, `checked ${r.checked}`);
+  assert.ok(remain >= 250, `left ${remain}`);
+  assert.equal(companies.filter((c) => c.fin_checked_at).length, r.checked, "the rest wait for a later run");
 });
 
 // ---- quota and telemetry -------------------------------------------------------
 
 test("the filing list goes through the shared client: counted, and a 429 is seen by the quota guard", async () => {
   const seen = [];
-  const quota = { remaining: () => null, observe: () => {}, exhausted: (r) => seen.push(["exhausted", r]) };
+  const quota = { remaining: () => null, allowsLow: () => true, observe: () => {}, exhausted: (r) => seen.push(["exhausted", r]) };
   const telemetry = { record: (r) => seen.push([r.endpoint, r.priority, r.outcome]) };
   const { getCompanyFinancials } = await load("lib/enrichment/financials.ts", {
     "lib/supabase/server": { getSupabaseAdmin: () => fakeDb({}) },

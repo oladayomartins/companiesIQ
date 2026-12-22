@@ -6,7 +6,7 @@
     { "path": "/api/cron/markets", "schedule": "15 7 * * *" },
     { "path": "/api/cron/watchlist", "schedule": "30 7 * * *" },
     { "path": "/api/free-alerts/run", "schedule": "0 8 * * 1" },
-    { "path": "/api/financials/backfill", "schedule": "0 3 * * *" },
+    { "path": "/api/financials/backfill", "schedule": "5 1-5 * * *" },
     { "path": "/api/cron/growth", "schedule": "0 9 * * *" },
     { "path": "/api/cron/research", "schedule": "0 6 * * 1" }
   ]

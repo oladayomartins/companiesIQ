@@ -12,12 +12,15 @@
 // ix:nonFraction facts + context period dates; Phase 2 can harden it.
 import "server-only";
 import { getAccountsFilings, type AccountsFiling } from "@/lib/companies-house";
+import { quota } from "@/lib/ch-quota";
 import { latestAccounts, madeUpDate } from "./accounts-filing";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { CompanyFinancials } from "./financials-types";
 import { parseIxbrlConcepts } from "./ixbrl-parse";
 
 const SOURCE = "Companies House filed accounts (iXBRL)";
+/** Companies the backfill checks at a time. */
+const WORKERS = 4;
 export const FIN_TTL_MS = 120 * 86_400_000; // accounts are annual — long cache TTL
 
 export function isFinancialsConfigured(): boolean {
@@ -173,32 +176,45 @@ export async function getCompanyFinancials(number: string, opts: { name?: string
 }
 
 /**
- * Cron-driven backfill: check a bounded batch of cached companies that are old
- * enough to have filed first accounts (~15 months) and haven't been checked.
- * Reuses the cache-first fetch (so each company caches itself). Bounded per run
- * to stay within the Companies House rate limit alongside the ingest job.
+ * Cron-driven backfill: check a bounded batch of cached companies that haven't
+ * been checked and may have filed: old enough for first accounts (~15 months),
+ * or with no incorporation date stored (rows made by opening a company page).
+ * Those known to have filed go first. Reuses the cache-first fetch (so each
+ * company caches itself). Stops once the shared Companies House allowance is
+ * down to the reserve kept for the site; a later run carries on.
  * `unavailable` counts companies Companies House couldn't answer for; they stay
  * unchecked, so a later run picks them up.
  */
-export async function backfillFinancialsBatch(limit = 60): Promise<{ checked: number; withFigures: number; unavailable: number }> {
+export async function backfillFinancialsBatch(
+  limit = 60,
+): Promise<{ checked: number; withFigures: number; unavailable: number; stoppedEarly: boolean }> {
   const admin = getSupabaseAdmin();
-  if (!admin || !isFinancialsConfigured()) return { checked: 0, withFigures: 0, unavailable: 0 };
+  if (!admin || !isFinancialsConfigured()) return { checked: 0, withFigures: 0, unavailable: 0, stoppedEarly: false };
   const cutoff = new Date(Date.now() - 456 * 86_400_000).toISOString().slice(0, 10); // ~15 months
-  const { data } = await admin
+  const { data, error } = await admin
     .from("companies")
     .select("number,name")
     .is("fin_checked_at", null)
-    .lt("incorporated", cutoff)
-    .order("incorporated", { ascending: false })
+    .or(`incorporated.lt.${cutoff},incorporated.is.null`)
+    .order("fin_accounts_type", { ascending: true, nullsFirst: false })
+    .order("incorporated", { ascending: false, nullsFirst: false })
+    .order("number", { ascending: true })
     .limit(limit);
+  if (error) throw new Error(`Financials backfill read failed: ${error.message}`);
   const rows = (data ?? []) as { number: string; name: string }[];
 
   let checked = 0;
   let withFigures = 0;
   let unavailable = 0;
+  let stoppedEarly = false;
   let i = 0;
   const worker = async () => {
     while (i < rows.length) {
+      // Each company costs up to 3 requests, and the other workers may be mid-company.
+      if (!quota.allowsLow(3 * WORKERS)) {
+        stoppedEarly = true;
+        return;
+      }
       const row = rows[i++];
       try {
         const { financials: f, temporary } = await checkFinancials(row.number, row.name);
@@ -213,8 +229,8 @@ export async function backfillFinancialsBatch(limit = 60): Promise<{ checked: nu
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, rows.length) }, worker));
-  return { checked, withFigures, unavailable };
+  await Promise.all(Array.from({ length: Math.min(WORKERS, rows.length) }, worker));
+  return { checked, withFigures, unavailable, stoppedEarly };
 }
 
 /**
