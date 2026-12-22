@@ -78,6 +78,18 @@ test("pages that only show totals fall back to the saved ones too", async () => 
   assert.equal(await (await lib()).getRegisterTotals(), null);
 });
 
+test("sector counts fall back one sector at a time", async () => {
+  const saved = await (await lib()).saveSectorTotals();
+  assert.equal(saved, 7);
+  tables.research_datasets.forEach((r) => (r.payload.active = 500));
+  refuse = (p) => p.getAll("sic_codes").join().includes("41202"); // Construction only
+  const s = await lib();
+  assert.equal(await s.saveSectorTotals(), 6);
+  assert.equal((await s.getSectorTotals("Construction")).active, 500, "the saved count is kept");
+  assert.equal((await s.getSectorTotals("Technology")).active, 1, "the others are read live");
+  assert.equal(retries, 1);
+});
+
 test("the saved row can't be downloaded as a research dataset", async () => {
   await (await lib()).saveRegisterSnapshot();
   const { getDataset } = await load("lib/research/store.ts", { "lib/supabase/server": { getSupabaseAdmin: () => fakeDb(tables) } });

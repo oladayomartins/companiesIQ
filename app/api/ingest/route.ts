@@ -14,7 +14,7 @@ import { cronAuth } from "@/lib/cron-auth";
 import { classifySic } from "@/lib/sic";
 import { resolveGeo } from "@/lib/geography";
 import { warmDayTallies } from "@/lib/register-days";
-import { saveRegisterSnapshot } from "@/lib/register-snapshot";
+import { saveRegisterSnapshot, saveSectorTotals } from "@/lib/register-snapshot";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +54,7 @@ export async function GET(req: NextRequest) {
   const daysReady = await warmDayTallies().catch(() => 0);
   // What the public pages show when a deploy rebuilds them without figures.
   const snapshotSaved = await saveRegisterSnapshot().catch(() => false);
+  const sectorsSaved = await saveSectorTotals().catch(() => 0);
 
   // Pull companies incorporated in the last 2 days (the sync window).
   let fetched;
@@ -112,6 +113,7 @@ export async function GET(req: NextRequest) {
       stored: false,
       daysReady,
       snapshotSaved,
+      sectorsSaved,
       note: "Supabase not configured — discovered companies were classified but not persisted.",
       sample: rows.slice(0, 5),
     });
@@ -125,5 +127,5 @@ export async function GET(req: NextRequest) {
   const { error } = await supabase.from("companies").upsert(rows, { onConflict: "number" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json({ ingested: rows.length, discovered: fetched.total, stored: true, daysReady, snapshotSaved });
+  return NextResponse.json({ ingested: rows.length, discovered: fetched.total, stored: true, daysReady, snapshotSaved, sectorsSaved });
 }

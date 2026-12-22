@@ -4,11 +4,11 @@ import { Badge, Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
-import { getRegisterTotals } from "@/lib/register-snapshot";
+import { getRegisterTotals, getSectorTotals } from "@/lib/register-snapshot";
+import { LEAD_SECTORS } from "@/lib/use-cases";
 import { breadcrumbLd, webPageLd, faqLd } from "@/lib/seo-schema";
 import { SITE_URL } from "@/lib/site";
 import { slugify } from "@/lib/slug";
-import { getMarketSummary } from "@/lib/market-summary";
 import { SectorCounts } from "@/components/marketing/SectorCounts";
 import { LeadListBuilder } from "@/components/marketing/LeadListBuilder";
 import { FreeAlertForm } from "@/components/FreeAlertForm";
@@ -51,7 +51,6 @@ const AUDIENCES: { icon: IconName; who: string; body: string; href: string; cta:
 
 // Sectors shown with live register counts (UK-wide). Bounded so the page costs a
 // fixed handful of cached Companies House calls (getMarketSummary, 6h cache).
-const LEAD_SECTORS = ["Construction", "Technology", "Professional services", "Hospitality", "Real estate", "Retail & wholesale"];
 const LEAD_CITIES = ["London", "Manchester", "Birmingham"];
 
 const FAQS: [string, string][] = [
@@ -88,7 +87,7 @@ const FAQS: [string, string][] = [
 export default async function BusinessLeadsPage() {
   const [kpis, sectors] = await Promise.all([
     getRegisterTotals(),
-    Promise.all(LEAD_SECTORS.map(async (sector) => ({ sector, m: await getMarketSummary({ sector }) }))),
+    Promise.all(LEAD_SECTORS.map(async (sector) => ({ sector, m: await getSectorTotals(sector) }))),
   ]);
   const delta =
     kpis && kpis.prevIncorporations > 0
