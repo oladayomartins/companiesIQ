@@ -4,7 +4,7 @@ import { Icon, Button, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
 import { RegisterField } from "@/components/marketing/RegisterField";
 import { HeroSearch } from "@/components/marketing/HeroSearch";
-import { HomeStats, MonthChart, NewestRows, registerLines, ReportCard, StackCard } from "@/components/marketing/Home";
+import { fieldRecords, HomeStats, MonthChart, NewestRows, ReportCard, StackCard } from "@/components/marketing/Home";
 import { FitDemo } from "@/components/marketing/FitDemo";
 import { FIT_MODELS } from "@/lib/fit-models";
 import { getRegisterSnapshot } from "@/lib/register-snapshot";
@@ -68,7 +68,7 @@ export default async function LandingPage() {
   return (
     <main className="site hp" id="main-content" tabIndex={-1}>
       <section className="hp-hero">
-        <RegisterField repeat lines={registerLines(snap.newest)} />
+        <RegisterField tall records={fieldRecords(snap.newest)} />
         <div className="hp-hero__inner">
           <p className="hp-pill">Updated daily from Companies House</p>
           <h1 className="hp-hero__t">Every new UK company, the day it appears</h1>

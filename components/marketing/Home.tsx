@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/components/ds";
+import type { FieldRecord } from "@/components/marketing/RegisterField";
 import { TrendChart } from "@/components/marketing/TrendChart";
 import { fmtNumber } from "@/lib/format";
 import { slugify } from "@/lib/slug";
@@ -8,11 +9,12 @@ import type { RegisterSnapshot } from "@/lib/register-snapshot";
 
 const day = (iso?: string) =>
   iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+const LISTED = 3; // companies named in the hero's search card
 const place = (c: { locality?: string | null; region?: string | null }) => (c.locality || c.region || "").replace(/[\s,]+$/, "");
 
-/** The newest companies as lines of text, for the hero's backdrop. */
-export const registerLines = (newest: RegisterSnapshot["newest"]) =>
-  newest.map((c) => [c.name, c.number, place(c), day(c.incorporated)].filter(Boolean).join("  ").toUpperCase());
+/** The hero's backdrop: the newest companies, from after the ones its search card lists. */
+export const fieldRecords = (newest: RegisterSnapshot["newest"]): FieldRecord[] =>
+  [...newest.slice(LISTED), ...newest.slice(0, LISTED)].map((c) => ({ title: c.name, detail: [place(c), c.trade ?? `No. ${c.number}`].filter(Boolean).join(" · ") }));
 
 /** The latest names on the register, inside the hero's search card. */
 export function NewestRows({ newest }: { newest: RegisterSnapshot["newest"] }) {
@@ -21,7 +23,7 @@ export function NewestRows({ newest }: { newest: RegisterSnapshot["newest"] }) {
     <div className="hp-new">
       <h2 className="hp-new__h">Newest on the register</h2>
       <ul>
-        {newest.slice(0, 3).map((c) => (
+        {newest.slice(0, LISTED).map((c) => (
           <li key={c.number}>
             <Link className="hp-new__i" href={`/company/${c.number}`}>
               <span className="hp-ic hp-ic--sm"><Icon name="building" size={16} /></span>
