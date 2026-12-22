@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { safeNext } from "@/lib/safe-next";
 import { Button, Input, Badge } from "@/components/ds";
 import { getSupabaseBrowser, isSupabaseConfigured } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
@@ -22,7 +23,7 @@ import { track } from "@/lib/track";
 export function SignInForm() {
   const configured = isSupabaseConfigured();
   const params = useSearchParams();
-  const next = params.get("next") || "/app";
+  const next = safeNext(params.get("next"));
 
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
