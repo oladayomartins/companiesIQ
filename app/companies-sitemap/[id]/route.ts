@@ -7,8 +7,8 @@ export const revalidate = 86400;
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const n = Number.parseInt(id, 10) || 0;
-  const rows = await companyChunk(n);
+  const rows = /^\d{1,4}$/.test(id) ? await companyChunk(Number(id)) : [];
+  if (!rows.length) return new NextResponse("Not found", { status: 404 });
   const urls = rows
     .map(
       (r) =>
