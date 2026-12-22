@@ -52,7 +52,7 @@ const ease = (v: number, from: number, to: number) => {
   return t * t * (3 - 2 * t);
 };
 const shades = (rgb: string) => Array.from({ length: SHADES + 1 }, (_, i) => `rgba(${rgb},${(i / SHADES).toFixed(3)})`);
-const TRAIL_INK = shades("38,76,190");
+const TRAIL_INK = shades("30,74,186");
 const HEAD_INK = shades("11,27,82");
 const GLOW = shades("255,255,255");
 
@@ -206,12 +206,12 @@ export function RegisterField({ records, tall = false }: { records?: FieldRecord
         // The marker pings once as the record is matched.
         const ping = ease(age, 900, 1700);
         if (ping > 0 && ping < 1) {
-          ctx.strokeStyle = `rgba(47,91,216,${0.5 * (1 - ping)})`;
+          ctx.strokeStyle = `rgba(36,87,214,${0.5 * (1 - ping)})`;
           ctx.beginPath();
           ctx.arc(x + 16, y + 18, 3.5 + ping * 8, 0, 7);
           ctx.stroke();
         }
-        ctx.fillStyle = age < 900 ? "#A9BFF8" : "#2F5BD8";
+        ctx.fillStyle = age < 900 ? "#A9BFF8" : "#2457D6";
         ctx.beginPath();
         ctx.arc(x + 16, y + 18, 3.5, 0, 7);
         ctx.fill();
