@@ -17,7 +17,6 @@ export interface CompanyEnrichment {
   placesSource: string | null;
   aiVisible: boolean | null; // null until/if an AI-visibility measurement runs
   checkedAt: string;
-  cached: boolean;
 }
 
 export type ReadinessLevel = "high" | "moderate" | "low" | "unknown";

@@ -45,8 +45,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ number:
 
   try {
     // The Google Business Profile, when there is one, hands us a declared
-    // website and phone for free — a much better starting point than guessing
-    // a domain, so reuse the existing Places cache before crawling anything.
+    // website and phone — a much better starting point than guessing a domain.
+    // Google's own details are shown to this reader and never saved.
     const places = await enrichCompany({
       number: c.number,
       name: c.name,

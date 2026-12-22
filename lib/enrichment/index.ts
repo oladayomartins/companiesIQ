@@ -1,101 +1,92 @@
 // ============================================================
-// Enrichment orchestrator + cache
+// Enrichment orchestrator
 // ------------------------------------------------------------
-// enrichCompany() is the single entry point: read the cache, and on a
-// miss/stale entry run the live lookups, write the cache, and return.
-// Currently Google Places only (GBP, reviews, website); the Claude
-// website-discovery + AI-visibility slices plug in here later.
-// Degrades gracefully when Supabase isn't configured (no cache, live only).
+// enrichCompany() is the single entry point for Google Places facts (Business
+// Profile, reviews, website, phone).
+//
+// Google's terms (Maps Platform 3.2.3) forbid storing or exporting its content;
+// only the place ID may be kept. So public.company_enrichment remembers which
+// place a company matched, or that nothing did, and the facts themselves are
+// asked for each time and never written down.
 // See docs/enrichment.md.
 // ============================================================
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { lookupPlace } from "./places";
-import type { CompanyEnrichment } from "./types";
+import { lookupPlace, lookupPlaceById, type PlacesLookup } from "./places";
+import type { CompanyEnrichment, MatchConfidence } from "./types";
 
 export type { CompanyEnrichment } from "./types";
 
-const DEFAULT_TTL_DAYS = 30;
+/** How long a match, or the lack of one, stands before we search again. */
+const MATCH_TTL_DAYS = 30;
 
-function isFresh(checkedAt: string, ttlDays: number): boolean {
-  const age = Date.now() - new Date(checkedAt).getTime();
-  return age < ttlDays * 86_400_000;
-}
-
-/**
- * Enrich a company's digital presence, cached in public.company_enrichment.
- * Pass `force` to bypass a fresh cache entry and re-measure.
- */
-export async function enrichCompany(input: {
+interface Input {
   number: string;
   name: string;
   locality?: string;
   postcode?: string;
+  /** Search again even if we already know the match. */
   force?: boolean;
-}): Promise<CompanyEnrichment> {
+}
+
+export async function enrichCompany(input: Input): Promise<CompanyEnrichment> {
   const admin = getSupabaseAdmin();
 
-  // 1. Cache read (best-effort — missing table / no Supabase just falls through).
   if (admin && !input.force) {
-    const { data } = await admin.from("company_enrichment").select("*").eq("company_number", input.number).maybeSingle();
-    if (data && isFresh(data.checked_at, data.ttl_days ?? DEFAULT_TTL_DAYS)) {
-      return {
-        companyNumber: data.company_number,
-        companyName: data.company_name ?? undefined,
-        gbpPresent: data.gbp_present,
-        reviewCount: data.review_count,
-        reviewRating: data.review_rating != null ? Number(data.review_rating) : null,
-        websiteUrl: data.website_url,
-        // Phone lives in the cached raw lookup (no dedicated column).
-        phone: (data.raw as { phone?: string } | null)?.phone ?? null,
-        matchConfidence: data.match_confidence,
-        matchScore: data.match_score != null ? Number(data.match_score) : null,
-        placesSource: data.places_source,
-        aiVisible: data.ai_visible,
-        checkedAt: data.checked_at,
-        cached: true,
-      };
+    const { data } = await admin
+      .from("company_enrichment")
+      .select("match_confidence,raw,checked_at")
+      .eq("company_number", input.number)
+      .maybeSingle();
+    if (data && Date.now() - new Date(data.checked_at).getTime() < MATCH_TTL_DAYS * 86_400_000) {
+      const confidence = data.match_confidence as MatchConfidence;
+      if (confidence !== "high") return shape(input, null, confidence, data.checked_at);
+      const placeId = (data.raw as { placeId?: string } | null)?.placeId;
+      const known = placeId ? await lookupPlaceById(placeId, input.name) : null;
+      if (known) return shape(input, known, known.confidence, known.checkedAt);
     }
   }
 
-  // 2. Live measurement (Places now; Claude website/AI-visibility added later).
   const places = await lookupPlace({ name: input.name, locality: input.locality, postcode: input.postcode });
 
-  // 3. Cache write (best-effort — ignored if the table/Supabase isn't there).
+  // Best-effort. The columns that used to hold Google's facts are blanked so an
+  // older row doesn't keep them.
   if (admin) {
     await admin.from("company_enrichment").upsert(
       {
         company_number: input.number,
         company_name: input.name,
-        gbp_present: places.gbpPresent,
-        review_count: places.reviewCount,
-        review_rating: places.reviewRating,
-        website_url: places.website,
         match_confidence: places.confidence,
-        match_score: places.best?.matchScore ?? null,
-        places_source: places.source,
-        ai_visible: null,
-        raw: places as unknown as Record<string, unknown>,
+        raw: places.found && places.best ? { placeId: places.best.placeId } : null,
         checked_at: places.checkedAt,
-        ttl_days: DEFAULT_TTL_DAYS,
+        ttl_days: MATCH_TTL_DAYS,
+        gbp_present: null,
+        review_count: null,
+        review_rating: null,
+        website_url: null,
+        match_score: null,
+        places_source: null,
       },
       { onConflict: "company_number" }
     );
   }
 
+  return shape(input, places, places.confidence, places.checkedAt);
+}
+
+function shape(input: Input, places: PlacesLookup | null, confidence: MatchConfidence, checkedAt: string): CompanyEnrichment {
   return {
     companyNumber: input.number,
     companyName: input.name,
-    gbpPresent: places.gbpPresent,
-    reviewCount: places.reviewCount,
-    reviewRating: places.reviewRating,
-    websiteUrl: places.website,
-    phone: places.phone,
-    matchConfidence: places.confidence,
-    matchScore: places.best?.matchScore ?? null,
-    placesSource: places.source,
+    gbpPresent: confidence === "high" ? true : confidence === "none" ? false : null,
+    reviewCount: places?.reviewCount ?? null,
+    reviewRating: places?.reviewRating ?? null,
+    websiteUrl: places?.website ?? null,
+    phone: places?.phone ?? null,
+    matchConfidence: confidence,
+    matchScore: places?.best?.matchScore ?? null,
+    placesSource: places?.source ?? null,
     aiVisible: null,
-    checkedAt: places.checkedAt,
-    cached: false,
+    checkedAt,
   };
 }

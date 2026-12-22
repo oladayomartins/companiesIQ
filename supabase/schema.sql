@@ -186,9 +186,9 @@ create trigger on_auth_user_created
 
 -- --- Digital-presence enrichment cache (Phase 2) ------------------
 -- Measured signals per company (Google Places now; Claude website/AI-visibility
--- later). Every value is sourced + dated; null = Not Assessed. Cached and reused
--- across reports; re-enriched when older than ttl_days. Fenced from the
--- intelligence layer (CH/ONS/Nomis) — see docs/enrichment.md.
+-- later). Holds only which Google place a company matched: raw = {placeId}, plus
+-- match_confidence. Google's terms forbid storing its content, so the other fact
+-- columns stay null (supabase/google-data-cleanup.sql) — see docs/enrichment.md.
 create table if not exists public.company_enrichment (
   company_number    text primary key,
   company_name      text,
@@ -207,9 +207,8 @@ create table if not exists public.company_enrichment (
 );
 create index if not exists company_enrichment_checked_idx on public.company_enrichment (checked_at);
 
--- World-readable like the register; written only by the service role (enrichment job).
+-- Service role only, both directions.
 alter table public.company_enrichment enable row level security;
-create policy "read enrichment" on public.company_enrichment for select using (true);
 
 -- --- Founder funnel: lead capture + campaign events (Phase 2) ------
 -- Leads contain PII — RLS is ON with NO policies, so only the service role

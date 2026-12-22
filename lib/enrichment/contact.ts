@@ -88,13 +88,33 @@ export async function getCompanyContacts(input: DiscoverInput): Promise<CompanyC
 
   if (admin && !input.force) {
     const cached = await readCache(input.number).catch(() => null);
-    if (cached && isFresh(cached.checkedAt)) return cached;
+    if (cached && isFresh(cached.checkedAt)) return applySuppressions(withGooglePhone(cached, input));
   }
 
-  const result = await discoverContacts(input);
-  const suppressed = await applySuppressions(result);
-  if (admin) await writeCache(suppressed).catch(() => {});
-  return suppressed;
+  const result = await applySuppressions(await discoverContacts(input));
+  if (admin) await writeCache(result).catch(() => {});
+  return applySuppressions(withGooglePhone(result, input));
+}
+
+/**
+ * Google's phone, added for the person looking and never saved: its terms don't
+ * let us store or export it (see ./index).
+ */
+function withGooglePhone(result: CompanyContacts, input: DiscoverInput): CompanyContacts {
+  const phone = normalizePhone(input.placesPhone).e164;
+  // With no verified website, the name is the only thing tying Google's phone to
+  // this company, so a similar name isn't enough: it is often another business.
+  if (!phone || (!result.website && input.placesScore !== 1)) return result;
+
+  const phones = new Map<string, Observation>(
+    result.phones.map((p) => [p.value, { sources: new Set(p.sources), pages: new Set(p.foundOn) }])
+  );
+  observe(phones, phone, "google-places", input.placesSource ?? "google-places");
+  return {
+    ...result,
+    status: result.status === "no_website" ? "measured" : result.status,
+    phones: buildPoints("phone", phones, result.website).slice(0, MAX_PER_KIND),
+  };
 }
 
 /** The live pipeline, with no cache on either side. Exported for the probe
@@ -113,21 +133,12 @@ async function discoverContacts(input: DiscoverInput): Promise<CompanyContacts> 
 
   const emails = new Map<string, Observation>();
   const phones = new Map<string, Observation>();
-  const placesPhone = normalizePhone(input.placesPhone);
-  if (placesPhone.e164) {
-    observe(phones, placesPhone.e164, "google-places", input.placesSource ?? "google-places");
-  }
-
   const site = discovery?.site ?? null;
-
-  // With no verified website, the name is the only thing tying Google's phone to
-  // this company, so a similar name isn't enough: it is often another business.
-  if (!site && input.placesScore !== 1) phones.clear();
 
   if (!site) {
     if (discovery?.rejected) {
       notes.push(
-        `A candidate website (${discovery.rejected.host}) was found but could not be verified as this company's — reported as not assessed rather than guessed.`
+        `A candidate website was found but could not be verified as this company's — reported as not assessed rather than guessed.`
       );
     } else if (discovery?.tried.length) {
       notes.push(`No website found for the ${discovery.tried.length} candidate domains tried.`);
@@ -135,10 +146,10 @@ async function discoverContacts(input: DiscoverInput): Promise<CompanyContacts> 
     return {
       companyNumber: input.number,
       companyName: input.name,
-      status: phones.size ? "measured" : "no_website",
+      status: "no_website",
       website: null,
       emails: [],
-      phones: buildPoints("phone", phones, null),
+      phones: [],
       pagesCrawled,
       notes,
       checkedAt: now,

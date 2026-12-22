@@ -189,8 +189,7 @@ export function ContactIntelligence({
         <div className="cblock">
           {site ? (
             <p className="rsec__note">
-              Website verified via {site.discoveredVia === "google-places" ? "its Google Business Profile" : "its registered name"}
-              {" — "}
+              Website verified from its own pages{" — "}
               {site.confidence} confidence, {site.checks.filter((c) => c.passed === true).length} of{" "}
               {site.checks.filter((c) => c.passed !== null).length} checks passed.
             </p>
@@ -217,7 +216,7 @@ export function ContactIntelligence({
               {n}
             </p>
           ))}
-          <Source pages={contacts.pagesCrawled.length} checkedAt={contacts.checkedAt} />
+          <Source pages={contacts.pagesCrawled.length} checkedAt={contacts.checkedAt} google={contacts.phones.some((p) => p.sources.includes("google-places"))} />
         </div>
       ) : entitled ? (
         <div className="cblock">
@@ -250,11 +249,11 @@ export function ContactIntelligence({
   );
 }
 
-function Source({ pages, checkedAt }: { pages: number; checkedAt: string }) {
+function Source({ pages, checkedAt, google }: { pages: number; checkedAt: string; google: boolean }) {
   const when = new Date(checkedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   return (
     <div className="source">
-      <span className="source__dot">●</span> Source · Published by the company on its own website
+      <span className="source__dot">●</span> Source · {[pages ? "Published by the company on its own website" : "", google ? "phone number from Google Maps, not saved or exported" : ""].filter(Boolean).join(" · ") || "The company's own website"}
       {pages ? ` · ${pages} page${pages === 1 ? "" : "s"} read` : ""} · checked {when}
     </div>
   );

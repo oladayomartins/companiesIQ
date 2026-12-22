@@ -17,7 +17,7 @@ create table if not exists public.company_contacts (
   -- measured | no_website | not_assessed | blocked
   status         text not null default 'not_assessed',
   -- The verified website + the checks that verified it: {url, host, checks[],
-  -- score, confidence, discoveredVia, contactPage}.
+  -- score, confidence, contactPage}.
   website        jsonb,
   -- ContactPoint[] — each {value, display, role, sources[], foundOn[],
   -- checks[], score, confidence}. Stored whole so the evidence trail and the
@@ -35,7 +35,7 @@ create index if not exists company_contacts_status_idx on public.company_contact
 
 -- Contact details are personal data far more often than register facts are (a
 -- sole trader's mobile is both a business number and a person's number), so
--- unlike company_enrichment this table is NOT world-readable. RLS is on with
+-- this table is NOT world-readable. RLS is on with
 -- NO select policy: only the service role — i.e. the plan-gated API routes in
 -- app/api/contacts — can read it, and those routes apply their own entitlement
 -- and rate limits before returning anything.
