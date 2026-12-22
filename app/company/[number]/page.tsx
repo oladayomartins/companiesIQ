@@ -29,6 +29,7 @@ import { CompanyProfile } from "@/components/app/CompanyProfile";
 import { TrackCompanyCta } from "@/components/app/TrackCompanyCta";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { guidesForCompany } from "@/lib/guides";
+import { linksForCompany } from "@/lib/company-links";
 import { getCompanyFinancials } from "@/lib/enrichment/financials";
 import { getSectorFormationTrend } from "@/lib/sector-trend";
 import { PublicReportChrome } from "@/components/report/PublicChrome";
@@ -359,6 +360,15 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
           <TrackCompanyCta company={c.name} number={c.number} sector={c.primaryClassification?.sector} />
         ) : null}
         <div className="screen" style={{ paddingTop: 0 }}>
+          <RelatedGuides
+            title="Find more companies like this"
+            guides={linksForCompany({
+              sector: c.primaryClassification?.sector,
+              town: c.address?.locality ?? c.geo?.locality,
+              sicCodes: c.sicCodes,
+            })}
+            dark
+          />
           <RelatedGuides guides={guidesForCompany()} dark />
         </div>
       </PublicReportChrome>

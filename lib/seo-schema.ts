@@ -35,7 +35,8 @@ export function webPageLd({ name, path, description }: { name: string; path: str
   };
 }
 
-/** FAQPage from [question, answer] pairs — feeds rich results and AI answers. */
+/** FAQPage from [question, answer] pairs. Google stopped showing FAQ rich results in
+ *  May 2026, so this earns nothing there: write FAQs for readers, not for markup. */
 export function faqLd(faqs: [string, string][]) {
   return {
     "@context": "https://schema.org",

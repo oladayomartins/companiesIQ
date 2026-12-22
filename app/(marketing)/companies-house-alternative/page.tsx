@@ -14,7 +14,7 @@ export const revalidate = 3600;
 const PATH = "/companies-house-alternative";
 
 export const metadata: Metadata = {
-  title: "Companies House Alternative — search, monitor & export UK companies",
+  title: "Companies House Alternative for Finding Companies",
   description:
     "A faster Companies House alternative: search all 5.5M UK companies at once, filter by sector, region and incorporation date, track new formations, get change alerts and export to CSV. Free to start.",
   alternates: { canonical: PATH },
@@ -74,6 +74,10 @@ const COMPARISON: [string, string, string][] = [
 ];
 
 const FAQS: [string, string][] = [
+  [
+    "What are the alternatives to Find and update company information?",
+    "Find and update company information is the official Companies House search service, and it is the right place to check or file a single company's record. For finding companies by trade and town, following new registrations or exporting a list, use a tool built on the same data, such as CompaniesIQ, Endole or DataGardener. Our comparison page covers what each one is for.",
+  ],
   [
     "What is the best Companies House alternative?",
     "It depends on the job. If you need to search across the whole UK register at once, watch new incorporations, get alerts when companies change, and export the results, CompaniesIQ is built for exactly that — it sits on top of the same official Companies House data but adds bulk search, filtering, new-formation feeds, monitoring and export that the free register doesn't offer.",
@@ -147,9 +151,9 @@ export default async function CompaniesHouseAlternativePage() {
       <section className="pricing-hero">
         <RegisterField />
         <span className="eyebrow">Companies House alternative</span>
-        <h1 className="pricing-hero__title">A faster way to search and monitor UK companies.</h1>
+        <h1 className="pricing-hero__title">The Companies House alternative for finding companies</h1>
         <p className="pricing-hero__sub">
-          The free Companies House register is built to look up one company at a time. CompaniesIQ sits on the same
+          Companies House&apos;s own service, Find and update company information, is built to look up one company at a time. CompaniesIQ sits on the same
           official data and adds what you actually need: search all {kpis ? fmtNumber(kpis.active) : "5.5M"} companies at
           once, filter by sector and location, track new formations, get change alerts and export the results.
         </p>

@@ -17,7 +17,7 @@ export const revalidate = 3600;
 const PATH = "/sic";
 
 export const metadata: Metadata = {
-  title: "SIC Code Search — UK SIC codes, meanings & companies",
+  title: "SIC Code Search: UK Codes and Companies",
   description:
     "Search UK SIC 2007 codes: what each code means, the sector it belongs to, and the companies registered under it. Browse common SIC codes and find companies by SIC code with live Companies House data.",
   alternates: { canonical: PATH },
@@ -28,6 +28,27 @@ export const metadata: Metadata = {
     type: "website",
   },
 };
+
+const ONS_SIC_2026 =
+  "https://www.ons.gov.uk/methodology/classificationsandstandards/ukstandardindustrialclassificationofeconomicactivities/uksic2026";
+const CH_SIC_POST =
+  "https://companieshouse.blog.gov.uk/2026/05/28/keeping-your-standard-industrial-classification-sic-code-accurate/";
+
+// People search "sic code 2026" and reach this page, which said nothing about it.
+const SIC_2026: [string, string][] = [
+  [
+    "What is SIC 2026?",
+    "SIC 2026 is the new version of the UK's industry codes. The Office for National Statistics (ONS) published it in April 2026 to replace SIC 2007.",
+  ],
+  [
+    "Do companies use SIC 2026 codes yet?",
+    "Not on the Companies House register, as far as we can find. In June 2026 Companies House said a future set of codes was still being discussed with ONS and would need a change in the law. The codes on this page are SIC 2007.",
+  ],
+  [
+    "How do I convert a SIC 2007 code to SIC 2026?",
+    "ONS publishes free tables that match the codes in both directions. They are linked from its SIC 2026 page.",
+  ],
+];
 
 // Group the curated codes by sector for a scannable index.
 function grouped(): { sector: string; codes: { code: string; category: string }[] }[] {
@@ -94,12 +115,29 @@ export default function SicIndexPage() {
           </div>
         ))}
 
+        <section className="faq" id="sic-2026" style={{ marginTop: 32 }}>
+          <h2 className="section__title">SIC 2007 and SIC 2026</h2>
+          <div className="faq-grid">
+            {SIC_2026.map(([q, a]) => (
+              <div className="faq-item" key={q}>
+                <h3 className="faq-item__q">{q}</h3>
+                <p className="faq-item__a">{a}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mkt__note">
+            Checked 22 December 2026 against the <a href={ONS_SIC_2026}>ONS SIC 2026 page</a> and the{" "}
+            <a href={CH_SIC_POST}>Companies House blog</a>.
+          </p>
+        </section>
+
         <RelatedGuides guides={guidesForSic()} title="Understand the register" />
 
         <PublicCta
           title="Find companies by SIC code"
-          sub="Create a free account to filter UK companies by SIC code, location and incorporation date — and export the list."
+          sub="Type a SIC code and a town to see the companies registered under it. Free to search, no account needed."
           ctaLabel="Search by SIC code"
+          ctaHref="/search"
         />
       </div>
     </PublicShell>

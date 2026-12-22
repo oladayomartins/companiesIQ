@@ -29,7 +29,7 @@ const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
 });
 
-const DEFAULT_TITLE = "CompaniesIQ — UK company intelligence platform";
+const DEFAULT_TITLE = "CompaniesIQ — Find New UK Companies to Sell To";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -41,6 +41,7 @@ export const metadata: Metadata = {
   keywords: SITE_KEYWORDS,
   applicationName: SITE_NAME,
   alternates: { canonical: "/" },
+  robots: { index: true, follow: true, "max-image-preview": "large" },
   icons: { icon: "/logo/ciq-mark.svg" },
   openGraph: {
     title: DEFAULT_TITLE,

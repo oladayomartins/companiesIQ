@@ -39,9 +39,9 @@ export async function generateMetadata({ params }: { params: Promise<{ city: str
   const { city } = await params;
   const c = cityForSlug(city);
   if (!c) return { title: "City" };
-  const desc = `Companies registered in ${placeLabel(c)}. Browse newly incorporated ${c.name} businesses with live data from Companies House, plus regional economic context.`;
+  const desc = `Companies registered in ${placeLabel(c)}. See the newest ones and what they do, live from Companies House.`;
   return {
-    title: `Companies in ${c.name}`,
+    title: `Companies in ${c.name}: New Registrations`,
     description: desc,
     alternates: { canonical: `/city/${city}` },
     openGraph: { title: `Companies in ${c.name}`, description: desc, url: `${SITE_URL}/city/${city}`, type: "website" },

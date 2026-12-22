@@ -19,10 +19,11 @@ export const revalidate = 3600;
 const PATH = "/business-leads";
 
 export const metadata: Metadata = {
-  // ~60 chars incl. brand; matches "business leads", "uk business leads", "b2b leads".
-  title: { absolute: "UK Business Leads: Free B2B Prospect Lists · CompaniesIQ" },
+  // "from New Companies" says these are leads you build yourself. The old title
+  // also drew people looking to hire a lead generation agency.
+  title: { absolute: "UK Business Leads from New Companies · CompaniesIQ" },
   description:
-    "Build UK business leads from the live Companies House register: pick an industry and town, see every new and active company, and export a B2B prospect list. Free to search.",
+    "Build your own list of UK business leads: pick a trade and town and see new and active companies, live from Companies House. Free to search, no agency needed.",
   alternates: { canonical: PATH },
   openGraph: {
     title: "CompaniesIQ — UK business leads & B2B prospect lists",
@@ -116,7 +117,7 @@ export default async function BusinessLeadsPage() {
       <section className="pricing-hero">
         <RegisterField />
         <span className="eyebrow">UK business leads</span>
-        <h1 className="pricing-hero__title">Fresh B2B leads, straight from the register.</h1>
+        <h1 className="pricing-hero__title">UK business leads from newly registered companies</h1>
         <p className="pricing-hero__sub">
           Every week thousands of new UK companies incorporate. Filter them by industry, location, size and age, enrich
           the list, and export a targeted set of prospects — reaching businesses that fit your offer before your

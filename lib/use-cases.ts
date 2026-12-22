@@ -176,10 +176,10 @@ export const USE_CASES: UseCase[] = [
     cardTitle: "Marketing, web & SEO agencies",
     cardBody: "Find new businesses that need a website, branding and marketing, within a day of forming.",
     cardIcon: "trendUp",
-    metaTitle: "Agency Leads — new UK businesses that need marketing, web & SEO",
+    metaTitle: "Find Clients for Your Agency: New UK Businesses to Pitch",
     metaDescription:
-      "Find newly registered UK businesses that need a website, branding, marketing and SEO. Filter new formations by sector and location and export a targeted agency prospect list. Free to start.",
-    h1: "Find new businesses before they build their website.",
+      "For agency owners who need new clients: see UK businesses registered this week, filter by trade and town, and pitch before they pick an agency. Free to search.",
+    h1: "Find new clients for your agency before they build a website.",
     intro:
       "A company that incorporated this week needs a name, a brand, a website and a way to be found — and hasn't chosen an agency yet. Filter the newest UK businesses by sector and location and pitch while the decisions are still open.",
     jobTitle: "The first weeks are when the work gets commissioned",
