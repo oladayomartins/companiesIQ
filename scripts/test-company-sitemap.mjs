@@ -14,6 +14,7 @@ function db(total, { failAt = Infinity, failCount = false, repeat = false } = {}
     const q = {
       select: (_c, o) => ((head = !!o?.head), q),
       not: (...a) => (calls.push(["not", ...a]), q),
+      or: (...a) => (calls.push(["or", ...a]), q),
       order: () => q,
       range: (a, b) => ((range = [a, b]), q),
       then: (ok, bad) => Promise.resolve().then(() => {
@@ -40,8 +41,11 @@ test("the whole first stage is listed, and no more", async () => {
   assert.equal(rows.length, m.COMPANY_SITEMAP_LIMIT);
   assert.equal(new Set(rows.map((r) => r.number)).size, rows.length);
   assert.ok(calls.filter((c) => c[0] === "read").every(([, a, b]) => b - a < CAP), "never asks for more than one read can return");
-  assert.deepEqual(calls[0], ["not", "fin_period_end", "is", null]);
   assert.equal(await m.companyChunks(), 1);
+  // Every query, the count included, asks only for companies with a figure to show.
+  const ors = calls.filter((c) => c[0] === "or");
+  assert.equal(ors.length, calls.filter((c) => c[0] === "read").length + 1);
+  for (const [, f] of ors) assert.equal(f, "fin_turnover.not.is.null,fin_net_assets.not.is.null,fin_cash.not.is.null,fin_employees.not.is.null");
 });
 
 test("a small table stops at its end, and a company is listed once", async () => {

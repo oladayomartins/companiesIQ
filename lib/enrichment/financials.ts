@@ -12,6 +12,7 @@
 // ix:nonFraction facts + context period dates; Phase 2 can harden it.
 import "server-only";
 import { getAccountsFilings, type AccountsFiling } from "@/lib/companies-house";
+import { latestAccounts, madeUpDate } from "./accounts-filing";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { CompanyFinancials } from "./financials-types";
 import { parseIxbrlConcepts } from "./ixbrl-parse";
@@ -234,14 +235,14 @@ async function fetchLiveFinancials(number: string): Promise<LiveCheck> {
   } catch {
     return temporary(notAssessed(number));
   }
-  const acc = filings.find((f) => (f.category === "accounts" || (f.type || "").startsWith("AA")) && f.links?.document_metadata);
+  const acc = latestAccounts(filings);
   if (!acc?.links?.document_metadata) return genuine(notAssessed(number));
 
   const base: CompanyFinancials = {
     ...notAssessed(number),
     accountsType: accountsTypeOf(acc.description),
     filedOn: acc.date ?? null,
-    periodEnd: acc.description_values?.made_up_date ?? null,
+    periodEnd: madeUpDate(acc),
   };
   if (base.accountsType === "dormant") return genuine({ ...base, assessed: true }); // dormant → no figures, but assessed
 

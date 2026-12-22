@@ -100,6 +100,27 @@ const cachedOnce = async (expect) => {
 
 test("parsed figures are cached", () => cachedOnce([true, "micro-entity", 12345, "2025-12-31"]));
 
+const NOTICE = { type: "AA01", description: "change-account-reference-date-company-current-extended", description_values: { made_up_date: "2099-06-30" } };
+const PARENT = { type: "PARENT_ACC", description: "legacy", description_values: {} };
+
+test("a year-end notice or the parent's accounts above the real ones are skipped", async () => {
+  list = () => Response.json({ items: [filing(NOTICE), filing(PARENT), filing()] });
+  await cachedOnce([true, "micro-entity", 12345, "2025-12-31"]);
+});
+
+test("a company with only a year-end notice has no accounts, and no date", async () => {
+  list = () => Response.json({ items: [filing(NOTICE)] });
+  await cachedOnce([false, null, null, null]);
+});
+
+test("amended accounts count; an impossible future date does not", async () => {
+  list = () => Response.json({ items: [filing({ type: "AAMD", description: "accounts-amended-with-accounts-type-full" })] });
+  await cachedOnce([true, "full", 12345, "2025-12-31"]);
+  list = () => Response.json({ items: [filing({ description: "accounts-with-made-up-date", description_values: { made_up_date: "2075-12-31" } })] });
+  content = status(404);
+  await cachedOnce([false, "accounts", null, null]);
+});
+
 test("no accounts filed is cached", async () => {
   list = () => Response.json({ items: [] });
   await cachedOnce([false, null, null, null]);

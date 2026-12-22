@@ -182,3 +182,22 @@ test("someone who opted out stays hidden, whether the number comes from Google o
   t.contact_suppressions = [{ value: "+441614960000" }];
   assert.equal((await live(t)).c.phones.length, 0);
 });
+
+test("a refused Google lookup is written to the log, without the key", async () => {
+  const logged = [];
+  const realError = console.error;
+  const { GOOGLE_PLACES_API_KEY: before } = process.env;
+  process.env.GOOGLE_PLACES_API_KEY = "secret-key";
+  console.error = (...a) => logged.push(a.join(" "));
+  globalThis.fetch = async () => new Response('{"error":{"status":"PERMISSION_DENIED"}}', { status: 403 });
+  try {
+    await assert.rejects(lookupPlace({ name: "Acme Ltd" }), /Places API 403/);
+  } finally {
+    console.error = realError;
+    if (before === undefined) delete process.env.GOOGLE_PLACES_API_KEY;
+    else process.env.GOOGLE_PLACES_API_KEY = before;
+  }
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /^\[places\] Places API 403: .*PERMISSION_DENIED/);
+  assert.doesNotMatch(logged[0], /secret-key/);
+});

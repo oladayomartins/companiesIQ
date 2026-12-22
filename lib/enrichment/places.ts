@@ -158,10 +158,7 @@ export async function lookupPlace(input: { name: string; locality?: string; post
     cache: "no-store",
   });
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Places API ${res.status}: ${text.slice(0, 400)}`);
-  }
+  if (!res.ok) throw await refused(res);
 
   const data = (await res.json()) as { places?: RawPlace[] };
   return assess(data.places ?? [], input.name, query);
@@ -181,8 +178,18 @@ export async function lookupPlaceById(placeId: string, name: string): Promise<Pl
     cache: "no-store",
   });
   if (res.status === 400 || res.status === 404) return null;
-  if (!res.ok) throw new Error(`Places API ${res.status}: ${(await res.text()).slice(0, 400)}`);
+  if (!res.ok) throw await refused(res);
   return assess([(await res.json()) as RawPlace], name, placeId);
+}
+
+/**
+ * Pages carry on without Google's details when a lookup fails, so the log is the
+ * only sign of a dead key or a used-up daily limit (429).
+ */
+async function refused(res: Response): Promise<Error> {
+  const message = `Places API ${res.status}: ${(await res.text()).replace(/\s+/g, " ").slice(0, 400)}`;
+  console.error(`[places] ${message}`);
+  return new Error(message);
 }
 
 /** Score what Google returned against the company's name, and trust only a close match. */
