@@ -8,7 +8,7 @@ import { Card, CardHeader, CardBody, Stat, Badge, Icon, CompanyAvatar } from "@/
 import { FactualTags } from "@/components/app/Tags";
 import { REGION_STATS } from "@/lib/ons";
 import { getRegionLive } from "@/lib/nomis";
-import { explore, type EnrichedResult } from "@/lib/data";
+import { explore } from "@/lib/data";
 import { isoDaysAgo } from "@/lib/companies-house";
 import { fmtNumber, fmtDate } from "@/lib/format";
 import { slugify } from "@/lib/slug";
@@ -17,6 +17,7 @@ import { PublicShell, PublicCta } from "@/components/public/PublicShell";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { guidesForPlace } from "@/lib/guides";
 import { Breadcrumbs, DatasetLd } from "@/components/public/Breadcrumbs";
+import { NOT_LOADED, readOrRetry } from "@/lib/page-retry";
 import { SITE_URL } from "@/lib/site";
 import { CITIES } from "@/lib/cities";
 import { regionInSentence } from "@/lib/geography";
@@ -54,13 +55,11 @@ export default async function MarketPage({ params }: { params: Promise<{ region:
   const stat = statForSlug(slug);
   if (!stat) notFound();
 
-  const [live, recentRes] = await Promise.all([
+  const [live, read] = await Promise.all([
     getRegionLive(stat.region).catch(() => null),
-    explore({ region: stat.region, incorporatedFrom: isoDaysAgo(90), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 })
-      .then((r) => r.results.slice(0, 8))
-      .catch(() => [] as EnrichedResult[]),
+    readOrRetry(explore({ region: stat.region, incorporatedFrom: isoDaysAgo(90), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 }).then((r) => r.results.slice(0, 8))),
   ]);
-  const recent = recentRes;
+  const recent = read ?? [];
   const pop = live?.population ?? stat.population;
   const emp = live?.employmentRate ?? stat.employmentRate;
   const pay = live?.medianWeeklyPay ?? stat.medianWeeklyPay;
@@ -174,7 +173,7 @@ export default async function MarketPage({ params }: { params: Promise<{ region:
                     ))
                   ) : (
                     <tr className="empty-row">
-                      <td colSpan={4}>No recent companies in the sample window for this region.</td>
+                      <td colSpan={4}>{read ? "No recent companies in the sample window for this region." : NOT_LOADED}</td>
                     </tr>
                   )}
                 </tbody>
