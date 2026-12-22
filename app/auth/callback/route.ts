@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/safe-next";
 
 // Exchanges the magic-link / OAuth code for a session, then redirects into the
 // app. On any failure we send the user back to /sign-in with a reason so the UI
 // can explain what happened instead of silently showing an empty form.
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
-  const next = req.nextUrl.searchParams.get("next") || "/app";
+  const next = safeNext(req.nextUrl.searchParams.get("next"));
 
   // Supabase reports verify failures (expired/used link) in the URL *hash*
   // (#error=…), which never reaches the server — so a request with no code is

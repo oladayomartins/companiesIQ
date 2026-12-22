@@ -1,11 +1,13 @@
 // Loads the app's real TypeScript modules in plain Node, for unit tests.
 // Transpiles a file and everything it imports from the repo, and swaps any
 // module named in `stubs` for the object given. No bundler, no network.
-import { readFileSync, writeFileSync, mkdtempSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
+
+process.setMaxListeners(0); // one clean-up per load()
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OPTIONS = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX };
@@ -14,6 +16,9 @@ const resolveTs = (base) => [base, `${base}.ts`, `${base}.tsx`, join(base, "inde
 /** `stubs` keys are import names as written ("stripe") or repo paths ("lib/access"). */
 export async function load(entry, stubs = {}) {
   const out = mkdtempSync(join(tmpdir(), "ciq-test-"));
+  // Not before exit: a module can still import another one later. The link to
+  // node_modules is removed as a link, never followed.
+  process.on("exit", () => rmSync(out, { recursive: true, force: true }));
   symlinkSync(join(ROOT, "node_modules"), join(out, "node_modules"));
   const registry = (globalThis.__ciqStubs ??= new Map());
   const done = new Map();
