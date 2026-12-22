@@ -44,7 +44,7 @@ export interface UserSnapshot {
   name: string | null;
   signedUpAt: number;
   paid: boolean; // active/trialing paid subscription
-  comped: boolean; // admin/partner — never marketed to
+  comped: boolean; // admin, partner or on a paid team — never marketed to
   optOut: boolean;
   events: UserEvent[]; // newest first
   activity: number; // product actions (exports, watch adds, saved searches, lookups) in 30d

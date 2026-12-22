@@ -3,6 +3,7 @@
 //
 //   • Anonymous / free       → public preview only (the indexable profile).
 //   • Active subscription    → full intelligence + Pro tools.
+//   • Seat on a team         → the team's plan (lib/team.ts).
 //   • Admin / partner        → complimentary full access (no paid sub).
 //
 // Reads the `subscriptions` table via the service role; degrades gracefully to
@@ -13,8 +14,29 @@ import type { User } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { isAdmin, isAdminEmail, isPartner, isPartnerEmail } from "@/lib/admin";
 import { planById, type Plan, type PlanId } from "@/lib/subscription";
+import { teamSeat } from "@/lib/team";
+import { isPaidUp } from "@/lib/team-rules";
 
-const ACTIVE_STATUSES = new Set(["active", "trialing"]);
+type Db = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
+
+/**
+ * The plan someone is on: their own subscription, or a seat on their team's
+ * when that gives them more. Throws when a lookup fails, so each caller decides
+ * what "couldn't check" means.
+ */
+async function resolvePlan(db: Db, userId: string, { strict }: { strict: boolean }): Promise<string> {
+  const { data, error } = await db.from("subscriptions").select("plan,status").eq("user_id", userId).maybeSingle();
+  if (error) throw new Error("Could not check the account's plan.");
+  const own = data && isPaidUp(data.status) ? (data.plan as string) : "free";
+  if (planById(own as PlanId).caps.teammates) return own; // nothing a seat could add
+  try {
+    return (await teamSeat(db, userId))?.plan ?? own;
+  } catch (e) {
+    if (strict) throw e;
+    console.error("[access] team seat lookup failed", e instanceof Error ? e.message : e);
+    return own; // never take away what they pay for themselves
+  }
+}
 
 /**
  * The plan for a user id. Used where there is no User object — an API key
@@ -24,9 +46,7 @@ export async function getUserPlanById(userId: string): Promise<string> {
   const admin = getSupabaseAdmin();
   if (!admin) return "free";
   try {
-    const { data } = await admin.from("subscriptions").select("plan,status").eq("user_id", userId).maybeSingle();
-    if (data && data.plan !== "free" && ACTIVE_STATUSES.has(data.status)) return data.plan;
-    return "free";
+    return await resolvePlan(admin, userId, { strict: false });
   } catch {
     return "free";
   }
@@ -44,29 +64,20 @@ export async function getUserPlanById(userId: string): Promise<string> {
 export async function planForJob(userId: string): Promise<{ email: string | null; caps: Plan["caps"]; paid: boolean }> {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error("Supabase service role is not configured.");
-  const [{ data: auth, error: authError }, { data: sub, error: subError }] = await Promise.all([
+  const [{ data: auth, error: authError }, held] = await Promise.all([
     admin.auth.admin.getUserById(userId),
-    admin.from("subscriptions").select("plan,status").eq("user_id", userId).maybeSingle(),
+    resolvePlan(admin, userId, { strict: true }),
   ]);
-  if (authError || subError) throw new Error("Could not check the account's plan.");
+  if (authError) throw new Error("Could not check the account's plan.");
   const email = auth.user?.email ?? null;
   const comped = isAdminEmail(email) || isPartnerEmail(email);
-  const plan = comped ? "enterprise" : sub && ACTIVE_STATUSES.has(sub.status) ? sub.plan : "free";
+  const plan = comped ? "enterprise" : held;
   return { email, caps: planById(plan as PlanId).caps, paid: plan !== "free" };
 }
 
 /** The user's plan ("free" if none active). */
 export async function getUserPlan(user: User | null): Promise<string> {
-  if (!user) return "free";
-  const admin = getSupabaseAdmin();
-  if (!admin) return "free";
-  try {
-    const { data } = await admin.from("subscriptions").select("plan,status").eq("user_id", user.id).maybeSingle();
-    if (data && data.plan !== "free" && ACTIVE_STATUSES.has(data.status)) return data.plan;
-    return "free";
-  } catch {
-    return "free";
-  }
+  return user ? getUserPlanById(user.id) : "free";
 }
 
 /** True when the user has an active paid subscription (Pro features). */

@@ -12,6 +12,8 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { adminEmails, isAdminEmail, isPartnerEmail } from "@/lib/admin";
+import { planById, type PlanId } from "@/lib/subscription";
+import { seatedMembers } from "@/lib/team-rules";
 import { assess, TEMPLATE_LABELS, type Assessment, type UserSnapshot } from "@/lib/growth/playbook";
 import { renderDigest, renderEmail, sendEmail, type DigestLead } from "@/lib/growth/emails";
 
@@ -68,8 +70,8 @@ export async function loadAccounts(admin: Admin, now = Date.now()): Promise<Load
     // Before supabase/growth-attribution.sql runs, the columns don't exist.
     profiles = await all<Profile>((a, b) => admin.from("profiles").select(BASE).order("created_at").range(a, b));
   }
-  const subs = await all<{ user_id: string; plan: string; status: string }>((a, b) =>
-    admin.from("subscriptions").select("user_id,plan,status").range(a, b),
+  const subs = await all<{ user_id: string; plan: string; status: string; seats: number }>((a, b) =>
+    admin.from("subscriptions").select("user_id,plan,status,seats").range(a, b),
   );
   const events = await all<{ user_id: string; event: string; plan: string | null; billing: string | null; ref: string | null; meta: Record<string, unknown> | null; created_at: string }>((a, b) =>
     admin.from("growth_events").select("user_id,event,plan,billing,ref,meta,created_at").gte("created_at", since90).order("created_at", { ascending: false }).range(a, b),
@@ -86,6 +88,18 @@ export async function loadAccounts(admin: Admin, now = Date.now()): Promise<Load
   }
 
   const subBy = new Map(subs.map((s) => [s.user_id, s]));
+  // People whose team pays for them: customers already, so never sold to, and
+  // not counted as paying (their team's subscription is).
+  const teammates = await all<{ member_id: string; owner_id: string; joined_at: string }>((a, b) =>
+    admin.from("team_members").select("member_id,owner_id,joined_at").order("member_id").range(a, b),
+  );
+  const teams = new Map<string, typeof teammates>();
+  for (const t of teammates) (teams.get(t.owner_id) ?? teams.set(t.owner_id, []).get(t.owner_id)!).push(t);
+  const covered = new Set<string>();
+  for (const [ownerId, members] of teams) {
+    const sub = subBy.get(ownerId);
+    if (sub && PAID.has(sub.status) && planById(sub.plan as PlanId).caps.teammates) seatedMembers(members, sub.seats).forEach((id) => covered.add(id));
+  }
   const group = <T extends { user_id: string }>(rows: T[]) => {
     const m = new Map<string, T[]>();
     for (const r of rows) (m.get(r.user_id) ?? m.set(r.user_id, []).get(r.user_id)!).push(r);
@@ -107,7 +121,7 @@ export async function loadAccounts(admin: Admin, now = Date.now()): Promise<Load
       signedUpAt: Date.parse(p.created_at),
       plan: sub && PAID.has(sub.status) ? sub.plan : "free",
       paid: !!sub && sub.plan !== "free" && PAID.has(sub.status),
-      comped: isAdminEmail(email) || isPartnerEmail(email),
+      comped: isAdminEmail(email) || isPartnerEmail(email) || covered.has(p.id),
       optOut: !!p.marketing_opt_out,
       events: (evBy.get(p.id) ?? []).map((e) => ({ event: e.event, plan: e.plan, billing: e.billing, ref: e.ref, meta: e.meta, at: Date.parse(e.created_at) })),
       attribution: {

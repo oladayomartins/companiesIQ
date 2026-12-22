@@ -23,6 +23,11 @@ const LABELS: Record<string, string> = {
   "contact.reveal": "Revealed a director contact",
   "search.save": "Saved a search",
   "watch.add": "Watched a company",
+  "team.invite": "Invited a teammate",
+  "team.join": "Joined a team",
+  "team.leave": "Left a team",
+  "team.remove": "Removed a teammate",
+  "team.seats": "Changed team seats",
 };
 
 export function ActivityCard() {

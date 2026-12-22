@@ -31,6 +31,8 @@ export interface Plan {
     dailyMarkets: number;
     csvExport: boolean;
     api: boolean;
+    /** More people can be added to the subscription, one paid seat each. */
+    teammates: boolean;
     /** Verified contact discovery — distinct companies looked up per calendar
      *  month. 0 = not included, -1 = unlimited. Each lookup crawls the
      *  company's own website, so it is metered rather than unbounded. */
@@ -59,7 +61,7 @@ export const PLANS: Plan[] = [
       "Sector, market and city data",
       "Weekly new-company email alerts",
     ],
-    caps: { fullReport: false, historicalData: false, watchlists: 0, alerts: false, savedSearches: false, dailyMarkets: 0, csvExport: false, api: false, contactLookups: 0, directorLookups: 0 },
+    caps: { fullReport: false, historicalData: false, watchlists: 0, alerts: false, savedSearches: false, dailyMarkets: 0, csvExport: false, api: false, teammates: false, contactLookups: 0, directorLookups: 0 },
   },
   {
     id: "analyst",
@@ -81,7 +83,7 @@ export const PLANS: Plan[] = [
       "CSV export",
       "Email support",
     ],
-    caps: { fullReport: true, historicalData: true, watchlists: 1, alerts: false, savedSearches: true, dailyMarkets: 10, csvExport: true, api: false, contactLookups: 250, directorLookups: 0 },
+    caps: { fullReport: true, historicalData: true, watchlists: 1, alerts: false, savedSearches: true, dailyMarkets: 10, csvExport: true, api: false, teammates: false, contactLookups: 250, directorLookups: 0 },
   },
   {
     id: "team",
@@ -95,6 +97,7 @@ export const PLANS: Plan[] = [
     cta: "Get Team",
     features: [
       "Everything in Analyst",
+      "Add teammates · each with their own sign-in and allowances",
       "Daily emails of new companies · 50 saved markets",
       "Watchlist with no company limit",
       "Daily new-company alerts by email, Slack or webhook",
@@ -102,7 +105,7 @@ export const PLANS: Plan[] = [
       "API access · 10k calls/mo",
       "Priority support",
     ],
-    caps: { fullReport: true, historicalData: true, watchlists: -1, alerts: true, savedSearches: true, dailyMarkets: 50, csvExport: true, api: true, contactLookups: 2500, directorLookups: -1 },
+    caps: { fullReport: true, historicalData: true, watchlists: -1, alerts: true, savedSearches: true, dailyMarkets: 50, csvExport: true, api: true, teammates: true, contactLookups: 2500, directorLookups: -1 },
   },
   {
     id: "enterprise",
@@ -118,7 +121,7 @@ export const PLANS: Plan[] = [
       "API access · 250k calls/mo",
       "Account audit log",
     ],
-    caps: { fullReport: true, historicalData: true, watchlists: -1, alerts: true, savedSearches: true, dailyMarkets: 50, csvExport: true, api: true, contactLookups: -1, directorLookups: -1 },
+    caps: { fullReport: true, historicalData: true, watchlists: -1, alerts: true, savedSearches: true, dailyMarkets: 50, csvExport: true, api: true, teammates: true, contactLookups: -1, directorLookups: -1 },
   },
 ];
 

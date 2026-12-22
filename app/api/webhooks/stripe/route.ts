@@ -72,6 +72,7 @@ async function handleEvent(stripe: Stripe, event: Stripe.Event): Promise<NextRes
         user_id: userId,
         plan,
         status,
+        seats: sub.items.data[0]?.quantity ?? 1,
         stripe_customer_id: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
         stripe_subscription_id: sub.id,
         current_period_end: periodEndIso(sub),
@@ -91,11 +92,13 @@ async function handleEvent(stripe: Stripe, event: Stripe.Event): Promise<NextRes
       const subId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id ?? null;
       let status = "active";
       let periodEnd: string | null = null;
+      let seats: number | undefined;
       if (subId) {
         try {
           const sub = await stripe.subscriptions.retrieve(subId);
           status = sub.status;
           periodEnd = periodEndIso(sub);
+          seats = sub.items.data[0]?.quantity ?? 1;
         } catch {
           /* keep defaults */
         }
@@ -105,6 +108,7 @@ async function handleEvent(stripe: Stripe, event: Stripe.Event): Promise<NextRes
           user_id: userId,
           plan,
           status,
+          ...(seats ? { seats } : {}),
           stripe_customer_id: customerId,
           stripe_subscription_id: subId,
           current_period_end: periodEnd,
