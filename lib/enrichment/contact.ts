@@ -71,6 +71,8 @@ export interface DiscoverInput {
   /** The phone the Google Business Profile declares. */
   placesPhone?: string | null;
   placesSource?: string | null;
+  /** How closely Google's name matches the company's: 1 = the same name. */
+  placesScore?: number | null;
   force?: boolean;
 }
 
@@ -109,8 +111,6 @@ async function discoverContacts(input: DiscoverInput): Promise<CompanyContacts> 
     placesWebsite: input.placesWebsite,
   }).catch(() => null);
 
-  // Places already gives us a phone for GBP-listed businesses. That stands on
-  // its own even when no website can be verified.
   const emails = new Map<string, Observation>();
   const phones = new Map<string, Observation>();
   const placesPhone = normalizePhone(input.placesPhone);
@@ -119,6 +119,10 @@ async function discoverContacts(input: DiscoverInput): Promise<CompanyContacts> 
   }
 
   const site = discovery?.site ?? null;
+
+  // With no verified website, the name is the only thing tying Google's phone to
+  // this company, so a similar name isn't enough: it is often another business.
+  if (!site && input.placesScore !== 1) phones.clear();
 
   if (!site) {
     if (discovery?.rejected) {

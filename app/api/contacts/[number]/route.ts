@@ -61,6 +61,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ number:
       placesWebsite: places?.websiteUrl ?? null,
       placesPhone: places?.phone ?? null,
       placesSource: places?.placesSource ?? null,
+      placesScore: places?.matchScore ?? null,
     });
 
     // Only a lookup that actually ran costs a unit. A cache hit inside the TTL
