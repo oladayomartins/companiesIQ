@@ -121,6 +121,8 @@ a.feat:hover { border-color: var(--data-soft); }
 .field-pause { position: absolute; z-index: 1; right: 20px; bottom: 20px; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--outline); border-radius: 50%; background: rgba(255, 255, 255, 0.72); color: var(--accent-hover); cursor: pointer; }
 .field-pause:hover { background: #FFFFFF; }
 .field-pause:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+/* Inner pages hold a still picture on a phone. */
+@media (max-width: 719.98px) { .pricing-hero .field-pause { display: none; } }
 @media (prefers-reduced-motion: reduce) { .field-pause { display: none; } .field { transition: none; } }
 
 /* On the wash the second button needs a surface and an edge of its own. */
