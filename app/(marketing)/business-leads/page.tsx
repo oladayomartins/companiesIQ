@@ -121,7 +121,7 @@ export default async function BusinessLeadsPage() {
           the list, and export a targeted set of prospects — reaching businesses that fit your offer before your
           competitors find them.
         </p>
-        <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="hero-facts">
           {kpis ? (
             <Badge tone="pos" dot>
               {fmtNumber(kpis.incorporations)} new companies in 30 days
@@ -138,7 +138,7 @@ export default async function BusinessLeadsPage() {
           <Badge tone="neutral">Filter by sector &amp; location</Badge>
           <Badge tone="neutral">Export to CSV</Badge>
         </div>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 26 }}>
+        <div className="hero__actions">
           <Button href="#build" variant="primary" size="lg" iconRight="arrowRight">
             Build a lead list — free
           </Button>
@@ -266,7 +266,7 @@ export default async function BusinessLeadsPage() {
           <span className="eyebrow">Free weekly email</span>
           <h2 className="section__title">Get new business leads in your inbox every week.</h2>
         </div>
-        <div className="fa-card" style={{ maxWidth: 560, margin: "0 auto" }}>
+        <div className="fa-card" style={{ maxWidth: 560 }}>
           <FreeAlertForm source="business-leads" />
         </div>
       </section>

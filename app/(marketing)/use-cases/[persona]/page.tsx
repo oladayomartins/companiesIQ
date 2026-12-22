@@ -91,7 +91,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
         <span className="eyebrow">{uc.forLabel}</span>
         <h1 className="pricing-hero__title">{uc.h1}</h1>
         <p className="pricing-hero__sub">{uc.intro}</p>
-        <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="hero-facts">
           {kpis ? (
             <Badge tone="pos" dot>
               {fmtNumber(kpis.incorporations)} new companies in 30 days
@@ -103,7 +103,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
           <Badge tone="neutral">Filter by sector &amp; location</Badge>
           <Badge tone="neutral">Export to CSV</Badge>
         </div>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 26 }}>
+        <div className="hero__actions">
           <Button href={primaryHref} variant="primary" size="lg" iconRight="arrowRight">
             {uc.ctaLabel}
           </Button>
@@ -118,7 +118,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
           <span className="eyebrow">The job</span>
           <h2 className="section__title">{uc.jobTitle}</h2>
         </div>
-        <div className="prose" style={{ paddingTop: 0 }}>
+        <div className="prose">
           <p>{uc.job}</p>
         </div>
       </section>
@@ -244,7 +244,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
           <span className="eyebrow">Free weekly email</span>
           <h2 className="section__title">New businesses in your trades, every week.</h2>
         </div>
-        <div className="fa-card" style={{ maxWidth: 560, margin: "0 auto" }}>
+        <div className="fa-card" style={{ maxWidth: 560 }}>
           <FreeAlertForm sector={uc.builderSector ?? ""} source={`use-case:${uc.slug}`} />
         </div>
       </section>
@@ -265,7 +265,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
       </section>
 
       <section className="section">
-        <div className="prose" style={{ textAlign: "center" }}>
+        <div className="prose">
           <p style={{ fontSize: "var(--text-ui)" }}>
             Explore more <Link href="/use-cases">use cases</Link>, or see the{" "}
             <Link href="/business-leads">business leads</Link> and{" "}

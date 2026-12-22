@@ -62,7 +62,7 @@ const COLS: [string, [string, string][]][] = [
 
 export function SiteFooter() {
   return (
-    <footer className="site-foot">
+    <footer className="site-foot ciq-dark">
       <div className="site-foot__inner">
         <div className="site-foot__brand">
           <div className="site-logo">
@@ -72,13 +72,13 @@ export function SiteFooter() {
               Companies<span className="site-logo__iq">IQ</span>
             </span>
           </div>
-          <p className="site-foot__tag">The UK company intelligence platform — newly registered companies, market trends and new-company alerts from Companies House data.</p>
-          <p className="site-foot__src mono">Data © Crown copyright, Companies House. Reused under the Open Government Licence.</p>
+          <p className="site-foot__tag">New UK companies, scored for what you sell and sent to your inbox.</p>
+          <p className="site-foot__src">Data © Crown copyright, Companies House. Reused under the Open Government Licence.</p>
         </div>
         <div className="site-foot__cols">
           {COLS.map(([h, items]) => (
             <div className="foot-col" key={h}>
-              <div className="foot-col__h mono">{h}</div>
+              <div className="foot-col__h">{h}</div>
               {items.map(([label, href]) => (
                 <Link className="foot-col__link" key={label} href={href}>
                   {label}
@@ -89,8 +89,8 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="site-foot__bar">
-        <span className="mono">© 2026 CompaniesIQ Ltd · Company no. 14820317</span>
-        <span className="mono">London, United Kingdom</span>
+        <span>© 2026 CompaniesIQ Ltd · Company no. 14820317</span>
+        <span>London, United Kingdom</span>
       </div>
     </footer>
   );

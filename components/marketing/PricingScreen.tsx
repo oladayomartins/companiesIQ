@@ -22,7 +22,7 @@ function PricingTier({ tier, annual, onChoose, busy }: { tier: Plan; annual: boo
           : "billed annually"
         : "billed monthly";
   return (
-    <Card className={"tier" + (tier.popular ? " tier--popular" : "")} variant={tier.popular ? "raised" : "default"}>
+    <Card className={"tier" + (tier.popular ? " tier--popular ciq-dark" : "")} variant={tier.popular ? "raised" : "default"}>
       <div className="tier__inner">
         {/* Rendered on every card, badge or not: when only the popular card
             carried it, that column's name, price and CTA sat 38px lower than
@@ -36,11 +36,11 @@ function PricingTier({ tier, annual, onChoose, busy }: { tier: Plan; annual: boo
           ) : (
             <>
               <span className="tier__amt">£{annual ? tier.annual : tier.monthly}</span>
-              {free ? null : <span className="tier__per mono">/user/mo</span>}
+              {free ? null : <span className="tier__per">/user/mo</span>}
             </>
           )}
         </div>
-        <div className="tier__billed mono">{billed}</div>
+        <div className="tier__billed">{billed}</div>
         <Button variant={tier.ctaVariant} block iconRight={custom ? undefined : "arrowRight"} onClick={onChoose} disabled={busy}>
           {busy ? "One moment…" : tier.cta}
         </Button>
@@ -158,8 +158,8 @@ export function PricingScreen() {
     <main className="site" id="main-content" tabIndex={-1}>
       <section className="pricing-hero">
         <span className="eyebrow">Pricing</span>
-        <h1 className="pricing-hero__title">Plans that scale with the register.</h1>
-        <p className="pricing-hero__sub">Start free. Upgrade when you need to track companies, get signals and export at scale.</p>
+        <h1 className="pricing-hero__title">Free to search. Paid when it brings you work.</h1>
+        <p className="pricing-hero__sub">Search every UK company for nothing. Upgrade to get new matches every morning, contact details and exports.</p>
         <BillingToggle annual={annual} onChange={setAnnual} />
       </section>
 
@@ -169,7 +169,7 @@ export function PricingScreen() {
         ))}
       </section>
       {error ? (
-        <p className="pricing-error" role="alert" style={{ textAlign: "center", color: "var(--neg)", marginTop: 16 }}>
+        <p className="pricing-error" role="alert" >
           {error}
         </p>
       ) : null}

@@ -68,7 +68,7 @@ export default function AlternativesIndexPage() {
           CompaniesIQ does best: finding newly registered companies, reading the market around them, and monitoring
           change on the live register.
         </p>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 22 }}>
+        <div className="hero__actions">
           <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
             Start free
           </Button>

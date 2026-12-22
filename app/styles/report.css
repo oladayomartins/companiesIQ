@@ -199,7 +199,7 @@
 .blog-tile { display: flex; flex-direction: column; background: var(--surface-card); border: 1px solid var(--border-hair); border-radius: var(--radius-lg); overflow: hidden; text-decoration: none; transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .blog-tile:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border-hair)); transform: translateY(-2px); }
 .blog-tile__cover { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: var(--surface-sunken); border-bottom: 1px solid var(--border-hair); }
-.blog-tile__cover--ph { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--surface-card)), var(--surface-sunken)); }
+.blog-tile__cover--ph { display: flex; align-items: center; justify-content: center; background: var(--surface-sunken); }
 .blog-tile__cover--ph img { width: 44px; height: 44px; opacity: 0.75; }
 .blog-tile__body { padding: 15px 17px 17px; display: flex; flex-direction: column; flex: 1; }
 .blog-tile__title { font-family: var(--font-grotesk); font-weight: 800; font-size: var(--text-prose); line-height: 1.28; letter-spacing: -0.02em; color: var(--text-strong); margin: 0; }
@@ -255,7 +255,7 @@
 @media (max-width: 980px) { .city-cols { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .city-cols { grid-template-columns: 1fr; } }
 
-.public-cta { margin-top: 40px; padding: 32px; border: 1px solid var(--border-hair); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--accent) 7%, transparent); text-align: center; }
+.public-cta { margin-top: 40px; padding: 32px; border: 1px solid var(--border-hair); border-radius: var(--radius-lg); background: var(--surface-sunken); text-align: center; }
 .public-cta__title { font-family: var(--font-grotesk); font-weight: 800; font-size: var(--text-xl); letter-spacing: -0.02em; color: var(--text-strong); margin: 0 0 8px; }
 .public-cta__sub { color: var(--text-muted); max-width: 560px; margin: 0 auto 18px; line-height: 1.55; }
 .public-cta__row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }

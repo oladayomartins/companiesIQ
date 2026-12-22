@@ -151,7 +151,7 @@ export default async function CompaniesHouseAlternativePage() {
           official data and adds what you actually need: search all {kpis ? fmtNumber(kpis.active) : "5.5M"} companies at
           once, filter by sector and location, track new formations, get change alerts and export the results.
         </p>
-        <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="hero-facts">
           <Badge tone="pos" dot>
             {kpis ? `${fmtNumber(kpis.active)} live companies` : "5.5M live companies"}
           </Badge>
@@ -159,7 +159,7 @@ export default async function CompaniesHouseAlternativePage() {
           <Badge tone="neutral">Same live register data</Badge>
           <Badge tone="neutral">Search · Monitor · Export</Badge>
         </div>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 26 }}>
+        <div className="hero__actions">
           <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
             Try CompaniesIQ free
           </Button>
@@ -212,7 +212,7 @@ export default async function CompaniesHouseAlternativePage() {
             </tbody>
           </table>
         </div>
-        <p className="prose" style={{ paddingTop: 18, fontSize: "var(--text-sm)", textAlign: "center" }}>
+        <p className="fineprint">
           Both use the same official Companies House register. CompaniesIQ reuses it under the Open Government Licence and
           adds the working layer on top.
         </p>

@@ -63,7 +63,7 @@ export default function UseCasesIndexPage() {
           The same live UK company data solves a different problem for every profession. Find newly registered companies,
           build targeted prospect lists, and act on new-formation signals — here&apos;s how each team does it.
         </p>
-        <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 22 }}>
+        <div className="hero__actions">
           <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
             Start free
           </Button>

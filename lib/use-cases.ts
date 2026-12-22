@@ -119,7 +119,7 @@ export const USE_CASES: UseCase[] = [
     persona: "Recruiters",
     forLabel: "For recruiters",
     cardTitle: "Recruitment agencies",
-    cardBody: "Spot newly formed and fast-growing employers the moment they're about to hire — before the vacancy is even posted.",
+    cardBody: "Find newly formed companies in the sectors you staff, before other agencies reach them.",
     cardIcon: "users",
     metaTitle: "Recruitment Agency Leads — new & growing UK companies about to hire",
     metaDescription:

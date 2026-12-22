@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Button } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterFigures } from "@/components/marketing/Register";
+import { getRegisterSnapshot } from "@/lib/register-snapshot";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE_URL, SITE_NAME, BRAND_VARIANTS } from "@/lib/site";
 
@@ -80,7 +82,10 @@ const FAQ_SCHEMA = {
   })),
 };
 
-export default function AboutPage() {
+export const revalidate = 3600;
+
+export default async function AboutPage() {
+  const snap = await getRegisterSnapshot();
   return (
     <main className="site" id="main-content" tabIndex={-1}>
       <JsonLd data={[ABOUT_PAGE, BREADCRUMB, FAQ_SCHEMA]} />
@@ -89,58 +94,87 @@ export default function AboutPage() {
         <span className="eyebrow">About</span>
         <h1 className="pricing-hero__title">Know every UK company.</h1>
         <p className="pricing-hero__sub">
-          CompaniesIQ turns the UK&apos;s public business register into market intelligence anyone can search, track and
-          trust — around 5.5 million live companies, one source of truth.
+          CompaniesIQ turns the UK&apos;s public business register into a working list of customers: who has just started
+          up, what they do, and whether they fit what you sell.
         </p>
       </section>
 
-      <section className="prose">
-        <h2>What we do</h2>
-        <p>
-          Every company in the UK files with Companies House, but that data is hard to use. We classify, enrich and
-          connect it with official economic statistics so founders, analysts and teams can understand a{" "}
-          <Link href="/product">company, a sector or a region</Link> in seconds — not hours. See exactly what the{" "}
-          <Link href="/product">product</Link> does and the <Link href="/data">data</Link> it&apos;s built on.
-        </p>
+      <div className="strip strip--ruled">
+        <RegisterFigures data={snap} />
+      </div>
 
-        <h2>Where the data comes from</h2>
-        <p>
-          Everything is real and sourced. We pull live from Companies House, the ONS and Nomis, and clearly label any
-          figure that comes from a published reference baseline. We never fabricate numbers. You can read exactly what
-          powers each figure on our <Link href="/sources">sources &amp; methodology</Link> page.
-        </p>
-
-        <h2>What we believe</h2>
-        <p>
-          Public data should be genuinely usable, not locked behind one-record-at-a-time lookups or opaque scoring. So
-          we show our working: every figure is dated and traceable, and anything we can&apos;t measure is marked
-          &ldquo;Not Assessed&rdquo; rather than guessed. The signals we surface are indicators to help you decide where
-          to look — not verdicts about any company or person.
-        </p>
-
-        <h2>Explore</h2>
-        <p>
-          Start with an <Link href="/industry">industry</Link>, a <Link href="/market">regional market</Link>, a{" "}
-          <Link href="/city">city</Link>, or an emerging <Link href="/signals">signal</Link> — or read the{" "}
-          <Link href="/blog">blog</Link>. See <Link href="/pricing">plans</Link> when you&apos;re ready for unlimited
-          intelligence.
-        </p>
-
-        <h2>Our name</h2>
-        <p>
-          We are <strong>CompaniesIQ</strong> — you may also see it written <strong>Companies IQ</strong> or found at{" "}
-          <span className="mono">companiesiq.co.uk</span>. Searching for any of those brings you to this site. We are
-          not affiliated with CompanyIQ (company-iq.co.uk), which is a separate business.
-        </p>
-
-        <h2>Who we are</h2>
-        <p>
-          CompaniesIQ Ltd is registered in England &amp; Wales (company no. 14820317), based in London. Building
-          something with us or want to talk? <Link href="/contact">Get in touch</Link>.
+      <section className="section">
+        <p className="say">
+          The UK publishes every company it has, for free.{" "}
+          <span>Almost nobody who sells to those companies can use it, because the register only answers one name at a time.</span>
         </p>
       </section>
 
-      <section className="faq" style={{ paddingTop: 0 }}>
+      <section className="story">
+        <div className="story__i">
+          <h2 className="story__h">What we do</h2>
+          <div className="story__b">
+            <p>
+              Every company in the UK files with Companies House. We classify those records, connect them with official
+              economic statistics and score each company for the trade you are in, so you can understand a{" "}
+              <Link href="/product">company, a sector or a region</Link> in seconds.
+            </p>
+            <p>
+              See what the <Link href="/product">product</Link> does and the <Link href="/data">data</Link> it is built on.
+            </p>
+          </div>
+        </div>
+        <div className="story__i">
+          <h2 className="story__h">Where the data comes from</h2>
+          <div className="story__b">
+            <p>
+              We pull live from Companies House, the ONS and Nomis, and label any figure that comes from a published
+              reference baseline. We never fabricate numbers. Our{" "}
+              <Link href="/sources">sources &amp; methodology</Link> page says what powers each figure.
+            </p>
+          </div>
+        </div>
+        <div className="story__i">
+          <h2 className="story__h">What we believe</h2>
+          <div className="story__b">
+            <p>
+              Public data should be usable by the public. So we show our working: figures are dated and traceable, and
+              anything we can&apos;t measure is marked &ldquo;Not Assessed&rdquo; rather than guessed.
+            </p>
+            <p>Our scores help you decide where to look. They are not verdicts on any company or person.</p>
+          </div>
+        </div>
+        <div className="story__i">
+          <h2 className="story__h">Who we are</h2>
+          <div className="story__b">
+            <p>
+              CompaniesIQ Ltd is registered in England &amp; Wales (company no. 14820317) and based in London. Investors,
+              partners and press can reach us on the <Link href="/contact">contact page</Link>.
+            </p>
+          </div>
+        </div>
+        <div className="story__i">
+          <h2 className="story__h">Our name</h2>
+          <div className="story__b">
+            <p>
+              We are <strong>CompaniesIQ</strong>. You may also see it written <strong>Companies IQ</strong> or found at
+              companiesiq.co.uk. We are not affiliated with CompanyIQ (company-iq.co.uk), which is a separate business.
+            </p>
+          </div>
+        </div>
+        <div className="story__i">
+          <h2 className="story__h">Look around</h2>
+          <div className="story__b">
+            <p>
+              Start with an <Link href="/industry">industry</Link>, a <Link href="/market">regional market</Link>, a{" "}
+              <Link href="/city">city</Link> or an emerging <Link href="/signals">signal</Link>, read the{" "}
+              <Link href="/blog">blog</Link>, or compare <Link href="/pricing">plans</Link>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="faq">
         <div className="section__head">
           <span className="eyebrow">FAQ</span>
           <h2 className="section__title">About CompaniesIQ.</h2>

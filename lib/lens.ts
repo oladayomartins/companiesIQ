@@ -669,6 +669,43 @@ const MODELS: Record<LensKey, { rows: Weighted[]; why: string }> = {
   },
 };
 
+/** What each scored signal means, in words a visitor who has never seen a report
+ *  can follow. Signals missing from this map are the ones no source feeds yet
+ *  (agent on record, VAT, litigation, claims): they are left out of every score,
+ *  so they are left out of anything that explains the score too. */
+const PLAIN_SIGNAL: Partial<Record<keyof Signals, string>> = {
+  marketGrowth: "How fast its market is growing",
+  registerStanding: "Active, with nothing overdue",
+  competitiveIntensity: "How few rivals are nearby",
+  companyMaturity: "How long it has existed",
+  tradingHistory: "Years of trading history",
+  digitalPresence: "Website, reviews and phone",
+  reachability: "How easily you can reach it",
+  companyActivity: "Recent filings",
+  charges: "Loans secured against it",
+  insolvency: "No insolvency on record",
+  filedAccounts: "Accounts on file",
+  filingTimeliness: "Files on time",
+  governance: "Owners properly disclosed",
+  tradeClass: "How clearly its trade is stated",
+  sectorRisk: "How low-risk its trade is",
+  premises: "An address on file",
+  assetDisclosure: "Assets shown in its accounts",
+  filingNeed: "A filing due soon, or overdue",
+  deadline: "Days to the next deadline",
+  ledgerComplexity: "Directors, owners and charges",
+};
+
+/** The model for a lens as shares of the score that is actually computed:
+ *  scoreLens divides by measured weight only, so these are rescaled the same way. */
+export function lensWeights(lens: LensKey): { label: string; share: number }[] {
+  const rows = MODELS[lens].rows.filter(([key]) => PLAIN_SIGNAL[key]);
+  const total = rows.reduce((n, [, w]) => n + w, 0);
+  return rows
+    .map(([key, w]) => ({ label: PLAIN_SIGNAL[key]!, share: Math.round((w / total) * 100) }))
+    .sort((a, b) => b.share - a.share);
+}
+
 // Verdict language differs per lens — a solicitor is not shopping for
 // "opportunity", and a broker is not shopping for a "lead".
 const VERDICTS: Record<LensKey, Record<Band, [string, string]>> = {

@@ -23,7 +23,7 @@ export default function SourcesPage() {
           working — the source, whether it&apos;s pulled live, and how it&apos;s calculated. If a number can&apos;t be
           traced to a Companies House filing, an ONS release, or a computation described below, we don&apos;t publish it.
         </p>
-        <div className="bill-toggle" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div className="hero-facts">
           <Badge tone="pos" dot>
             {LIVE_SOURCES.length} live sources
           </Badge>
@@ -103,7 +103,7 @@ export default function SourcesPage() {
         </div>
       </section>
 
-      <section className="section section--alt" style={{ paddingTop: 0 }}>
+      <section className="section section--alt">
         <div className="section__head">
           <span className="eyebrow">Show the working</span>
           <h2 className="section__title">How the figures are computed.</h2>

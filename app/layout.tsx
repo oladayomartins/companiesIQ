@@ -1,32 +1,25 @@
 import type { Metadata } from "next";
-import { Archivo, Newsreader, JetBrains_Mono } from "next/font/google";
+import { Archivo, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@/components/Analytics";
 import { JsonLd } from "@/components/JsonLd";
 import { Toaster } from "@/components/ui/Toaster";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_KEYWORDS, BRAND_VARIANTS, COMPANIES_HOUSE_PROFILE } from "@/lib/site";
 
-// Exactly the three families the design system calls for, self-hosted by
+// The two families the design system calls for, self-hosted by
 // next/font at build time. This replaces a render-blocking Google Fonts
 // stylesheet: there is no third-party request on the critical path, the files
 // are preloaded automatically, and next/font generates size-adjusted fallback
 // metrics so the swap cannot shift layout (CLS stays 0 while the webfont loads).
 //
-//   Archivo       UI, and every data-page heading
-//   Newsreader    editorial display only (marketing h1/h2)
+//   Archivo       UI and headings. The variable file, with its width axis:
+//                 marketing display type is set slightly expanded.
 //   JetBrains Mono  micro-labels, figures in tables, source lines
 const archivo = Archivo({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  axes: ["wdth"],
   display: "swap",
   variable: "--font-archivo",
-});
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
-  style: ["normal", "italic"],
-  display: "swap",
-  variable: "--font-newsreader",
 });
 const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
@@ -88,7 +81,7 @@ const SITE_SCHEMA = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${newsreader.variable} ${jetbrains.variable}`}>
+    <html lang="en" className={`${archivo.variable} ${jetbrains.variable}`}>
       <body>
         {children}
         <Toaster />

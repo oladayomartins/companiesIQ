@@ -8,6 +8,12 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
+const CONTACTS: [string, string, string][] = [
+  ["Sales and plans", "Choosing a plan, or buying for a larger team.", "sales@companiesiq.co.uk"],
+  ["Support", "Help with your account, billing or a company record.", "support@companiesiq.co.uk"],
+  ["Investors, partners and press", "Funding, data partnerships and anything else about the business.", "hello@companiesiq.co.uk"],
+];
+
 export default function ContactPage() {
   return (
     <main className="site" id="main-content" tabIndex={-1}>
@@ -17,31 +23,28 @@ export default function ContactPage() {
         <p className="pricing-hero__sub">Questions about the data, a plan, or a partnership? We&apos;d love to hear from you.</p>
       </section>
 
-      <section className="prose">
-        <h2>Email</h2>
-        <ul>
-          <li>
-            Sales &amp; plans — <a href="mailto:sales@companiesiq.co.uk">sales@companiesiq.co.uk</a>
-          </li>
-          <li>
-            Support — <a href="mailto:support@companiesiq.co.uk">support@companiesiq.co.uk</a>
-          </li>
-          <li>
-            Data &amp; partnerships — <a href="mailto:hello@companiesiq.co.uk">hello@companiesiq.co.uk</a>
-          </li>
-        </ul>
-
-        <h2>Already exploring?</h2>
-        <p>
-          You can browse <Link href="/industry">industries</Link>, <Link href="/market">markets</Link> and{" "}
-          <Link href="/city">cities</Link> for free, or <Link href="/sign-in">create a free account</Link> to read a
-          full company intelligence report.
-        </p>
-
-        <h2>Company</h2>
-        <p>
-          CompaniesIQ Ltd · Company no. 14820317 · London, United Kingdom.
-        </p>
+      <section className="story">
+        {CONTACTS.map(([who, what, email]) => (
+          <div className="story__i" key={who}>
+            <h2 className="story__h">{who}</h2>
+            <div className="story__b">
+              <p>{what}</p>
+              <p>
+                <a href={`mailto:${email}`}>{email}</a>
+              </p>
+            </div>
+          </div>
+        ))}
+        <div className="story__i">
+          <h2 className="story__h">Just looking?</h2>
+          <div className="story__b">
+            <p>
+              Browse <Link href="/industry">industries</Link>, <Link href="/market">markets</Link> and{" "}
+              <Link href="/city">cities</Link> free, or <Link href="/sign-in">create a free account</Link>.
+            </p>
+            <p>CompaniesIQ Ltd · Company no. 14820317 · London, United Kingdom.</p>
+          </div>
+        </div>
       </section>
 
       <SiteFooter />

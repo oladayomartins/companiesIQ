@@ -67,7 +67,7 @@ export function SiteHeader() {
         </nav>
         <div className="site-head__cta">
           {signedIn ? (
-            <Button href="/app" variant="primary" iconRight="arrowRight">
+            <Button href="/app" variant="inverse">
               Open app
             </Button>
           ) : (
@@ -75,7 +75,7 @@ export function SiteHeader() {
               <Link className="site-nav__link" href="/sign-in">
                 Sign in
               </Link>
-              <Button href="/app" variant="primary" iconRight="arrowRight">
+              <Button href="/app" variant="inverse">
                 Get started
               </Button>
             </>
@@ -112,7 +112,7 @@ export function SiteHeader() {
         </nav>
         <div className="site-menu__foot">
           {signedIn ? (
-            <Button href="/app" variant="primary" iconRight="arrowRight" block>
+            <Button href="/app" variant="inverse" block>
               Open app
             </Button>
           ) : (
@@ -120,7 +120,7 @@ export function SiteHeader() {
               <Button href="/sign-in" variant="secondary" block>
                 Sign in
               </Button>
-              <Button href="/app" variant="primary" iconRight="arrowRight" block>
+              <Button href="/app" variant="inverse" block>
                 Get started
               </Button>
             </>

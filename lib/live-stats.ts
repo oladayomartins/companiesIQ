@@ -104,7 +104,7 @@ export async function getIncorporationTrend(): Promise<{ month: string; value: n
 const DAY_MS = 86400000;
 
 /** The latest days are what "newest" means, so they may use the page reserve. */
-const URGENT_DAYS = 2;
+export const URGENT_DAYS = 2;
 
 /**
  * Incorporation trend that adapts its granularity to the selected window:

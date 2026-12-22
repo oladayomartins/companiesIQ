@@ -6,10 +6,10 @@ import { ImageResponse } from "next/og";
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_CONTENT_TYPE = "image/png";
 
-const PAPER = "#FAF6EF";
-const ACCENT = "#D9531F";
-const INK = "#1C1815";
-const MUTE = "#8a8178";
+const PAPER = "#FFFFFF";
+const ACCENT = "#C4471E";
+const INK = "#14110F";
+const MUTE = "#655C52";
 const SUB = "#5c544c";
 
 export function renderOg({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {
@@ -54,10 +54,10 @@ export function renderOg({ eyebrow, title, sub }: { eyebrow: string; title: stri
 
         {/* Title block */}
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          <div style={{ display: "flex", fontSize: 22, letterSpacing: 5, textTransform: "uppercase", color: MUTE }}>
+          <div style={{ display: "flex", fontSize: 28, fontWeight: 600, color: ACCENT }}>
             {eyebrow}
           </div>
-          <div style={{ display: "flex", fontSize: title.length > 38 ? 60 : 74, fontWeight: 800, color: INK, lineHeight: 1.05 }}>
+          <div style={{ display: "flex", fontSize: title.length > 38 ? 60 : 74, fontWeight: 800, color: INK, lineHeight: 1.02, letterSpacing: -2 }}>
             {title}
           </div>
           {sub ? <div style={{ display: "flex", fontSize: 32, color: SUB }}>{sub}</div> : null}
