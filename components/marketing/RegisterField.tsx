@@ -15,18 +15,19 @@ import { Icon } from "@/components/ds";
 
 export interface FieldRecord {
   title: string;
-  detail: string;
+  /** Each starts its own line on the card, and may run on to more. */
+  details: string[];
 }
 
 const TRADES: FieldRecord[] = [
-  { title: "Software development", detail: "SIC 62012 · Manchester" },
-  { title: "Electrical installation", detail: "SIC 43210 · Leeds" },
-  { title: "Licensed restaurants", detail: "SIC 56101 · Bristol" },
-  { title: "Accounting and auditing", detail: "SIC 69201 · London" },
-  { title: "House building", detail: "SIC 41202 · Glasgow" },
-  { title: "Employment agencies", detail: "SIC 78109 · Cardiff" },
-  { title: "Online retail", detail: "SIC 47910 · Liverpool" },
-  { title: "Estate agencies", detail: "SIC 68310 · Sheffield" },
+  { title: "Software development", details: ["SIC 62012 · Manchester"] },
+  { title: "Electrical installation", details: ["SIC 43210 · Leeds"] },
+  { title: "Licensed restaurants", details: ["SIC 56101 · Bristol"] },
+  { title: "Accounting and auditing", details: ["SIC 69201 · London"] },
+  { title: "House building", details: ["SIC 41202 · Glasgow"] },
+  { title: "Employment agencies", details: ["SIC 78109 · Cardiff"] },
+  { title: "Online retail", details: ["SIC 47910 · Liverpool"] },
+  { title: "Estate agencies", details: ["SIC 68310 · Sheffield"] },
 ];
 
 const LOOP = 24_000; // ms
@@ -39,7 +40,7 @@ const SHADES = 24;
 // Cards take turns, left then right. Two on the same side never overlap in time.
 const CARDS = 8;
 const CARD_MS = 5400;
-const CARD_H = 50;
+const LINE_H = 16;
 const HEIGHTS = [0.2, 0.34, 0.64, 0.7, 0.4, 0.14, 0.82, 0.5];
 
 const hash = (a: number, b: number) => {
@@ -68,7 +69,7 @@ export function RegisterField({ records, tall = false }: { records?: FieldRecord
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     const list: FieldRecord[] = JSON.parse(data);
-    const streams = list.map((r) => `${r.title}${r.detail}`.toUpperCase().replace(/[^A-Z0-9]/g, "") || GLYPHS);
+    const streams = list.map((r) => `${r.title}${r.details.join("")}`.toUpperCase().replace(/[^A-Z0-9]/g, "") || GLYPHS);
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const dots = document.createElement("canvas");
     let w = 0, h = 0, dpr = 1, raf = 0, last = 0, clock = 2600;
@@ -149,6 +150,16 @@ export function RegisterField({ records, tall = false }: { records?: FieldRecord
       while (cut > 1 && ctx.measureText(`${words.slice(0, cut)}…`).width > room) cut--;
       return `${words.slice(0, cut).trimEnd()}…`;
     };
+    // Broken between words, onto as many as three lines.
+    const wrap = (words: string, room: number) => {
+      const lines: string[] = [];
+      for (const word of words.split(" ")) {
+        const longer = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+        if (lines.length && (lines.length === 3 || ctx.measureText(longer).width <= room)) lines[lines.length - 1] = longer;
+        else lines.push(word);
+      }
+      return lines.map((line) => fit(line, room));
+    };
     // Letters settle from the left; the ones still to come are noise.
     const decode = (words: string, done: number, seed: number) => {
       const settled = Math.floor(done * words.length);
@@ -170,15 +181,16 @@ export function RegisterField({ records, tall = false }: { records?: FieldRecord
         const titleFont = `600 12px ${mono}`;
         const detailFont = `500 11px ${mono}`;
         ctx.font = titleFont;
-        const title = fit(record.title, room - 42);
-        const titleW = ctx.measureText(title).width;
+        const title = wrap(record.title, room - 42);
+        const titleW = Math.max(...title.map((line) => ctx.measureText(line).width));
         ctx.font = detailFont;
-        const detail = fit(record.detail, room - 42);
-        const width = Math.max(titleW, ctx.measureText(detail).width) + 42;
+        const lines = record.details.flatMap((d) => wrap(d, room - 42));
+        const width = Math.max(titleW, ...lines.map((line) => ctx.measureText(line).width)) + 42;
+        const height = 18 + (title.length + lines.length) * LINE_H;
         const slack = side - 40 - width;
         const inset = 20 + Math.max(0, slack) * hash(i, 9);
         const x = i % 2 ? w - inset - width : inset;
-        const y = Math.max(16, Math.min(h - CARD_H - 72, h * HEIGHTS[i] - CARD_H / 2)) + (1 - ease(age, 0, 350)) * 6;
+        const y = Math.max(16, Math.min(h - height - 72, h * HEIGHTS[i] - height / 2)) + (1 - ease(age, 0, 350)) * 6;
 
         ctx.globalAlpha = show;
         ctx.shadowColor = "rgba(28,56,130,0.22)";
@@ -186,7 +198,7 @@ export function RegisterField({ records, tall = false }: { records?: FieldRecord
         ctx.shadowOffsetY = 6 * dpr;
         ctx.fillStyle = "#FFFFFF";
         ctx.beginPath();
-        ctx.roundRect(x, y, width, CARD_H, 9);
+        ctx.roundRect(x, y, width, height, 9);
         ctx.fill();
         ctx.shadowColor = "transparent";
 
@@ -206,10 +218,10 @@ export function RegisterField({ records, tall = false }: { records?: FieldRecord
         ctx.textAlign = "left";
         ctx.font = titleFont;
         ctx.fillStyle = "#0B1730";
-        ctx.fillText(decode(title, age / 900, i * 40), x + 28, y + 18);
+        title.forEach((line, n) => ctx.fillText(decode(line, (age - n * 120) / 900, i * 40 + n * 50), x + 28, y + 18 + n * LINE_H));
         ctx.font = detailFont;
         ctx.fillStyle = "#52617F";
-        ctx.fillText(decode(detail, (age - 250) / 900, i * 40 + 20), x + 28, y + 34);
+        lines.forEach((line, n) => ctx.fillText(decode(line, (age - 250 - n * 120) / 900, i * 40 + 20 + n * 50), x + 28, y + 18 + (title.length + n) * LINE_H));
         ctx.globalAlpha = 1;
       }
     };
