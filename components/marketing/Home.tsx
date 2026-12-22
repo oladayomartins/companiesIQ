@@ -14,7 +14,7 @@ const place = (c: { locality?: string | null; region?: string | null }) => (c.lo
 
 /** The hero's backdrop: the newest companies, from after the ones its search card lists. */
 export const fieldRecords = (newest: RegisterSnapshot["newest"]): FieldRecord[] =>
-  [...newest.slice(LISTED), ...newest.slice(0, LISTED)].map((c) => ({ title: c.name, detail: [place(c), c.trade ?? `No. ${c.number}`].filter(Boolean).join(" · ") }));
+  [...newest.slice(LISTED), ...newest.slice(0, LISTED)].map((c) => ({ title: c.name, details: [place(c), c.trade ?? `No. ${c.number}`].filter(Boolean) }));
 
 /** The latest names on the register, inside the hero's search card. */
 export function NewestRows({ newest }: { newest: RegisterSnapshot["newest"] }) {
