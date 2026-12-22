@@ -33,7 +33,9 @@ const FIELD_MASK = [
 ].join(",");
 
 // Minimum name-similarity to trust a match (0..1). Below this → Not Assessed.
-const MATCH_THRESHOLD = 0.6;
+// At 0.6, "T.D. Haynes" matched "Carter Haynes" and "Auto Assist Plus" matched
+// "Auto Assist Group": one shared word in a short name is not a match.
+const MATCH_THRESHOLD = 0.8;
 
 interface RawPlace {
   id?: string;
@@ -96,7 +98,11 @@ function tokenSet(s: string): Set<string> {
   return new Set(normalizeName(s).split(" ").filter((t) => t.length > 1));
 }
 
-/** Similarity 0..1 between a company name and a place name (Dice on tokens, with a containment floor). */
+/**
+ * Similarity 0..1 between a company name and a place name: Dice on tokens, with
+ * a floor when one name starts with the other ("Starling" / "Starling Bank").
+ * Only the same name, legal suffix and spacing aside, scores 1.
+ */
 function nameScore(company: string, place: string): number {
   const a = tokenSet(company);
   const b = tokenSet(place);
@@ -104,11 +110,12 @@ function nameScore(company: string, place: string): number {
   let inter = 0;
   for (const t of a) if (b.has(t)) inter++;
   const dice = (2 * inter) / (a.size + b.size);
-  // Containment floor: one normalized name fully contains the other.
   const na = normalizeName(company);
   const nb = normalizeName(place);
-  const contained = na.length > 2 && nb.length > 2 && (na.includes(nb) || nb.includes(na));
-  return Math.max(dice, contained ? 0.85 : 0);
+  if (na.replace(/ /g, "") === nb.replace(/ /g, "")) return 1;
+  // From the start only: "Vitality" is not "UK Health and Vitality".
+  const starts = na.length > 2 && nb.length > 2 && (na.startsWith(`${nb} `) || nb.startsWith(`${na} `));
+  return Math.max(Math.min(dice, 0.95), starts ? 0.85 : 0);
 }
 
 function mapPlace(p: RawPlace, company: string): PlaceMatch {

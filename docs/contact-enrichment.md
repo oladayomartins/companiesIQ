@@ -33,6 +33,10 @@ Layer 2a already existed and is reused: when a company has a Google Business Pro
 has **told Google its own website and phone number**. That is a better starting point than any guess,
 and it costs nothing extra because `company_enrichment` is already cached.
 
+Google's match is only a name match, so it is held to two bars (`places.ts`): 0.8 similarity to be used
+at all, and the *same* name before its phone number is shown without a verified website. Measured on
+22 December 2026: at the old 0.6 bar, at least 6 of 13 such phone numbers looked, by name, like another business's.
+
 ---
 
 ## 2. Website discovery
@@ -177,8 +181,9 @@ third party and spends the caller's allowance, so it must not be reachable by a 
 
 - **No JavaScript rendering.** A site that renders its footer client-side will read as having no
   contact details. Correctly reported as "found nothing", not as "has nothing".
-- **Domain guessing has a low hit rate** for companies with generic names — by design. The
-  alternative is confidently wrong data.
+- **Domain guessing has a low hit rate** — by design. Measured on 22 December 2026 without Google, it
+  found contacts for 6 of 200 companies (2 of 70 formed that year). It turned down 31 sites for the
+  other 130; none could be proved on its own linked pages, and many were parked or unrelated.
 - **A registered office is not a trading address.** Places matching already gates on name similarity
   (`places.ts`), and website verification treats postcode as confirming rather than proving.
 - **Coverage will be partial**, and the UI should never imply otherwise. "We checked and found

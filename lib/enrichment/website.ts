@@ -74,6 +74,9 @@ function nameTokens(name: string): string[] {
     .toLowerCase()
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9 ]/g, " ")
+    // Keep initials as one word: dropped, "K,S,K Group" is matched by any page
+    // that says "group", and "M.A.B Civils" goes looking at civils.co.uk.
+    .replace(/\b[a-z0-9](?: +[a-z0-9])+\b/g, (run) => run.replace(/ /g, ""))
     .replace(LEGAL_SUFFIX, " ")
     .split(/\s+/)
     .filter((t) => t.length > 1);
