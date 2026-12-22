@@ -232,7 +232,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
   const contacts = unlocked
     ? await contactAllowance(user, c.number).catch(() => null)
     : null;
-  // A Pro user's pinned lens ("what I sell") seeds the report; the client still
+  // A signed-in user's saved lens ("what I sell") seeds the report; the client still
   // overrides it with a per-session switch.
   const [savedLens, tourSeen] = user
     ? await Promise.all([

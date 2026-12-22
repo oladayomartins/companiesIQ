@@ -1,17 +1,15 @@
 "use client";
 // The lens selector — "Scored for". Picking what you sell re-weights the score,
 // the signal ledger, the brief, one intelligence card, the use-case tab and the
-// recommended actions. Session choice lives in localStorage so anonymous and
-// free visitors get the full mechanic; saving it as a default is Pro.
+// recommended actions. The choice lives in localStorage so signed-out visitors
+// get the full mechanic; anyone signed in can save it to their account.
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Icon, Badge, InfoTip } from "@/components/ds";
 import { GLOSS } from "@/lib/glossary";
 import { PROFILES, PROFILE_BY_KEY, LENSES, DEFAULT_PROFILE, type Profile } from "@/lib/lens";
+import { readLensChoice, rememberLensChoice } from "@/lib/lens-choice";
 import { toast } from "@/lib/toast";
-
-const LS_PROFILE = "ciq.profile";
-const LS_OTHER = "ciq.profile.other";
 
 export function useLensProfile(savedDefault: string | null) {
   const [profileKey, setProfileKey] = useState<string>(savedDefault ?? DEFAULT_PROFILE);
@@ -21,26 +19,16 @@ export function useLensProfile(savedDefault: string | null) {
   // Read the session choice after mount — server-rendered HTML must stay the
   // same for every visitor so the page can be cached and crawled.
   useEffect(() => {
-    try {
-      const v = localStorage.getItem(LS_PROFILE);
-      const o = localStorage.getItem(LS_OTHER);
-      if (v && PROFILE_BY_KEY[v]) setProfileKey(v);
-      if (o) setOtherText(o);
-    } catch {
-      /* private mode — session choice just doesn't persist */
-    }
+    const chosen = readLensChoice();
+    if (chosen.profile) setProfileKey(chosen.profile);
+    if (chosen.other) setOtherText(chosen.other);
     setHydrated(true);
   }, []);
 
   const choose = (key: string, other?: string) => {
     setProfileKey(key);
     if (other != null) setOtherText(other);
-    try {
-      localStorage.setItem(LS_PROFILE, key);
-      if (other != null) localStorage.setItem(LS_OTHER, other);
-    } catch {
-      /* ignore */
-    }
+    rememberLensChoice(key, other);
   };
 
   return { profileKey, otherText, choose, hydrated };
@@ -51,7 +39,6 @@ export function LensBar({
   otherText,
   onChoose,
   savedDefault,
-  canSave,
   signedIn,
   // "full" is the company report's banner; "compact" is the one-line
   // "Scored for X · change" used in the search results header. Same picker,
@@ -62,7 +49,6 @@ export function LensBar({
   otherText: string;
   onChoose: (key: string, other?: string) => void;
   savedDefault: string | null;
-  canSave: boolean;
   signedIn: boolean;
   variant?: "full" | "compact";
 }) {
@@ -185,14 +171,14 @@ export function LensBar({
       ) : null}
 
       <div className="lenspick__foot">
-        {canSave ? (
+        {signedIn ? (
           <Button variant="primary" onClick={saveDefault} disabled={saving}>
             {saving ? "Saving…" : "Save as my default"}
           </Button>
         ) : (
-          <Link href={signedIn ? "/app/upgrade" : "/pricing"}>
+          <Link href="/sign-in">
             <Button variant="primary" iconRight="arrowRight">
-              Upgrade to save a default
+              Sign in to save
             </Button>
           </Link>
         )}

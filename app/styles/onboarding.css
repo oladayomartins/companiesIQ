@@ -3,10 +3,12 @@
 .onboard { position: relative; background: var(--surface-card); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); padding: 20px 22px; margin-bottom: 18px; }
 .onboard__close { position: absolute; top: 12px; right: 12px; background: none; border: 0; color: var(--text-faint); cursor: pointer; padding: 4px; display: inline-flex; }
 .onboard__close:hover { color: var(--text-strong); }
-.onboard__title { font-family: var(--font-grotesk); font-weight: 800; font-size: var(--text-md); color: var(--text-strong); }
+.onboard__title { margin: 0; padding-right: 28px; font-family: var(--font-grotesk); font-weight: 800; font-size: var(--text-md); color: var(--text-strong); }
 .onboard__sub { margin: 4px 0 14px; font-size: var(--text-ui); color: var(--text-muted); line-height: 1.5; max-width: 560px; }
 .onboard__fields { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .onboard__fields .ciq-field { flex: 1; min-width: 200px; margin: 0; }
-.onboard__actions { display: flex; align-items: center; gap: 16px; }
+.onboard__fields .onboard__sell { min-width: min(320px, 100%); }
+.onboard__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .onboard__skip { background: none; border: 0; color: var(--text-muted); font-size: var(--text-ui); cursor: pointer; padding: 0; }
 .onboard__skip:hover { color: var(--text-strong); text-decoration: underline; }
+.onboard__error { font-size: var(--text-ui); color: var(--neg); }

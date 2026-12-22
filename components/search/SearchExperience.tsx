@@ -1018,7 +1018,6 @@ export function SearchExperience({
                 otherText={otherText}
                 onChoose={choose}
                 savedDefault={savedLens}
-                canSave={tier.pro}
                 signedIn={tier.signedIn}
               />
               <label className="sx-sort">
