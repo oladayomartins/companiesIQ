@@ -83,6 +83,16 @@ export function fakeDb(tables, { fail = new Set(), emails = {} } = {}) {
       is: (k, v) => (filters.push((r) => (r[k] ?? null) === v), q),
       gt: (k, v) => (filters.push((r) => r[k] != null && r[k] > v), q),
       lt: (k, v) => (filters.push((r) => r[k] != null && r[k] < v), q),
+      // Only the "col.op.value" forms the code uses: lt and is.null.
+      or: (s) => {
+        const tests = s.split(",").map((t) => {
+          const [k, op2, ...v] = t.split(".");
+          if (op2 === "lt") return (r) => r[k] != null && r[k] < v.join(".");
+          if (op2 === "is" && v[0] === "null") return (r) => (r[k] ?? null) === null;
+          throw new Error(`fakeDb.or: ${t} not supported`);
+        });
+        return filters.push((r) => tests.some((f) => f(r))), q;
+      },
       order: () => q,
       limit: () => q,
       range: (a, b) => ((range = [a, b]), q),
