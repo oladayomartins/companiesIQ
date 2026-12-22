@@ -1,7 +1,7 @@
 // GET /api/v1/companies/{number} — a single company, key-authenticated.
 import { NextResponse } from "next/server";
 import { getCompanyBundle } from "@/lib/data";
-import { CompaniesHouseError } from "@/lib/companies-house";
+import { CompaniesHouseError, getFilingPage } from "@/lib/companies-house";
 import { authenticateApiRequest, quotaHeaders } from "@/lib/api-keys";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ number: 
     const bundle = await getCompanyBundle(number);
     if (!bundle) return NextResponse.json({ error: "Company not found." }, { status: 404 });
     const c = bundle.company;
+    // The report holds only the latest filings; the count is the register's own
+    // total. Same request the report just made, so it comes from the cache.
+    const filings = await getFilingPage(number).then((p) => p.total, () => null);
 
     return NextResponse.json(
       {
@@ -34,7 +37,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ number: 
           officers: bundle.officers.length,
           pscs: bundle.pscs.length,
           charges: bundle.charges.length,
-          filings: bundle.filings.length,
+          filings,
         },
         url: `https://www.companiesiq.co.uk/company/${c.number}`,
       },

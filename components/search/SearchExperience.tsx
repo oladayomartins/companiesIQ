@@ -46,7 +46,7 @@ export interface Tier {
   canSaveSearches: boolean;
   /** Saved markets this plan emails daily; 0 = not included. */
   dailyMarkets: number;
-  /** Real-time alerts (Team and above). */
+  /** Daily Slack and webhook alerts (Team and above). */
   alerts: boolean;
 }
 

@@ -8,12 +8,12 @@ import { SITE_URL, SITE_NAME } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Product — UK company & new-formation intelligence",
   description:
-    "CompaniesIQ turns the Companies House register into usable intelligence: search 5.5M UK companies, read full company reports, track new formations, and get real-time alerts. See how the product works.",
+    "CompaniesIQ turns the Companies House register into usable intelligence: search 5.5M UK companies, read full company reports, track new formations, and get daily alerts. See how the product works.",
   alternates: { canonical: "/product" },
   openGraph: {
     title: "CompaniesIQ Product — UK company intelligence",
     description:
-      "Search 5.5M UK companies, read full reports, track new formations and get real-time alerts — built on live Companies House data.",
+      "Search 5.5M UK companies, read full reports, track new formations and get daily alerts — built on live Companies House data.",
     url: `${SITE_URL}/product`,
     type: "website",
   },
@@ -39,7 +39,7 @@ const CAPABILITIES: { icon: IconName; title: string; body: string; href: string;
   {
     icon: "building",
     title: "Every company, in full",
-    body: "Officers, persons with significant control, charges, accounts and a decade of filing history — assembled into one readable intelligence report instead of a dozen register pages.",
+    body: "Officers, persons with significant control, charges, accounts and the complete filing history — assembled into one readable intelligence report instead of a dozen register pages.",
     href: "/sources",
     cta: "What's in a report",
   },
@@ -53,7 +53,7 @@ const CAPABILITIES: { icon: IconName; title: string; body: string; href: string;
   {
     icon: "trendUp",
     title: "Signals worth acting on",
-    body: "Track a watchlist and get told the moment a company forms, files, appoints an officer, dissolves or raises a charge. The register does the watching so you don't have to.",
+    body: "Track a watchlist and get a morning email when a company files, appoints an officer, dissolves or raises a charge. The register does the watching so you don't have to.",
     href: "/free-alerts",
     cta: "Get free alerts",
   },
@@ -93,7 +93,7 @@ const FAQS: [string, string][] = [
   ],
   [
     "How is it different from Companies House?",
-    "Companies House is the official, free source, but it is built for looking up one company at a time — no bulk filtering, no market roll-ups and no change alerts. CompaniesIQ adds the layer on top: search across the whole register at once, aggregate filings into sector and regional trends, and get notified the moment something changes.",
+    "Companies House is the official, free source, but it is built for looking up one company at a time — no bulk filtering, no market roll-ups and no change alerts. CompaniesIQ adds the layer on top: search across the whole register at once, aggregate filings into sector and regional trends, and get an email within a day of something changing.",
   ],
   [
     "Where does the data come from?",
@@ -105,11 +105,11 @@ const FAQS: [string, string][] = [
   ],
   [
     "Can I export the data or use an API?",
-    "Yes. Any search, report or list exports to CSV, and Team and Enterprise include API access so you can pull companies and signals straight into your CRM, spreadsheet or model. See the pricing page for limits by plan.",
+    "Yes. On a paid plan any search, report or list exports to CSV, and Team and Enterprise include API access so you can pull company records straight into your CRM, spreadsheet or model. See the pricing page for limits by plan.",
   ],
   [
     "Is there a free plan?",
-    "Yes — you can search all 5.5M companies, view public company profiles and read the trend dashboards for free, with no card required. Upgrade to Analyst when you need full intelligence reports, 10-year filing history and CSV export.",
+    "Yes — you can search all 5.5M companies, read company reports and browse sector and market pages for free, with no card required. Upgrade to Analyst when you need watchlists, contact details, the complete filing history and CSV export.",
   ],
 ];
 
@@ -141,12 +141,12 @@ const SOFTWARE = {
   operatingSystem: "Web",
   url: `${SITE_URL}/product`,
   description:
-    "UK company intelligence platform built on Companies House data — search 5.5M companies, read full reports, track new formations and get real-time alerts.",
+    "UK company intelligence platform built on Companies House data — search 5.5M companies, read full reports, track new formations and get daily alerts.",
   offers: {
     "@type": "Offer",
     price: "0",
     priceCurrency: "GBP",
-    description: "Free plan — search, public company profiles and trend dashboards, no card required.",
+    description: "Free plan — search, company reports and sector and market pages, no card required.",
     url: `${SITE_URL}/pricing`,
   },
 };
@@ -171,7 +171,7 @@ export default function ProductPage() {
         <h1 className="pricing-hero__title">The UK register, made usable.</h1>
         <p className="pricing-hero__sub">
           CompaniesIQ turns Companies House into intelligence you can act on — search 5.5M companies, read a full report
-          on any of them, track new formations, and get alerted the moment the register changes.
+          on any of them, track new formations, and get a daily email when the register changes.
         </p>
         <div className="hero__actions" style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
           <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">

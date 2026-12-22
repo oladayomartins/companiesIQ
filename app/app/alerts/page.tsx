@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/supabase/server";
 import { canUseAlerts } from "@/lib/access";
+import { planById } from "@/lib/subscription";
 import { ProGate } from "@/components/app/ProGate";
 import { AlertsScreen } from "@/components/app/AlertsScreen";
 
@@ -16,7 +17,8 @@ export default async function AlertsPage() {
         shape="list"
         icon="bell"
         title="Alerts"
-        features={["Real-time new-formation alerts", "Filing, appointment & status changes", "Email & webhook delivery"]}
+        plan={planById("team")}
+        features={["New companies by sector, region or SIC code", "Companies dissolved in the markets you follow", "Sent daily by email, Slack or webhook"]}
       />
     );
   }

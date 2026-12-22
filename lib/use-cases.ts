@@ -146,7 +146,7 @@ export const USE_CASES: UseCase[] = [
       { label: "See what's forming", href: "/signals", note: "Track new companies by theme as they incorporate." },
     ],
     faqs: [
-      ["How can recruiters find companies that are about to hire?", "Look for the signals of growth on the Companies House register: new incorporations, director appointments, new charges (borrowing) and fresh filings. CompaniesIQ surfaces those as they happen and lets you filter by sector and region, so you build a list of employers likely to hire — and reach them before the vacancy is advertised."],
+      ["How can recruiters find companies that are about to hire?", "Look for the signals of growth on the Companies House register: new incorporations, director appointments, new charges (borrowing) and fresh filings. CompaniesIQ surfaces those within about a day and lets you filter by sector and region, so you build a list of employers likely to hire — and reach them before the vacancy is advertised."],
       ["Can I find new companies in my sector and area?", "Yes. Combine sector and location filters so a construction desk in the North West, or a tech desk in London, only sees the employers relevant to it. New formations are included within 24 hours of hitting the register."],
       ["How do I know a company is growing?", "CompaniesIQ tracks the public signals of growth — director and officer appointments, registered charges, and filing activity. You can add companies to a watchlist and be alerted when these events occur, which is often the moment a business is gearing up to hire."],
       ["Can I export the leads into my CRM?", "Yes. Any list exports to CSV, and Team and Enterprise include API access to push employers straight into your recruitment CRM. Data is public record under the Open Government Licence; your outreach still has to follow UK marketing rules."],
@@ -195,7 +195,7 @@ export const USE_CASES: UseCase[] = [
     browse: [
       { label: "Browse by industry", href: "/industry", note: "Target the sectors your agency positions around." },
       { label: "Browse by city", href: "/city", note: "Win local clients in the areas you serve." },
-      { label: "Marketing companies", href: "/signals/marketing", note: "See the marketing sector forming in real time." },
+      { label: "Marketing companies", href: "/signals/marketing", note: "See the marketing sector forming week by week." },
     ],
     faqs: [
       ["How can agencies find new businesses that need a website?", "New companies need branding, a website and marketing in their first weeks — and CompaniesIQ lists every UK incorporation within 24 hours. Filter by sector and location to build a list of businesses that fit your agency, then reach out while they're still making those decisions."],

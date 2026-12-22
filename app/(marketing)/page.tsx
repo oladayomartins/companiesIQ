@@ -51,8 +51,8 @@ const FEATURES: { icon: IconName; title: string; body: string }[] = [
   { icon: "bell", title: "New companies, the day they appear", body: "Every UK incorporation, classified and searchable within 24 hours of hitting the register — be first to the businesses that matter." },
   { icon: "search", title: "Search that understands business", body: "Filter 5.5M companies by sector, region, size, age and status in plain language — not SIC-code soup." },
   { icon: "barChart", title: "Markets, not just records", body: "Roll millions of filings into sector, regional and city trends to size a market or spot what's forming." },
-  { icon: "building", title: "Every company, in full", body: "Officers, PSCs, charges, accounts and a 10-year filing history — assembled into one readable report." },
-  { icon: "trendUp", title: "Signals worth acting on", body: "Track a watchlist and get told the moment a company forms, files, appoints, dissolves or raises a charge." },
+  { icon: "building", title: "Every company, in full", body: "Officers, PSCs, charges, accounts and the complete filing history — assembled into one readable report." },
+  { icon: "trendUp", title: "Signals worth acting on", body: "Track a watchlist and get a morning email when a company files, appoints, dissolves or raises a charge." },
   { icon: "download", title: "Yours to take with you", body: "Export any search, report or list to CSV — every figure sourced from the public register and dated." },
 ];
 

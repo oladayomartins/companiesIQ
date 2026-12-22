@@ -464,7 +464,7 @@ export default async function SectorCityPage({
 
         <PublicCta
           title={`Track new ${stat.sector.toLowerCase()} companies in ${city.name}`}
-          sub="Create a free account to read a full intelligence report, or upgrade for unlimited reports, alerts and exports across every UK company."
+          sub="Create a free account to read a full intelligence report, or upgrade for watchlists, contact details and exports across every UK company."
           ctaLabel={`Find ${stat.sector.toLowerCase()} companies in ${city.name}`}
           ctaHref={marketSearchHref({ sector: stat.sector, place: city.name, from: `industry:${sectorSlug}/${slugify(city.name)}` })}
         />

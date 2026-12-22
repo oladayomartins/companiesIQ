@@ -72,7 +72,7 @@ export const PLANS: Plan[] = [
     cta: "Get Analyst",
     features: [
       "Everything in Free",
-      "The full workspace & dashboards",
+      "The full workspace, with market & sector analytics",
       "Full intelligence reports",
       "Complete filing history",
       "Daily emails of new companies · 10 saved markets",
@@ -86,7 +86,7 @@ export const PLANS: Plan[] = [
   {
     id: "team",
     name: "Team",
-    tagline: "For teams who track and act together.",
+    tagline: "For bigger lists, alerts and your own tools.",
     monthly: 129,
     annual: 103,
     annualTotal: 1236,
@@ -96,10 +96,9 @@ export const PLANS: Plan[] = [
     features: [
       "Everything in Analyst",
       "Daily emails of new companies · 50 saved markets",
-      "Unlimited watchlists",
-      "Real-time signal alerts",
+      "Watchlist with no company limit",
+      "Daily new-company alerts by email, Slack or webhook",
       "Verified contact discovery · 2,500 companies/mo",
-      "Market & sector analytics",
       "API access · 10k calls/mo",
       "Priority support",
     ],

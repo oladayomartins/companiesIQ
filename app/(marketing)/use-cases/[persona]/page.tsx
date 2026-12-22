@@ -10,6 +10,7 @@ import { breadcrumbLd, webPageLd, faqLd } from "@/lib/seo-schema";
 import { getUseCase, USE_CASES } from "@/lib/use-cases";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 import { getMarketSummary } from "@/lib/market-summary";
+import { SectorCounts } from "@/components/marketing/SectorCounts";
 import { LeadListBuilder } from "@/components/marketing/LeadListBuilder";
 import { FreeAlertForm } from "@/components/FreeAlertForm";
 import { latestMarketEditions } from "@/lib/research/editions";
@@ -132,12 +133,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
             {focus.map(({ sector, need, m }) => (
               <div className="lead-sector" key={sector}>
                 <h3 className="lead-sector__name">{sector}</h3>
-                {m ? (
-                  <p className="lead-sector__stats">
-                    <strong>{fmtNumber(m.new30)}</strong> new in the last 30 days
-                    <span className="lead-sector__sub mono">{fmtNumber(m.active)} active UK companies</span>
-                  </p>
-                ) : null}
+                <SectorCounts sector={sector} initial={m} />
                 <p className="feat__body" style={{ margin: 0 }}>
                   {need}
                 </p>
