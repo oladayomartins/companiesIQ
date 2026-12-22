@@ -81,6 +81,9 @@ test("the pages don't claim what the product doesn't do", () => {
     /10-year\s+filing|decade of filing/i,
     /unlimited watchlists/i,
     /Live counts unavailable/,
+    // Sold on Enterprise until 2026-12 with nothing built behind them.
+    /custom signal models?/i,
+    /bulk data delivery/i,
   ];
   const files = ["app", "components", "lib"].flatMap((d) =>
     readdirSync(d, { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => join(d, f))

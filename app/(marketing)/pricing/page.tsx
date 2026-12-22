@@ -5,7 +5,7 @@ import { JsonLd } from "@/components/JsonLd";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "CompaniesIQ pricing — start free, then scale. Plans for analysts, teams and enterprises with API access, alerts and bulk export.",
+  description: "CompaniesIQ pricing — start free, then scale. Plans for analysts, teams and enterprises with API access, alerts and CSV export.",
   alternates: { canonical: "/pricing" },
 };
 
