@@ -63,7 +63,7 @@ it. The page has to identify itself as this company:
 | Company name appears on the page | 25 | Every distinctive token, not just one |
 | **Registered company number published on the site** | **30** | The strongest signal available — UK companies are legally required to publish it, and it cannot be coincidence |
 | Registered postcode appears | 20 | Registered office ≠ trading address, so this confirms rather than proves |
-| Declared on the Google Business Profile | 25 | The business told Google |
+| Declared on the Google Business Profile | 25 | The business told Google. Helps a site be accepted, but is left out of the stored checks and score |
 
 Score ≥ 65 → **high**, ≥ 45 → **medium** (the crawl threshold), below → rejected and reported as
 "a candidate was found but could not be verified", never as a result.
@@ -143,14 +143,21 @@ Two things we say out loud rather than bury:
 2. **Marketing to a detail found here is the customer's responsibility**, not ours — including PECR,
    TPS and CTPS screening. We do not screen on their behalf and do not imply we have.
 
+### Google's terms
+
+Google Maps Platform terms 3.2.3 forbid storing or exporting Places content; only a place ID may be
+kept. So Google's phone is added to the answer for the person looking (`withGooglePhone`) and never
+written to `company_contacts`, which is what CSV export reads. Details read from the company's own site
+are saved and exported as normal. This also rules Google out as a source for whole lists.
+
 ---
 
 ## 6. Data model
 
 `supabase/company-contacts.sql`:
 
-- `company_contacts` — one row per company, 30-day TTL. **RLS on, no select policy**: unlike
-  `company_enrichment` this is not world-readable, because contact details are personal data far more
+- `company_contacts` — one row per company, 30-day TTL. **RLS on, no select policy**:
+  not world-readable, because contact details are personal data far more
   often than register facts are. Only the service role behind the plan-gated API can read it.
 - `contact_suppressions` — keyed on the canonical value (lower-cased email / E.164 phone), because
   the same mobile can appear against several companies.

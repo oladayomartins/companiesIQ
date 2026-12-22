@@ -102,6 +102,12 @@ cache for free on subsequent views.
 
 ## 4. Data model (Supabase)
 
+> **Superseded for Google data.** Google Maps Platform terms 3.2.3 forbid storing its content, so
+> `company_enrichment` now keeps only `raw = {placeId}` and `match_confidence`, and is not
+> world-readable. The facts are fetched on each view: Place Details by ID ($20 per 1,000) once a company
+> has matched, Text Search ($35 per 1,000) before that, each with 1,000 free a month. A "no match" is
+> remembered for 30 days and costs nothing to show again.
+
 ```
 company_enrichment
   company_number    text primary key
@@ -159,7 +165,7 @@ Never extrapolate beyond the measured sample; never round a 0/0 into a percentag
 
 > **Phase 3 built the contact layer on top of this one** — website discovery, verification and
 > contact extraction with per-value checks. See [`contact-enrichment.md`](contact-enrichment.md).
-> It reuses the Places cache below: a company with a GBP has already told Google its website.
+> It reuses the Places match: a company with a GBP has already told Google its website.
 
 > Phase 2 also covers founder-mode route, QR tracking, PDF, lead capture, packages — see
 > `docs/architecture.md` §4. This file is the enrichment-data slice only.

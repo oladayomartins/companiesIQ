@@ -140,7 +140,7 @@ export interface WebsiteCandidate {
 async function verifyCandidate(
   candidate: WebsiteCandidate,
   company: { name: string; number: string; postcode?: string | null }
-): Promise<{ site: VerifiedWebsite; contactLinks: string[]; homeHtml: string; homeUrl: string } | null> {
+): Promise<{ site: VerifiedWebsite; accepted: boolean; contactLinks: string[]; homeHtml: string; homeUrl: string } | null> {
   const page = await fetchPage(candidate.url);
   const checks: ContactCheck[] = [];
   const add = (id: string, label: string, passed: boolean | null) => checks.push({ id, label, passed });
@@ -169,16 +169,18 @@ async function verifyCandidate(
   const postcodeHit = pcs.length ? pcs.some((p) => haystack.includes(p.toLowerCase())) : null;
   add("postcode", "Registered postcode appears on the page", postcodeHit);
 
-  const placesHit = candidate.via === "google-places";
-  add("places", "Listed as the website on the Google Business Profile", placesHit);
-
+  // Google pointing here counts towards accepting the site, but is not part of
+  // the record: this result is stored and exported, and Google's content can't
+  // be. What we report is the evidence on the site itself.
+  const viaGoogle = candidate.via === "google-places";
   const earned =
     WEIGHTS.reachable + // we only reach this line on a successful fetch
     (nameHit ? WEIGHTS.nameOnPage : 0) +
     (numberHit ? WEIGHTS.numberOnPage : 0) +
-    (postcodeHit ? WEIGHTS.postcodeOnPage : 0) +
-    (placesHit ? WEIGHTS.placesDeclared : 0);
-  const score = Math.round((earned / WEBSITE_MAX) * 100);
+    (postcodeHit ? WEIGHTS.postcodeOnPage : 0);
+  const percent = (points: number, max: number) => Math.round((points / max) * 100);
+  const accepted = percent(earned + (viaGoogle ? WEIGHTS.placesDeclared : 0), WEBSITE_MAX) >= WEBSITE_ACCEPT_SCORE;
+  const score = percent(earned, viaGoogle ? WEBSITE_MAX - WEIGHTS.placesDeclared : WEBSITE_MAX);
   const confidence: ConfidenceLevel = score >= 65 ? "high" : score >= WEBSITE_ACCEPT_SCORE ? "medium" : "low";
 
   const origin = new URL(page.url).origin;
@@ -189,9 +191,9 @@ async function verifyCandidate(
       checks,
       score,
       confidence,
-      discoveredVia: candidate.via,
       contactPage: parsed.contactLinks[0] ?? null,
     },
+    accepted,
     contactLinks: parsed.contactLinks,
     homeHtml: page.html,
     homeUrl: page.url,
@@ -237,12 +239,12 @@ export async function discoverWebsite(company: {
     tried.push(candidate.url);
     const result = await verifyCandidate(candidate, company).catch(() => null);
     if (!result) continue;
-    if (!best || result.site.score > best.site.score) best = result;
-    if (result.site.score >= WEBSITE_ACCEPT_SCORE) break;
+    if (!best || result.accepted || result.site.score > best.site.score) best = result;
+    if (result.accepted) break;
   }
 
   if (!best) return { site: null, rejected: null, contactLinks: [], homeHtml: null, homeUrl: null, tried };
-  const accepted = best.site.score >= WEBSITE_ACCEPT_SCORE;
+  const { accepted } = best;
   return {
     site: accepted ? best.site : null,
     rejected: accepted ? null : best.site,

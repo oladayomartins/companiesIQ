@@ -18,19 +18,20 @@ import type { MatchConfidence } from "./types";
 export type { MatchConfidence };
 
 const ENDPOINT = "https://places.googleapis.com/v1/places:searchText";
+const DETAILS_ENDPOINT = "https://places.googleapis.com/v1/places";
 
 // Only request the fields we use — Places (New) bills by field-mask tier.
-const FIELD_MASK = [
-  "places.id",
-  "places.displayName",
-  "places.formattedAddress",
-  "places.rating",
-  "places.userRatingCount",
-  "places.websiteUri",
-  "places.googleMapsUri",
-  "places.businessStatus",
-  "places.nationalPhoneNumber",
-].join(",");
+const FIELDS = [
+  "id",
+  "displayName",
+  "formattedAddress",
+  "rating",
+  "userRatingCount",
+  "websiteUri",
+  "googleMapsUri",
+  "businessStatus",
+  "nationalPhoneNumber",
+];
 
 // Minimum name-similarity to trust a match (0..1). Below this → Not Assessed.
 // At 0.6, "T.D. Haynes" matched "Carter Haynes" and "Auto Assist Plus" matched
@@ -151,7 +152,7 @@ export async function lookupPlace(input: { name: string; locality?: string; post
     headers: {
       "Content-Type": "application/json",
       "X-Goog-Api-Key": key,
-      "X-Goog-FieldMask": FIELD_MASK,
+      "X-Goog-FieldMask": FIELDS.map((f) => `places.${f}`).join(","),
     },
     body: JSON.stringify({ textQuery: query, maxResultCount: 5, regionCode: "GB", languageCode: "en" }),
     cache: "no-store",
@@ -163,8 +164,31 @@ export async function lookupPlace(input: { name: string; locality?: string; post
   }
 
   const data = (await res.json()) as { places?: RawPlace[] };
-  const candidates = (data.places ?? [])
-    .map((p) => mapPlace(p, input.name))
+  return assess(data.places ?? [], input.name, query);
+}
+
+/**
+ * The same facts for a place we matched before. Google lets us keep its place
+ * ID but nothing else, so a repeat view asks again by ID (cheaper than a
+ * search). Null when Google no longer knows the ID: search afresh.
+ */
+export async function lookupPlaceById(placeId: string, name: string): Promise<PlacesLookup | null> {
+  const key = process.env.GOOGLE_PLACES_API_KEY;
+  if (!key) throw new Error("GOOGLE_PLACES_API_KEY is not set");
+
+  const res = await fetch(`${DETAILS_ENDPOINT}/${encodeURIComponent(placeId)}?regionCode=GB&languageCode=en`, {
+    headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS.join(",") },
+    cache: "no-store",
+  });
+  if (res.status === 400 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`Places API ${res.status}: ${(await res.text()).slice(0, 400)}`);
+  return assess([(await res.json()) as RawPlace], name, placeId);
+}
+
+/** Score what Google returned against the company's name, and trust only a close match. */
+function assess(places: RawPlace[], name: string, query: string): PlacesLookup {
+  const candidates = places
+    .map((p) => mapPlace(p, name))
     .sort((a, b) => b.matchScore - a.matchScore);
   const best = candidates[0] ?? null;
 
@@ -173,7 +197,7 @@ export async function lookupPlace(input: { name: string; locality?: string; post
 
   return {
     query,
-    matchName: input.name,
+    matchName: name,
     confidence,
     found: confidence === "high",
     best,

@@ -65,8 +65,6 @@ export interface VerifiedWebsite {
   checks: ContactCheck[];
   score: number;
   confidence: ConfidenceLevel;
-  /** How we got to the candidate in the first place. */
-  discoveredVia: "google-places" | "domain-guess";
   contactPage: string | null;
 }
 
