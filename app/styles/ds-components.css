@@ -23,23 +23,25 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out),
               border-color var(--dur-fast) var(--ease-out),
               transform var(--dur-fast) var(--ease-out),
               box-shadow var(--dur-fast) var(--ease-out);
   text-decoration: none;
   user-select: none;
 }
-.ciq-btn:focus-visible { outline: none; box-shadow: 0 0 0 var(--ring-w) var(--focus-ring); }
+.ciq-btn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+/* A button that is a link keeps its own text colour, not the link hover blue. */
+a.ciq-btn:hover { color: var(--_fg); }
 .ciq-btn:active { transform: translateY(0.5px); }
-.ciq-btn[disabled], .ciq-btn[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
 
 .ciq-btn--sm { height: 32px; padding: 0 var(--space-3); font-size: var(--text-sm); }
 .ciq-btn--md { height: 40px; padding: 0 var(--space-4); font-size: var(--text-base); }
 .ciq-btn--lg { height: 48px; padding: 0 var(--space-6); font-size: var(--text-md); border-radius: var(--radius-lg); }
 
-.ciq-btn--primary { --_bg: var(--accent); --_fg: var(--text-on-accent); }
-.ciq-btn--primary:hover { --_bg: var(--accent-hover); }
-.ciq-btn--primary:active { --_bg: var(--accent-press); }
+.ciq-btn--primary { --_bg: var(--action); --_fg: var(--text-on-accent); }
+.ciq-btn--primary:hover { --_bg: var(--action-hover); }
+.ciq-btn--primary:active { --_bg: var(--action-press); }
 
 .ciq-btn--secondary { --_bg: var(--surface-card); --_fg: var(--text-strong); --_bd: var(--border-strong); }
 .ciq-btn--secondary:hover { --_bg: var(--surface-sunken); --_bd: var(--text-faint); }
@@ -52,6 +54,9 @@
 
 .ciq-btn--danger { --_bg: var(--neg); --_fg: #fff; }
 .ciq-btn--danger:hover { --_bg: color-mix(in srgb, var(--neg) 85%, #000); }
+
+/* Off, or busy: flat and grey, with words that can still be read. */
+.ciq-btn[disabled], .ciq-btn[aria-disabled="true"] { --_bg: var(--border-hair); --_fg: var(--text-muted); --_bd: transparent; pointer-events: none; }
 
 .ciq-btn--block { width: 100%; }
 
@@ -168,7 +173,7 @@
 .ciq-input {
   display: flex; align-items: center; gap: var(--space-2);
   background: var(--surface-card);
-  border: var(--border-w) solid var(--border-strong);
+  border: var(--border-w) solid var(--border-control);
   border-radius: var(--radius-md);
   padding: 0 var(--space-3);
   height: 40px;
@@ -193,7 +198,7 @@
   width: 100%; height: 40px;
   padding: 0 38px 0 var(--space-3);
   background: var(--surface-card);
-  border: var(--border-w) solid var(--border-strong);
+  border: var(--border-w) solid var(--border-control);
   border-radius: var(--radius-md);
   font-family: var(--font-sans); font-size: var(--text-base); color: var(--text-strong);
   cursor: pointer;
@@ -209,7 +214,7 @@
 .ciq-check input { position: absolute; opacity: 0; width: 0; height: 0; }
 .ciq-check__box {
   width: 18px; height: 18px; border-radius: var(--radius-xs);
-  border: var(--border-w-strong) solid var(--border-strong);
+  border: var(--border-w-strong) solid var(--border-control);
   background: var(--surface-card);
   display: flex; align-items: center; justify-content: center;
   color: var(--text-on-accent);

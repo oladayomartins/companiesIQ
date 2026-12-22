@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Badge, Button, Icon } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
 import { getRegisterTotals } from "@/lib/register-snapshot";
@@ -52,6 +53,7 @@ export default async function AlternativePage({ params }: { params: Promise<{ co
       />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">{c.name} alternative</span>
         <h1 className="pricing-hero__title">{c.h1}</h1>
         <p className="pricing-hero__sub">{c.intro}</p>
@@ -90,7 +92,7 @@ export default async function AlternativePage({ params }: { params: Promise<{ co
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Side by side</span>
           <h2 className="section__title">CompaniesIQ vs {c.name}.</h2>
@@ -150,7 +152,7 @@ export default async function AlternativePage({ params }: { params: Promise<{ co
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Which should you choose?</span>
           <h2 className="section__title">Honest answer: it depends on the job.</h2>
@@ -186,7 +188,7 @@ export default async function AlternativePage({ params }: { params: Promise<{ co
         </p>
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">See why teams pick CompaniesIQ.</h2>
           <p className="cta__sub">Search 5.5M UK companies free. Upgrade to track, alert and export the data that matters.</p>

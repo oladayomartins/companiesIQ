@@ -1,8 +1,8 @@
 /* ============================================================
    CompaniesIQ — Typography tokens
    ------------------------------------------------------------
-     · Everything:             Archivo
-     · Marketing display:      Archivo, slightly expanded (--display-stretch)
+     · Public site:            Plus Jakarta Sans
+     · Signed-in app:          Archivo
      · Data / figures / codes: JetBrains Mono (tabular)
    ============================================================ */
 :root {
@@ -10,12 +10,9 @@
   /* The two families, self-hosted via next/font (app/layout.tsx). Each var
      falls back to the stack next/font generates plus a system stack, so text
      is readable and correctly sized even if a font file never arrives. */
-  /* Archivo is the UI sans AND the data-heading face — one family, not two. */
-  --font-sans:    var(--font-archivo), system-ui, -apple-system, sans-serif;
-  --font-grotesk: var(--font-archivo), system-ui, -apple-system, sans-serif;
+  --font-sans:    var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-grotesk: var(--font-sans);
   --font-mono:    var(--font-jetbrains), ui-monospace, 'SF Mono', Menlo, monospace;
-
-  --display-stretch: 110%;  /* @kind font */
 
   /* ---- Type scale (rem-ish px, 1.0 base = 16px) -----------
      The UI range (10-18px) is where the work happens, so it steps 1px at a
@@ -62,6 +59,12 @@
 
   /* ---- Numeric features (tabular for all data) ------------ */
   --num-tabular: "tnum" 1, "lnum" 1;  /* @kind other */
+}
+
+/* The signed-in app, dialogs included, keeps its denser face. */
+body:has(.app-root) {
+  --font-sans:    var(--font-archivo), system-ui, -apple-system, sans-serif;
+  --font-grotesk: var(--font-sans);
 }
 
 /* Headline helper */

@@ -62,7 +62,7 @@ const COLS: [string, [string, string][]][] = [
 
 export function SiteFooter() {
   return (
-    <footer className="site-foot ciq-dark">
+    <footer className="site-foot">
       <div className="site-foot__inner">
         <div className="site-foot__brand">
           <div className="site-logo">

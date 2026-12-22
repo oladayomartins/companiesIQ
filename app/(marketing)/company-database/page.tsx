@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { guidesForData } from "@/lib/guides";
 import { JsonLd } from "@/components/JsonLd";
@@ -109,6 +110,7 @@ export default async function CompanyDatabasePage() {
       />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">UK company database</span>
         <h1 className="pricing-hero__title">The whole UK register, in one searchable database.</h1>
         <p className="pricing-hero__sub">
@@ -152,7 +154,7 @@ export default async function CompanyDatabasePage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Browse the database</span>
           <h2 className="section__title">Every way in.</h2>
@@ -197,7 +199,7 @@ export default async function CompanyDatabasePage() {
           {USE_GRID.map((u) => (
             <div className="faq-item" key={u.who}>
               <h3 className="faq-item__q">
-                <span className="feat__icon" style={{ display: "inline-flex", marginRight: 8, verticalAlign: "middle" }}>
+                <span className="feat__icon">
                   <Icon name={u.icon} size={16} />
                 </span>
                 {u.who}
@@ -225,11 +227,11 @@ export default async function CompanyDatabasePage() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section section--tail">
         <RelatedGuides guides={guidesForData()} title="Learn the basics" />
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">Search the UK company database.</h2>
           <p className="cta__sub">Free to search all 5.5M companies. Upgrade to save, alert and export.</p>

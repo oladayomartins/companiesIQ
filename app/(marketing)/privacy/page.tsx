@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -12,6 +13,7 @@ export default function PrivacyPage() {
   return (
     <main className="site" id="main-content" tabIndex={-1}>
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Legal</span>
         <h1 className="pricing-hero__title">Privacy Policy</h1>
         <p className="pricing-hero__sub">Last updated 18 September 2026. How we handle personal data under UK GDPR.</p>

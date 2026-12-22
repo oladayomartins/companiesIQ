@@ -68,7 +68,7 @@
 .gr-pkg__btn { margin-top: 16px; display: block; text-align: center; font-family: var(--font-sans); font-weight: 700; font-size: var(--text-ui); text-decoration: none; color: var(--accent); background: var(--accent-tint); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--radius-md); padding: 10px 14px; transition: background var(--dur-fast) var(--ease-out); }
 .gr-pkg__btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .gr-pkg__btn--rec { color: var(--accent-contrast); background: var(--accent); border-color: var(--accent); }
-.gr-pkg__btn--rec:hover { background: var(--accent-hover); }
+.gr-pkg__btn--rec:hover { background: var(--accent-hover); color: var(--accent-contrast); }
 .gr-offer-cta { margin-top: 20px; text-align: center; }
 
 /* Visibility snapshot (you vs competitors) */

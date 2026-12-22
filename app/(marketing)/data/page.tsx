@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
 import { getRegisterTotals } from "@/lib/register-snapshot";
@@ -114,6 +115,7 @@ export default async function DataPage() {
       <JsonLd data={[WEBPAGE, DATASET, BREADCRUMB, FAQ_SCHEMA]} />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Data &amp; coverage</span>
         <h1 className="pricing-hero__title">The UK company data behind every answer.</h1>
         <p className="pricing-hero__sub">
@@ -149,7 +151,7 @@ export default async function DataPage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Coverage &amp; freshness</span>
           <h2 className="section__title">Live, complete and dated.</h2>
@@ -222,7 +224,7 @@ export default async function DataPage() {
         </div>
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">Put the UK register to work.</h2>
           <p className="cta__sub">Search 5.5M companies free. Upgrade to track, alert and export the data that matters.</p>

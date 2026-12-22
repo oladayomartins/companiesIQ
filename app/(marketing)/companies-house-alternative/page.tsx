@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
 import { getRegisterTotals } from "@/lib/register-snapshot";
@@ -144,6 +145,7 @@ export default async function CompaniesHouseAlternativePage() {
       />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Companies House alternative</span>
         <h1 className="pricing-hero__title">A faster way to search and monitor UK companies.</h1>
         <p className="pricing-hero__sub">
@@ -187,7 +189,7 @@ export default async function CompaniesHouseAlternativePage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section">
         <div className="section__head">
           <span className="eyebrow">Side by side</span>
           <h2 className="section__title">Companies House vs CompaniesIQ.</h2>
@@ -270,7 +272,7 @@ export default async function CompaniesHouseAlternativePage() {
         </div>
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">The register, without the limits.</h2>
           <p className="cta__sub">Search 5.5M UK companies free. Upgrade to monitor, alert and export the data that matters.</p>

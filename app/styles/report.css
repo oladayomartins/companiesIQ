@@ -95,7 +95,6 @@
 .rep-head { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 32px; border-bottom: 1px solid var(--border-hair); position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--surface-card) 80%, transparent); backdrop-filter: blur(8px); }
 .rep-head__logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
 .rep-head__word { font-family: var(--font-grotesk); font-weight: 800; font-size: var(--text-card); color: var(--text-strong); letter-spacing: -0.02em; }
-.rep-head__iq { color: var(--accent); }
 .rep-head__cta { display: flex; align-items: center; gap: 16px; min-width: 0; margin-left: auto; }
 .rep-head__link { color: var(--text-muted); text-decoration: none; font-weight: 600; font-size: var(--text-ui); }
 .rep-head__link:hover { color: var(--text-strong); }
@@ -185,12 +184,12 @@
    chrome. These layout wrappers centre the list + article the same way the
    about/pricing pages do; all blog styles above are token-based, so they render
    light here and still work under .ciq-dark elsewhere. */
-.blog-index { max-width: var(--container-xl); margin: 0 auto; padding: 8px 32px 8px; }
+.blog-index { max-width: var(--site-w); margin: 0 auto; padding: 48px 32px 96px; }
 .blog-article { max-width: 760px; margin: 0 auto; padding: 24px 24px 8px; }
 .blog-faq__title { font-family: var(--font-grotesk); font-weight: 800; font-size: 22px; letter-spacing: -0.02em; color: var(--text-strong); margin: 0 0 4px; }
 @media (max-width: 560px) {
   .blog-post__title { font-size: 27px; }
-  .blog-index { padding: 8px 16px; }
+  .blog-index { padding: 28px 16px 56px; }
   .blog-article { padding: 16px 16px 8px; }
 }
 
@@ -255,9 +254,9 @@
 @media (max-width: 980px) { .city-cols { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .city-cols { grid-template-columns: 1fr; } }
 
-.public-cta { margin-top: 40px; padding: 32px; border: 1px solid var(--border-hair); border-radius: var(--radius-lg); background: var(--surface-sunken); text-align: center; }
-.public-cta__title { font-family: var(--font-grotesk); font-weight: 800; font-size: var(--text-xl); letter-spacing: -0.02em; color: var(--text-strong); margin: 0 0 8px; }
-.public-cta__sub { color: var(--text-muted); max-width: 560px; margin: 0 auto 18px; line-height: 1.55; }
+.public-cta { margin-top: 40px; padding: 48px 32px; border-radius: 18px; text-align: center; }
+.public-cta__title { font-family: var(--font-grotesk); font-weight: 600; font-size: 28px; line-height: 1.2; letter-spacing: -0.02em; color: var(--text-strong); margin: 0 0 8px; }
+.public-cta__sub { color: var(--text-body); max-width: 560px; margin: 0 auto 18px; line-height: 1.55; }
 .public-cta__row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 
 @media (max-width: 980px) {
@@ -274,7 +273,8 @@
   .rep-foot { padding: 22px 16px; }
   .unlock-gate__list { grid-template-columns: 1fr; }
   .public-grid { grid-template-columns: 1fr; }
-  .public-cta { padding: 24px 16px; }
+  .public-cta { padding: 36px 16px; }
+  .public-cta__title { font-size: 24px; }
 }
 
 /* ── Recent changes timeline ────────────────────────────────────── */

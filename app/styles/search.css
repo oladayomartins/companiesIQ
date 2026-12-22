@@ -29,7 +29,7 @@
 
 .sx-box {
   display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px;
-  border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-card);
+  border: 1px solid var(--border-control); border-radius: 12px; background: var(--surface-card);
   max-width: 640px;
 }
 .sx-box:focus-within { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--focus-ring); }
@@ -129,7 +129,7 @@
 .sx-facet__opt:hover:not(:disabled) { background: var(--surface-sunken); }
 .sx-facet__opt.is-empty { opacity: .4; cursor: default; }
 .sx-facet__mark {
-  width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--border-strong);
+  width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--border-control);
   display: flex; align-items: center; justify-content: center; color: var(--accent-contrast);
 }
 .sx-facet__opt.is-on .sx-facet__mark { background: var(--accent); border-color: var(--accent); }
@@ -204,7 +204,7 @@
 .sx-td--score { font-size: 14px; font-weight: 650; color: var(--text-strong); text-align: right; }
 .sx-td--pick { display: flex; align-items: center; cursor: pointer; }
 .sx-pick {
-  width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--border-strong);
+  width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--border-control);
   display: flex; align-items: center; justify-content: center; color: var(--accent-contrast);
 }
 .sx-td--pick.is-on .sx-pick { background: var(--accent); border-color: var(--accent); }

@@ -1,24 +1,25 @@
 import type { Metadata } from "next";
-import { Archivo, JetBrains_Mono } from "next/font/google";
+import { Archivo, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@/components/Analytics";
 import { JsonLd } from "@/components/JsonLd";
 import { Toaster } from "@/components/ui/Toaster";
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_KEYWORDS, BRAND_VARIANTS, COMPANIES_HOUSE_PROFILE } from "@/lib/site";
 
-// The two families the design system calls for, self-hosted by
+// The families the design system calls for, self-hosted by
 // next/font at build time. This replaces a render-blocking Google Fonts
 // stylesheet: there is no third-party request on the critical path, the files
 // are preloaded automatically, and next/font generates size-adjusted fallback
 // metrics so the swap cannot shift layout (CLS stays 0 while the webfont loads).
 //
-//   Archivo       UI and headings. The variable file, with its width axis:
-//                 marketing display type is set slightly expanded.
+//   Plus Jakarta Sans  the public site
+//   Archivo         the signed-in app, so not preloaded for everyone
 //   JetBrains Mono  micro-labels, figures in tables, source lines
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], display: "swap", variable: "--font-jakarta" });
 const archivo = Archivo({
   subsets: ["latin"],
-  axes: ["wdth"],
   display: "swap",
+  preload: false,
   variable: "--font-archivo",
 });
 const jetbrains = JetBrains_Mono({
@@ -81,7 +82,7 @@ const SITE_SCHEMA = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${jetbrains.variable}`}>
+    <html lang="en" className={`${jakarta.variable} ${archivo.variable} ${jetbrains.variable}`}>
       <body>
         {children}
         <Toaster />

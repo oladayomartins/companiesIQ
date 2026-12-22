@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Button } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { RegisterFigures } from "@/components/marketing/Register";
 import { getRegisterSnapshot } from "@/lib/register-snapshot";
 import { JsonLd } from "@/components/JsonLd";
@@ -91,6 +92,7 @@ export default async function AboutPage() {
       <JsonLd data={[ABOUT_PAGE, BREADCRUMB, FAQ_SCHEMA]} />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">About</span>
         <h1 className="pricing-hero__title">Know every UK company.</h1>
         <p className="pricing-hero__sub">
@@ -191,7 +193,7 @@ export default async function AboutPage() {
 
       {/* Both archetypes end identically: the shared dark band, then the
           footer. /about was the one editorial page that skipped it. */}
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
           <h2 className="cta__title">See new UK businesses before everyone else.</h2>
           <p className="cta__sub">

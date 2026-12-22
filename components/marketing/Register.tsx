@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { TrendChart } from "@/components/marketing/TrendChart";
 import { fmtNumber } from "@/lib/format";
 import { slugify } from "@/lib/slug";
 import type { RegisterSnapshot } from "@/lib/register-snapshot";
@@ -13,10 +13,8 @@ export function RegisterPanel({ data }: { data: RegisterSnapshot }) {
   const chart = daily.length >= 7;
   const main = chart || registered != null;
   if (!main && !newest.length) return null;
-  const max = Math.max(...daily.map((d) => d.value ?? 0), 1);
-  const best = daily.find((d) => d.value === max);
   return (
-    <div className={"reg ciq-dark" + (main && newest.length ? "" : " reg--single")}>
+    <div className={"reg" + (main && newest.length ? "" : " reg--single")}>
       {main ? (
         <div className={"reg__main" + (chart ? "" : " reg__main--bare")}>
           <div className="reg__head">
@@ -24,24 +22,7 @@ export function RegisterPanel({ data }: { data: RegisterSnapshot }) {
             <p className="reg__cap">companies registered in the UK in the last 30 days</p>
           </div>
           {chart ? (
-            <>
-              <div
-                className="reg__bars"
-                role="img"
-                aria-label={`Companies registered each day from ${daily[0].label} to ${daily[daily.length - 1].label}. ${best ? `The busiest day was ${best.label}, with ${fmtNumber(max)}.` : ""}`}
-              >
-                {daily.map((d, i) => (
-                  <span className="reg__col" key={d.label} data-tip={`${d.label}: ${d.value == null ? "not read yet" : fmtNumber(d.value)}`}>
-                    {d.value == null ? null : <span className="reg__bar" style={{ "--h": `${(d.value / max) * 100}%`, "--i": i } as CSSProperties} />}
-                  </span>
-                ))}
-              </div>
-              <div className="reg__axis" aria-hidden="true">
-                <span>{daily[0].label}</span>
-                <span>Quietest at weekends</span>
-                <span>{daily[daily.length - 1].label}</span>
-              </div>
-            </>
+            <TrendChart daily={daily} />
           ) : null}
         </div>
       ) : null}

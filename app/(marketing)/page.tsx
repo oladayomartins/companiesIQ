@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { Icon, Button } from "@/components/ds";
+import type { CSSProperties } from "react";
+import { Icon, Button, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { HeroSearch } from "@/components/marketing/HeroSearch";
-import { RegisterFigures, RegisterPanel } from "@/components/marketing/Register";
+import { HomeStats, MonthChart, NewestRows, registerLines, ReportCard, StackCard } from "@/components/marketing/Home";
 import { FitDemo } from "@/components/marketing/FitDemo";
 import { FIT_MODELS } from "@/lib/fit-models";
 import { getRegisterSnapshot } from "@/lib/register-snapshot";
@@ -20,13 +22,28 @@ export const metadata = {
 
 export const revalidate = 3600;
 
-const REPORT: [string, string][] = [
-  ["Directors and owners", "Who runs it, who controls it, and since when."],
-  ["Accounts", "What it has filed, and when the next set is due."],
-  ["Charges", "Loans secured against the company, and who holds them."],
-  ["Filing history", "Every document on the register. The complete history is on paid plans."],
-  ["Contact details", "The email and phone a company publishes on its own website, with the page they came from. On paid plans."],
+const EXAMPLES: [string, string][] = [
+  ["Care companies in Manchester", "/search?q=New+care+companies+in+Manchester"],
+  ["AI startups in London", "/search?q=AI+startups+in+London"],
+  ["Builders registered this week", "/search?q=Construction+companies+registered+this+week"],
 ];
+
+const COMPARE: [string, string][] = [
+  ["Put together once, then ages", "Updated daily from the register"],
+  ["The same names for every buyer", "Scored for what you sell"],
+  ["Often no source for each record", "Facts dated and sourced"],
+  ["Runs out once you have called it", "New matches sent to you by email"],
+  ["Paid for up front, in bulk", "Free to search, monthly if you need more"],
+];
+
+const USE_ICONS: Record<string, IconName> = {
+  accountants: "file",
+  recruiters: "users",
+  "marketing-agencies": "globe",
+  "sales-teams": "briefcase",
+  investors: "trendUp",
+  "insurance-brokers": "shield",
+};
 
 const PLANS: { id: PlanId; line: string; points: string[] }[] = [
   { id: "free", line: "Search and read", points: ["Search every UK company", "Company profiles with a score", "Weekly email of new companies"] },
@@ -45,47 +62,109 @@ export default async function LandingPage() {
       return r ? [{ ...e, ...r }] : [];
     })
     .sort((a, b) => b.change - a.change);
+  const widest = Math.max(...markets.map((m) => Math.abs(m.change)), 1);
   const periods = [...new Set(markets.map((m) => m.period))];
 
   return (
-    <main className="site" id="main-content" tabIndex={-1}>
-      <section className="lead">
-        <div className="lead__top">
-          <h1 className="lead__title">Every new UK company, the day it appears.</h1>
-          <div className="lead__do">
-            <p className="lead__sub">
-              CompaniesIQ turns the Companies House register into a live list of businesses worth calling. See which ones
-              fit what you sell, and get new matches by email.
-            </p>
+    <main className="site hp" id="main-content" tabIndex={-1}>
+      <section className="hp-hero">
+        <RegisterField repeat lines={registerLines(snap.newest)} />
+        <div className="hp-hero__inner">
+          <p className="hp-pill">Updated daily from Companies House</p>
+          <h1 className="hp-hero__t">Every new UK company, the day it appears</h1>
+          <p className="hp-hero__b">See which new businesses fit what you sell, and get the next ones by email.</p>
+          <div className="hp-actions hp-actions--mid">
+            <Button href="/sign-in" variant="primary" size="lg">
+              Start free
+            </Button>
+            <Button href="/pricing" variant="secondary" size="lg">
+              See pricing
+            </Button>
+          </div>
+          <div className="hp-find">
+            <p className="hp-find__l">Search the whole UK register. No account needed.</p>
             <HeroSearch />
-            <p className="lead__note">Free to search. No card needed.</p>
+            <ul className="hp-find__eg" aria-label="Example searches">
+              {EXAMPLES.map(([label, href]) => (
+                <li key={href}>
+                  <Link href={href}>{label}</Link>
+                </li>
+              ))}
+            </ul>
+            <NewestRows newest={snap.newest} />
           </div>
         </div>
-        <RegisterPanel data={snap} />
       </section>
 
-      <section className="strip" aria-label="The register today">
-        <RegisterFigures data={snap} />
-      </section>
-
-      <section className="section">
-        <p className="say">
-          A new company chooses its accountant, insurer, bank and web agency in its first few months.{" "}
-          <span>By the time it turns up on a bought list, those choices are made. CompaniesIQ shows you the company on day one.</span>
-        </p>
-      </section>
-
-      <section className="section section--alt">
-        <div className="section__head">
-          <h2 className="section__title">Tell it what you sell. It scores every company for you.</h2>
-          <p className="section__lede">A lender and a web agency should not see the same list. Pick a trade to see what its score looks at.</p>
+      <section className="hp-strip" aria-label="The register today">
+        <HomeStats data={snap} />
+        <div className="hp-src">
+          <span>Built on public records</span>
+          <Link href="/sources">Companies House</Link>
+          <Link href="/sources">Office for National Statistics</Link>
+          <Link href="/sources">Nomis labour market data</Link>
         </div>
-        <FitDemo models={FIT_MODELS} />
       </section>
 
-      <section className="section">
-        <div className="section__head">
-          <h2 className="section__title">Search once. The next ones come to you.</h2>
+      <section className="hp-sec">
+        <div className="hp-head">
+          <h2 className="hp-h2">From a new name on the register to a call worth making</h2>
+        </div>
+        <div className="hp-stack">
+          <StackCard
+            title="New companies"
+            body="Every company formed in the UK, searchable within a day. Describe what you want in plain English, or filter by trade, place and age."
+            points={[
+              ["calendar", "New registrations every day"],
+              ["pin", "By town, city or region"],
+              ["filter", "By trade, age and status"],
+            ]}
+            action={
+              <Button href="/search" variant="secondary">
+                Search companies
+              </Button>
+            }
+          >
+            <MonthChart data={snap} />
+          </StackCard>
+          <StackCard
+            title="A score for what you sell"
+            body="A lender and a web agency should not see the same list. Pick a trade to see what its score looks at."
+            points={[
+              ["check", "Each check shows how much it counts"],
+              ["shield", "What can’t be checked is left out, not guessed"],
+            ]}
+            action={
+              <Button href="/product" variant="secondary">
+                How scoring works
+              </Button>
+            }
+          >
+            <FitDemo models={FIT_MODELS} />
+          </StackCard>
+          <StackCard
+            title="Company reports"
+            body="One page instead of a dozen filings. Everything the register knows about a company, dated and sourced."
+            points={[
+              ["users", "Who runs it and who controls it"],
+              ["file", "What it has filed and what is due"],
+              ["globe", "Published contact details, on paid plans"],
+            ]}
+            action={
+              <Button href="/search" variant="secondary">
+                Look up a company
+              </Button>
+            }
+          >
+            <ReportCard company={snap.newest[0]} />
+          </StackCard>
+        </div>
+      </section>
+
+      <section className="hp-sec hp-sec--line">
+        <div className="hp-head">
+          <h2 className="hp-h2">Search once. The next ones come to you</h2>
+          <p className="hp-lede">Save a search as a market and we keep watching it.</p>
         </div>
         <ol className="flow">
           <li className="flow__i">
@@ -100,7 +179,7 @@ export default async function LandingPage() {
                 <span>Last 30 days</span>
               </div>
             </div>
-            <h3 className="flow__t">Search</h3>
+            <h3 className="flow__t">1. Search</h3>
             <p className="flow__b">Describe the companies you want in plain English, or filter by trade, place, age and status.</p>
           </li>
           <li className="flow__i">
@@ -115,8 +194,8 @@ export default async function LandingPage() {
                 Restaurants, Bristol <span className="mini__on">Daily</span>
               </div>
             </div>
-            <h3 className="flow__t">Save</h3>
-            <p className="flow__b">Keep the search as a market. Analyst holds 10 of them, Team holds 50.</p>
+            <h3 className="flow__t">2. Save</h3>
+            <p className="flow__b">Keep the search as a market, and we check the register for new matches.</p>
           </li>
           <li className="flow__i">
             <div className="flow__ui" aria-hidden="true">
@@ -128,17 +207,17 @@ export default async function LandingPage() {
                 <span>Restaurants, Bristol: 2 new</span>
               </div>
             </div>
-            <h3 className="flow__t">Get the email</h3>
+            <h3 className="flow__t">3. Get the email</h3>
             <p className="flow__b">New matches arrive each morning on paid plans, and weekly on Free. Open one, check it, make the call.</p>
           </li>
         </ol>
       </section>
 
       {markets.length >= 3 ? (
-        <section className="section section--alt">
-          <div className="section__head">
-            <h2 className="section__title">See which markets are filling up.</h2>
-            <p className="section__lede">
+        <section className="hp-sec hp-sec--line">
+          <div className="hp-head">
+            <h2 className="hp-h2">Know which markets are growing, and which are not</h2>
+            <p className="hp-lede">
               New companies registered{periods.length === 1 ? ` in ${periods[0]}` : ""}, and how that compares with a year
               earlier. From our own published counts of the register.
             </p>
@@ -150,6 +229,7 @@ export default async function LandingPage() {
                   <th scope="col">Market</th>
                   <th scope="col" className="mtable__num">New companies</th>
                   <th scope="col" className="mtable__num">On last year</th>
+                  <td className="mtable__bar" />
                   <th scope="col"><span className="sr-only">Links</span></th>
                 </tr>
               </thead>
@@ -164,6 +244,9 @@ export default async function LandingPage() {
                       {m.change >= 0 ? "+" : "\u2212"}
                       {Math.abs(m.change).toFixed(1)}%
                     </td>
+                    <td className="mtable__bar" aria-hidden="true">
+                      <span className={m.change >= 0 ? "is-up" : "is-down"} style={{ "--w": `${(Math.abs(m.change) / widest) * 50}%` } as CSSProperties} />
+                    </td>
                     <td className="mtable__go">
                       <Link href={m.buildHref} aria-label={`See new ${m.market.noun}`}>
                         See companies <Icon name="arrowRight" size={14} />
@@ -177,52 +260,52 @@ export default async function LandingPage() {
         </section>
       ) : null}
 
-      <section className="section split">
-        <div className="section__head">
-          <h2 className="section__title">One page, instead of a dozen filings.</h2>
-          <p className="section__lede">Open any company and everything the register knows about it is already put together, dated and sourced.</p>
-          <div className="hero__actions">
-            <Button href="/search" variant="secondary" size="lg">
-              Look up a company
-            </Button>
+      <section className="hp-sec hp-sec--line">
+        <div className="hp-head">
+          <h2 className="hp-h2">Reach them before the bought list does</h2>
+          <p className="hp-lede">
+            A new company chooses its accountant, insurer, bank and web agency in its first few months.
+          </p>
+        </div>
+        <div className="hp-vs">
+          <div className="hp-vs__c">
+            <h3>A typical bought list</h3>
+            <ul>{COMPARE.map(([a]) => <li key={a}><Icon name="x" size={16} />{a}</li>)}</ul>
+          </div>
+          <div className="hp-vs__c hp-vs__c--us">
+            <h3>CompaniesIQ</h3>
+            <ul>{COMPARE.map(([, b]) => <li key={b}><Icon name="check" size={16} />{b}</li>)}</ul>
           </div>
         </div>
-        <dl className="rows">
-          {REPORT.map(([t, b]) => (
-            <div className="rows__i" key={t}>
-              <dt>{t}</dt>
-              <dd>{b}</dd>
-            </div>
-          ))}
-        </dl>
       </section>
 
-      <section className="section split">
-        <div className="section__head">
-          <h2 className="section__title">Built for people who sell to businesses.</h2>
+      <section className="hp-sec hp-sec--line">
+        <div className="hp-head">
+          <h2 className="hp-h2">Built for people who sell to businesses</h2>
         </div>
-        <ul className="rows rows--links">
+        <ul className="hp-uses">
           {USE_CASES.map((u) => (
             <li key={u.slug}>
-              <Link className="rows__i" href={`/use-cases/${u.slug}`}>
-                <h3 className="rows__t">{u.cardTitle}</h3>
-                <span className="rows__b">{u.cardBody}</span>
-                <span className="rows__go"><Icon name="arrowRight" size={18} /></span>
+              <Link className="hp-use" href={`/use-cases/${u.slug}`}>
+                <span className="hp-ic hp-ic--lg"><Icon name={USE_ICONS[u.slug] ?? "building"} size={22} /></span>
+                <h3>{u.cardTitle}</h3>
+                <p>{u.cardBody}</p>
+                <span className="hp-more">Learn more <Icon name="arrowRight" size={16} /></span>
               </Link>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="section section--alt">
-        <div className="section__head">
-          <h2 className="section__title">Start free. Pay when it brings you work.</h2>
+      <section className="hp-sec hp-sec--line">
+        <div className="hp-head">
+          <h2 className="hp-h2">Start free. Pay when it brings you work</h2>
         </div>
         <div className="plans">
           {PLANS.map(({ id, line, points }) => {
             const p = planById(id);
             return (
-              <div className="plans__i" key={id}>
+              <div className={"plans__i" + (id === "analyst" ? " plans__i--mid" : "")} key={id}>
                 <h3 className="plans__n">{p.name}</h3>
                 <p className="plans__line">{line}</p>
                 <p className="plans__p">
@@ -238,27 +321,28 @@ export default async function LandingPage() {
                     </li>
                   ))}
                 </ul>
+                <Button href={p.monthly ? "/pricing" : "/sign-in"} variant={id === "analyst" ? "primary" : "secondary"} block>
+                  {p.monthly ? `Choose ${p.name}` : "Start free"}
+                </Button>
               </div>
             );
           })}
         </div>
-        <div className="hero__actions">
-          <Button href="/pricing" variant="secondary" size="lg" iconRight="arrowRight">
-            Compare all plans
-          </Button>
+        <div className="hp-all">
+          <Link href="/pricing">Compare every feature, and Enterprise <Icon name="arrowRight" size={16} /></Link>
         </div>
       </section>
 
-      <section className="cta ciq-dark">
+      <section className="cta">
         <div className="cta__inner">
-          <h2 className="cta__title">Be the first call they get.</h2>
-          <p className="cta__sub">Search every UK company free. Upgrade when you want the new ones sent to you.</p>
+          <h2 className="cta__title">Be the first call they get</h2>
+          <p className="cta__sub">Search every UK company free. Upgrade when you want the new ones sent to you each day.</p>
           <div className="cta__actions">
-            <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
+            <Button href="/sign-in" variant="primary" size="lg">
               Start free
             </Button>
-            <Button href="/pricing" variant="ghost" size="lg">
-              See pricing
+            <Button href="/sources" variant="ghost" size="lg">
+              Check our sources
             </Button>
           </div>
         </div>

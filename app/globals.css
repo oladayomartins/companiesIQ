@@ -1,10 +1,9 @@
 /* ============================================================
    CompaniesIQ — global entry point (Next.js)
    Design tokens + base + component & page styles, all derived
-   from the Claude Design handoff bundle. Warm palette only:
-   orange accent, warm neutrals — no cool grey, no gradients,
-   no purple. Two surfaces: light "paper" (default) and dark
-   "ink" (class="ciq-dark").
+   from the Claude Design handoff bundle. Two surfaces: the
+   light public site (default: cool page, white cards, blue data,
+   orange buttons) and the dark app (class="ciq-dark").
    ============================================================ */
 @import "./styles/tokens.fonts.css";
 @import "./styles/tokens.colors.css";
@@ -14,6 +13,7 @@
 @import "./styles/ds-components.css";
 @import "./styles/marketing.css";
 @import "./styles/home.css";
+@import "./styles/home-v2.css";
 @import "./styles/app.css";
 @import "./styles/report.css";
 @import "./styles/guides.css";

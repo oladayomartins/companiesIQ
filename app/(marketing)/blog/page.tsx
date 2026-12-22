@@ -7,6 +7,7 @@ import { getPublishedPosts } from "@/lib/posts";
 import { BlogCard } from "@/components/marketing/BlogCard";
 import { PublicCta } from "@/components/public/PublicShell";
 import { SiteFooter } from "@/components/marketing/Footer";
+import { RegisterField } from "@/components/marketing/RegisterField";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 
@@ -70,6 +71,7 @@ export default async function BlogIndex({
       <JsonLd data={blogSchema} />
 
       <section className="pricing-hero">
+        <RegisterField />
         <span className="eyebrow">Blog</span>
         <h1 className="pricing-hero__title">Insights</h1>
         <p className="pricing-hero__sub">

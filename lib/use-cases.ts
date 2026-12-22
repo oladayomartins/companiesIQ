@@ -68,7 +68,7 @@ export const USE_CASES: UseCase[] = [
     persona: "Accountants",
     forLabel: "For accountants",
     cardTitle: "Accountants & bookkeepers",
-    cardBody: "Reach newly incorporated companies that need accounting, tax and compliance support — in their first weeks.",
+    cardBody: "Reach newly incorporated companies that need accounting, tax and compliance support, in their first weeks.",
     cardIcon: "file",
     metaTitle: "New Client Leads for Accountants — newly incorporated UK companies",
     metaDescription:
@@ -174,7 +174,7 @@ export const USE_CASES: UseCase[] = [
     persona: "Marketing agencies",
     forLabel: "For agencies",
     cardTitle: "Marketing, web & SEO agencies",
-    cardBody: "Find new businesses that need a website, branding and marketing — the moment they incorporate.",
+    cardBody: "Find new businesses that need a website, branding and marketing, within a day of forming.",
     cardIcon: "trendUp",
     metaTitle: "Agency Leads — new UK businesses that need marketing, web & SEO",
     metaDescription:
@@ -232,7 +232,7 @@ export const USE_CASES: UseCase[] = [
     persona: "B2B sales teams",
     forLabel: "For sales teams",
     cardTitle: "B2B sales teams",
-    cardBody: "Build targeted account lists by sector, size and location — and hand sales a clean, exportable set of prospects.",
+    cardBody: "Build targeted account lists by sector, size and location, and hand sales a clean, exportable set of prospects.",
     cardIcon: "briefcase",
     metaTitle: "B2B Prospecting — build targeted UK account lists from the register",
     metaDescription:
@@ -284,7 +284,7 @@ export const USE_CASES: UseCase[] = [
     persona: "Investors & analysts",
     forLabel: "For investors",
     cardTitle: "Investors & analysts",
-    cardBody: "Discover new startups and emerging sectors as they form, and track high-growth companies from live formation data.",
+    cardBody: "Discover new startups and emerging sectors as they form, and track high-growth companies from daily formation data.",
     cardIcon: "barChart",
     metaTitle: "UK Startup & Deal Sourcing — discover new companies and emerging sectors",
     metaDescription:
@@ -342,7 +342,7 @@ export const USE_CASES: UseCase[] = [
     persona: "Commercial insurance brokers",
     forLabel: "For insurance brokers",
     cardTitle: "Commercial insurance brokers",
-    cardBody: "Business insurance leads from the companies forming this week — matched to the trades and risks you write.",
+    cardBody: "Business insurance leads from the companies forming this week, matched to the trades and risks you write.",
     cardIcon: "shield",
     // Search Console (Oct 2026): this page drew 2,297 impressions at position
     // ~77 on "insurance leads", "business insurance leads", "leads for
