@@ -14,6 +14,8 @@ configured so these send from `noreply@companiesiq.co.uk`.)
 |---|---|---|
 | **Magic Link** | `magic-link.html` | `Your CompaniesIQ sign-in code` |
 | **Confirm signup** | `confirm-signup.html` | `Your CompaniesIQ confirmation code` |
+| **Invite user** | `invite-user.html` | `You're invited to CompaniesIQ` |
+| **Reauthentication** | `reauthentication.html` | `Your CompaniesIQ security code` |
 | **Reset password** | `reset-password.html` | `Reset your CompaniesIQ password` |
 | **Change email address** | `change-email.html` | `Confirm your new email · CompaniesIQ` |
 
@@ -22,5 +24,9 @@ page asks for a typed code, and an email scanner opening a link would use up the
 same one-time code. Returning users get Magic Link; first-time users get Confirm
 signup (when "Confirm email" is enabled).
 
-Reset password and Change email address use `{{ .ConfirmationURL }}`. The app does
-not trigger either today, so they only matter if those features are added.
+The app does not trigger the other four today; they are branded in case one is
+sent from the Supabase dashboard or a feature is added later. Reauthentication
+shows a code. Invite user links to the sign-in page, because the app does not
+handle Supabase invite links. Reset password and Change email address use
+`{{ .ConfirmationURL }}`. There is no page for setting a password, so a reset link
+has nowhere useful to go until password sign-in is built.
