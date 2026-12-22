@@ -5,7 +5,7 @@ import { Badge, Button, Icon } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
-import { getRegisterKpis } from "@/lib/live-stats";
+import { getRegisterTotals } from "@/lib/register-snapshot";
 import { breadcrumbLd, webPageLd, faqLd } from "@/lib/seo-schema";
 import { getUseCase, USE_CASES } from "@/lib/use-cases";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
@@ -48,7 +48,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ person
 
   const path = `/use-cases/${uc.slug}`;
   const [kpis, focus, editions] = await Promise.all([
-    getRegisterKpis(30).catch(() => null),
+    getRegisterTotals(),
     // Live counts for the sectors this audience sells into (cached 6h each).
     Promise.all((uc.sectorFocus ?? []).map(async (f) => ({ ...f, m: await getMarketSummary({ sector: f.sector }) }))),
     // Latest published Commercial Opportunity edition for each market this

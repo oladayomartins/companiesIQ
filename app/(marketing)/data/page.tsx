@@ -4,7 +4,7 @@ import { Badge, Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
-import { getRegisterKpis } from "@/lib/live-stats";
+import { getRegisterTotals } from "@/lib/register-snapshot";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -107,7 +107,7 @@ const FAQ_SCHEMA = {
 };
 
 export default async function DataPage() {
-  const kpis = await getRegisterKpis(30).catch(() => null);
+  const kpis = await getRegisterTotals();
 
   return (
     <main className="site" id="main-content" tabIndex={-1}>

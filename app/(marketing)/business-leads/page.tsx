@@ -4,7 +4,7 @@ import { Badge, Button, Icon, type IconName } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
-import { getRegisterKpis } from "@/lib/live-stats";
+import { getRegisterTotals } from "@/lib/register-snapshot";
 import { breadcrumbLd, webPageLd, faqLd } from "@/lib/seo-schema";
 import { SITE_URL } from "@/lib/site";
 import { slugify } from "@/lib/slug";
@@ -87,7 +87,7 @@ const FAQS: [string, string][] = [
 
 export default async function BusinessLeadsPage() {
   const [kpis, sectors] = await Promise.all([
-    getRegisterKpis(30).catch(() => null),
+    getRegisterTotals(),
     Promise.all(LEAD_SECTORS.map(async (sector) => ({ sector, m: await getMarketSummary({ sector }) }))),
   ]);
   const delta =

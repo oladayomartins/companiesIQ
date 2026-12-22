@@ -7,7 +7,7 @@
 // saves each complete reading, and a page that can't get its own shows that one.
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { getRadarData, getRegisterKpis, URGENT_DAYS } from "@/lib/live-stats";
+import { getRadarData, getRegisterKpis, URGENT_DAYS, type RegisterKpis } from "@/lib/live-stats";
 import { addDays, daysBetween, getDayTallies, type NewCompany } from "@/lib/register-days";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -35,6 +35,8 @@ export interface RegisterSnapshot {
   newest: NewCompany[];
   industry: { name: string; count: number } | null;
   region: { name: string; count: number } | null;
+  /** Totals for the pages that only show a label (getRegisterTotals). */
+  kpis: RegisterKpis | null;
 }
 
 async function readRegister(): Promise<{ snapshot: RegisterSnapshot; complete: boolean }> {
@@ -62,6 +64,7 @@ async function readRegister(): Promise<{ snapshot: RegisterSnapshot; complete: b
       newest: radar?.newest ?? [],
       industry: top(radar?.industries[0]),
       region: top(radar?.regions[0]),
+      kpis,
     },
   };
 }
@@ -87,7 +90,18 @@ export async function getRegisterSnapshot(): Promise<RegisterSnapshot> {
   return (await savedSnapshot()) ?? snapshot;
 }
 
-/** Save the current figures for getRegisterSnapshot to fall back on. Run every 15
+/** The register's 30-day totals for a public page: read now, or from the last
+ *  complete reading. Null when there is neither. */
+export async function getRegisterTotals(): Promise<RegisterKpis | null> {
+  try {
+    return await getRegisterKpis(DAYS);
+  } catch {
+    await retrySoon();
+    return (await savedSnapshot())?.kpis ?? null;
+  }
+}
+
+/** Save the current figures for the functions above to fall back on. Run every 15
  *  minutes by /api/ingest; an incomplete reading never replaces a complete one. */
 export async function saveRegisterSnapshot(): Promise<boolean> {
   const admin = getSupabaseAdmin();

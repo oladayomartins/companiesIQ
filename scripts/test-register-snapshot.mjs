@@ -66,6 +66,18 @@ test("a reading over a day old, or no database, is never shown as current", asyn
   assert.deepEqual((await (await lib()).getRegisterSnapshot()).daily, []);
 });
 
+test("pages that only show totals fall back to the saved ones too", async () => {
+  assert.equal((await (await lib()).getRegisterTotals()).incorporations, 1);
+  assert.equal(retries, 0);
+  await (await lib()).saveRegisterSnapshot();
+  Object.assign(row().payload.kpis, { incorporations: 58_000 });
+  refuse = () => true;
+  assert.equal((await (await lib()).getRegisterTotals()).incorporations, 58_000);
+  assert.equal(retries, 1);
+  delete row().payload.kpis; // a copy saved before totals were kept
+  assert.equal(await (await lib()).getRegisterTotals(), null);
+});
+
 test("the saved row can't be downloaded as a research dataset", async () => {
   await (await lib()).saveRegisterSnapshot();
   const { getDataset } = await load("lib/research/store.ts", { "lib/supabase/server": { getSupabaseAdmin: () => fakeDb(tables) } });

@@ -5,7 +5,7 @@ import { Badge, Button, Icon } from "@/components/ds";
 import { SiteFooter } from "@/components/marketing/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
-import { getRegisterKpis } from "@/lib/live-stats";
+import { getRegisterTotals } from "@/lib/register-snapshot";
 import { breadcrumbLd, webPageLd, faqLd } from "@/lib/seo-schema";
 import { getCompetitor, COMPETITORS } from "@/lib/competitors";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
@@ -35,7 +35,7 @@ export default async function AlternativePage({ params }: { params: Promise<{ co
   if (!c) notFound();
 
   const path = `/alternatives/${c.slug}`;
-  const kpis = await getRegisterKpis(30).catch(() => null);
+  const kpis = await getRegisterTotals();
 
   return (
     <main className="site" id="main-content" tabIndex={-1}>
