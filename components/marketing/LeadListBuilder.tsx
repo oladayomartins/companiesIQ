@@ -11,11 +11,16 @@ import { marketSearchHref } from "@/lib/market-link";
 // straight on the prospect-list search (/search frames it with live counts and
 // Save / weekly alert / export). No sign-up needed to see the list — the
 // account ask comes when they want more of it.
-export function LeadListBuilder({ defaultSector = "Construction", defaultCity = "Manchester" }: { defaultSector?: string; defaultCity?: string } = {}) {
+export function LeadListBuilder({
+  defaultSector = "Construction",
+  defaultCity = "Manchester",
+  defaultFresh = true,
+  submitLabel = "Build my lead list",
+}: { defaultSector?: string; defaultCity?: string; defaultFresh?: boolean; submitLabel?: string } = {}) {
   const router = useRouter();
   const [sector, setSector] = useState(defaultSector);
   const [city, setCity] = useState(defaultCity);
-  const [fresh, setFresh] = useState(true);
+  const [fresh, setFresh] = useState(defaultFresh);
 
   function go(e: React.FormEvent) {
     e.preventDefault();
@@ -32,7 +37,7 @@ export function LeadListBuilder({ defaultSector = "Construction", defaultCity = 
   }
 
   return (
-    <form className="lead-builder" onSubmit={go} aria-label="Build a lead list">
+    <form className="lead-builder" onSubmit={go} aria-label="Find companies by industry and town">
       <label className="lead-builder__field">
         <span className="mono">Industry</span>
         <select value={sector} onChange={(e) => setSector(e.target.value)}>
@@ -59,7 +64,7 @@ export function LeadListBuilder({ defaultSector = "Construction", defaultCity = 
         <span>Newly registered only</span>
       </label>
       <Button type="submit" variant="primary" size="lg" iconRight="arrowRight">
-        Build my lead list
+        {submitLabel}
       </Button>
     </form>
   );

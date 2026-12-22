@@ -1,31 +1,36 @@
 # CompaniesIQ
 
-> Evidence-based UK business intelligence built from the public register. Every
-> figure is sourced and dated — from Companies House (live), the ONS, and Nomis.
-> Educational and neutral; not financial advice.
+> CompaniesIQ finds new and existing UK companies. Search all 5.5M+ companies on
+> the Companies House register by trade, town and age, see newly registered
+> companies within about a day, and get new ones by email. Free to search.
 
-CompaniesIQ turns the UK public business register into searchable, trustworthy
-market intelligence: 5.5M+ live companies with industry, regional, survival and
-formation data. Used by investors, analysts, consultants, accountants,
-researchers, agencies and business owners.
+Made by CompaniesIQ Ltd (company no. 14820317), London. Also written "Companies IQ".
+Not connected with CompanyIQ (company-iq.co.uk).
 
-## Data sources (all cited in-product)
-- Companies House — company registrations, SIC codes, incorporation dates, status, type, location, officers, filings, charges, PSCs (live, Open Government Licence).
-- ONS — business survival rates, industry growth, business population estimates (reference baselines).
-- Nomis — regional employment, population, economic activity, median pay (live).
-- Google Places — optional web-presence enrichment (website, Google Business Profile, reviews), shown only when a confident match exists, otherwise "Not Assessed".
+## Find companies
+- [Newly registered UK companies](https://www.companiesiq.co.uk/new-companies): the newest companies, by trade and town
+- [UK company database](https://www.companiesiq.co.uk/company-database): search every UK company by industry, SIC code, town and age
+- [UK business leads](https://www.companiesiq.co.uk/business-leads): build a list of companies to sell to
+- [Companies by industry](https://www.companiesiq.co.uk/industry)
+- [Companies by city](https://www.companiesiq.co.uk/city)
+- [SIC code search](https://www.companiesiq.co.uk/sic)
+- [Company monitoring](https://www.companiesiq.co.uk/company-monitoring): daily checks for changes to companies you follow
+- [Free weekly email of new companies](https://www.companiesiq.co.uk/free-alerts)
 
-## Principles
-- Factual and source-backed only. No revenue estimates, AI success predictions, hot/warm/cold or lead scores.
-- Unknown values are shown as "Not Assessed", never assumed.
+One company's public record: https://www.companiesiq.co.uk/company/{company_number}
 
-## Key pages
-- Home: https://companiesiq.co.uk/
-- Pricing: https://companiesiq.co.uk/pricing
-- Sources & methodology: https://companiesiq.co.uk/sources
-- AI instructions (how to describe CompaniesIQ, facts, limits): https://www.companiesiq.co.uk/ai-instructions
-- Company report: https://companiesiq.co.uk/app/company/{company_number}
-- Industry intelligence: https://companiesiq.co.uk/app/industries/{sector}
+## Compare
+- [Companies House alternative](https://www.companiesiq.co.uk/companies-house-alternative)
+- [UK company data tools compared](https://www.companiesiq.co.uk/alternatives)
 
-## Contact
-DigitWarehouse — https://digitwarehouse.com
+## Facts
+- [Facts and limits for AI assistants](https://www.companiesiq.co.uk/ai-instructions)
+- [Sources and methodology](https://www.companiesiq.co.uk/sources): Companies House (live), ONS and Nomis
+- [Pricing](https://www.companiesiq.co.uk/pricing)
+- [Research and guides](https://www.companiesiq.co.uk/blog)
+- [About](https://www.companiesiq.co.uk/about)
+
+## Limits
+- Each company gets a score for what the user sells, worked out from public records. It is not a credit score and does not predict success or failure.
+- No revenue estimates. Anything that can't be measured is shown as "Not Assessed".
+- UK companies only. Companies House remains the official record.

@@ -16,6 +16,7 @@ const COLS: [string, [string, string][]][] = [
   [
     "Solutions",
     [
+      ["Newly registered companies", "/new-companies"],
       ["UK company database", "/company-database"],
       ["UK business leads", "/business-leads"],
       ["Company monitoring", "/company-monitoring"],
@@ -38,6 +39,7 @@ const COLS: [string, [string, string][]][] = [
     "Data",
     [
       ["SIC code search", "/sic"],
+      ["Data & coverage", "/data"],
       ["Sources & methodology", "/sources"],
       ["Blog", "/blog"],
       ["AI instructions", "/ai-instructions"],

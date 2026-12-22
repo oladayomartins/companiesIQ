@@ -72,9 +72,9 @@ function countLabel(n: number): string {
 function describeMarket(sector: string, city: string, m: MarketSummary): string {
   const lead = `${fmtNumber(m.active)} active ${sector.toLowerCase()} companies are registered in ${city}`;
   const options = [
-    `${lead}: ${fmtNumber(m.new30)} formed in the last 30 days, ${fmtNumber(m.new12m)} in the past year. See the newest, live from Companies House.`,
-    `${lead}, ${fmtNumber(m.new30)} formed in the last 30 days. See the newest, live from Companies House.`,
-    `${lead}. See the newest, live from Companies House.`,
+    `${lead}: ${fmtNumber(m.new30)} formed in the last 30 days, ${fmtNumber(m.new12m)} in the past year. Filter the list, live from Companies House.`,
+    `${lead}, ${fmtNumber(m.new30)} formed in the last 30 days. Filter the list, live from Companies House.`,
+    `${lead}. Filter the list, live from Companies House.`,
   ];
   return options.find((d) => d.length <= 160) ?? options[options.length - 1];
 }
@@ -95,12 +95,14 @@ export async function generateMetadata({
   // Search Console (Oct 2026): people search for the market ("construction
   // companies birmingham"), not only for new formations — so the title names
   // the market and carries the live count when it fits Google's ~60 chars.
+  // "List of" (Dec 2026) because "construction company manchester" is someone
+  // hiring a builder; we want the person who needs all of them.
   const base = `${stat.sector} companies in ${c.name}`;
   let title = base;
   let desc: string;
   const m = indexable ? await getMarketSummary({ sector: stat.sector, place: c.name }) : null;
   if (m) {
-    if (base.length <= 38) title = `${base} (${fmtNumber(m.active)} active)`;
+    if (base.length <= 38) title = `${base}: List of ${fmtNumber(m.active)}`;
     desc = describeMarket(stat.sector, c.name, m);
   } else if (indexable) {
     const n = (await recentInSectorCity(stat.sector, c.name)).length;

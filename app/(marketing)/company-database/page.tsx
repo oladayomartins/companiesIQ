@@ -8,6 +8,10 @@ import { guidesForData } from "@/lib/guides";
 import { JsonLd } from "@/components/JsonLd";
 import { fmtNumber } from "@/lib/format";
 import { getRegisterTotals } from "@/lib/register-snapshot";
+import { LeadListBuilder } from "@/components/marketing/LeadListBuilder";
+import { SECTOR_STATS } from "@/lib/ons";
+import { ALL_SECTORS } from "@/lib/sic";
+import { slugify } from "@/lib/slug";
 import { breadcrumbLd, webPageLd, faqLd } from "@/lib/seo-schema";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 
@@ -16,9 +20,10 @@ export const revalidate = 3600;
 const PATH = "/company-database";
 
 export const metadata: Metadata = {
-  title: "UK Company Database — search 5.5M companies by sector, region & date",
+  // absolute: with the brand suffix the useful half was cut off in results.
+  title: { absolute: "UK Company Database: Search 5.5M Companies by Industry" },
   description:
-    "The UK company database built on the full Companies House register: search 5.5M businesses by industry, location, size, age and status, filter new formations, and export to CSV. Free to search.",
+    "Search a database of every UK company by industry, SIC code, town and age. Live from Companies House and free to search, with CSV export on paid plans.",
   alternates: { canonical: PATH },
   openGraph: {
     title: "CompaniesIQ — the UK company database",
@@ -112,7 +117,7 @@ export default async function CompanyDatabasePage() {
       <section className="pricing-hero">
         <RegisterField />
         <span className="eyebrow">UK company database</span>
-        <h1 className="pricing-hero__title">The whole UK register, in one searchable database.</h1>
+        <h1 className="pricing-hero__title">Search the UK company database</h1>
         <p className="pricing-hero__sub">
           Search {kpis ? fmtNumber(kpis.active) : "5.5M"} UK companies by sector, region, size, age and status — filter
           the exact market you want, watch new formations appear, and export the results. Built on live Companies House
@@ -127,12 +132,26 @@ export default async function CompanyDatabasePage() {
           <Badge tone="neutral">CSV &amp; API export</Badge>
         </div>
         <div className="hero__actions">
-          <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
+          <Button href="/search" variant="primary" size="lg" iconRight="arrowRight">
             Search the database free
           </Button>
           <Button href="/pricing" variant="secondary" size="lg">
             See pricing
           </Button>
+        </div>
+      </section>
+
+      <section className="section" id="build">
+        <div className="section__head">
+          <h2 className="section__title">Find companies by industry and town</h2>
+        </div>
+        <LeadListBuilder defaultFresh={false} submitLabel="Show companies" />
+        <div className="signal-chips" style={{ marginTop: 20 }}>
+          {ALL_SECTORS.filter((s) => SECTOR_STATS[s]).map((s) => (
+            <Link key={s} className="signal-chip" href={`/industry/${slugify(s)}`}>
+              {s} companies
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -164,7 +183,7 @@ export default async function CompanyDatabasePage() {
             <h3 className="faq-item__q">By industry</h3>
             <p className="faq-item__a">
               Explore companies by sector with formation, growth and survival figures — start with{" "}
-              <Link href="/industry">industries</Link>.
+              <Link href="/industry">industries</Link>, or look up a <Link href="/sic">SIC code</Link>.
             </p>
           </div>
           <div className="faq-item">
@@ -236,7 +255,7 @@ export default async function CompanyDatabasePage() {
           <h2 className="cta__title">Search the UK company database.</h2>
           <p className="cta__sub">Free to search all 5.5M companies. Upgrade to save, alert and export.</p>
           <div className="cta__actions">
-            <Button href="/sign-in" variant="primary" size="lg" iconRight="arrowRight">
+            <Button href="/search" variant="primary" size="lg" iconRight="arrowRight">
               Search the database free
             </Button>
             <Button href="/pricing" variant="ghost" size="lg">

@@ -11,12 +11,12 @@ import { getRegisterSnapshot } from "@/lib/register-snapshot";
 import { latestMarketEditions } from "@/lib/research/editions";
 import { editionFigure } from "@/lib/research/edition-figure";
 import { MARKETS } from "@/lib/research/markets";
-import { SITE_DESCRIPTION } from "@/lib/site";
 import { planById, type PlanId } from "@/lib/subscription";
 import { USE_CASES } from "@/lib/use-cases";
 
 export const metadata = {
-  description: SITE_DESCRIPTION,
+  description:
+    "See every new UK company within a day of it joining the register. Filter by trade and town, score them for what you sell, and get new ones by email.",
   alternates: { canonical: "/" },
 };
 

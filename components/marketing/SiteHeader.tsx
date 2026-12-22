@@ -7,9 +7,9 @@ import { getSupabaseBrowser } from "@/lib/supabase/client";
 
 const LINKS: [string, string][] = [
   ["/product", "Product"],
+  ["/new-companies", "New companies"],
   ["/use-cases", "Use cases"],
   ["/industry", "Industries"],
-  ["/data", "Data"],
   ["/pricing", "Pricing"],
 ];
 

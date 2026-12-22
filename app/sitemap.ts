@@ -22,7 +22,7 @@ import { getPublishedPosts } from "@/lib/posts";
 //   · live-data landing pages (industry / market / city / signals / sector×city)
 //     → start of the current ISO week (they refresh with new formations weekly)
 //   · stable pages (marketing, SIC, alternatives, use-cases) → start of the
-//     current month
+//     current month, or the day in REWRITTEN when that is later
 // These change at most weekly/monthly regardless of how often we deploy.
 
 /** 00:00 UTC on the Monday of the current ISO week. */
@@ -37,15 +37,29 @@ function startOfMonthUTC(d = new Date()): Date {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
 }
 
+/** Pages whose main content was rewritten, and when. Set only for real changes. */
+const REWRITTEN: Record<string, string> = {
+  "/company-database": "2026-12-22",
+  "/business-leads": "2026-12-22",
+  "/companies-house-alternative": "2026-12-22",
+  "/alternatives": "2026-12-22",
+  "/sic": "2026-12-22",
+  "/ai-instructions": "2026-12-22",
+  "/use-cases/marketing-agencies": "2026-12-22",
+};
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const weekly = startOfWeekUTC();
   const monthly = startOfMonthUTC();
+  // The list itself changes every day.
+  const today = new Date(new Date().toISOString().slice(0, 10));
 
   const marketing: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, lastModified: weekly, changeFrequency: "weekly", priority: 1 },
     { url: `${SITE_URL}/product`, lastModified: monthly, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/data`, lastModified: monthly, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/pricing`, lastModified: monthly, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/new-companies`, lastModified: today, changeFrequency: "daily", priority: 0.9 },
     // Commercial keyword landing pages (bottom-of-funnel head terms).
     { url: `${SITE_URL}/company-database`, lastModified: monthly, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/business-leads`, lastModified: monthly, changeFrequency: "monthly", priority: 0.8 },
@@ -126,5 +140,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "monthly",
     priority: 0.6,
   }));
-  return [...marketing, ...industries, ...markets, ...cities, ...signals, ...sectorCities, ...sicCodes, ...alternatives, ...useCases, ...blog];
+  const all = [...marketing, ...industries, ...markets, ...cities, ...signals, ...sectorCities, ...sicCodes, ...alternatives, ...useCases, ...blog];
+  return all.map((e) => {
+    const changed = REWRITTEN[e.url.slice(SITE_URL.length)];
+    return changed && new Date(changed) > new Date(e.lastModified!) ? { ...e, lastModified: new Date(changed) } : e;
+  });
 }

@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { Icon } from "@/components/ds";
+import { Button, Icon } from "@/components/ds";
 import { getPublishedPostBySlug, getPublishedPosts, type Post } from "@/lib/posts";
 import { renderArticle, readingMinutes } from "@/lib/markdown";
 import { fmtDate } from "@/lib/format";
@@ -13,6 +13,7 @@ import { BlogCard } from "@/components/marketing/BlogCard";
 import { PublicCta } from "@/components/public/PublicShell";
 import { SiteFooter } from "@/components/marketing/Footer";
 import { JsonLd } from "@/components/JsonLd";
+import { nextStepFor } from "@/lib/blog-next-step";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 import { getDataset } from "@/lib/research/store";
 import { datasetLd, researchArticleExtras } from "@/lib/research/schema";
@@ -138,6 +139,7 @@ export default async function BlogPost({ params }: { params: Promise<{ slug: str
         }
       : null;
 
+  const next = nextStepFor(post.slug);
   const schemas = [articleSchema, breadcrumb, ...(faqSchema ? [faqSchema] : []), ...(dataset ? [datasetLd(dataset)] : [])];
 
   return (
@@ -179,6 +181,14 @@ export default async function BlogPost({ params }: { params: Promise<{ slug: str
               ))}
             </ul>
           </aside>
+        ) : null}
+
+        {next ? (
+          <p>
+            <Button href={next.href} variant="primary" iconRight="arrowRight">
+              {next.title}
+            </Button>
+          </p>
         ) : null}
 
         {post.cover_image ? (
@@ -255,8 +265,14 @@ export default async function BlogPost({ params }: { params: Promise<{ slug: str
         ) : null}
 
         <PublicCta
-          title="Go from reading to research"
-          sub="Create a free account to read a full company intelligence report, or upgrade for watchlists, contact details and exports."
+          title={next?.title ?? "Go from reading to research"}
+          sub={
+            next
+              ? "Free to use, no account needed."
+              : "Create a free account to read a full company intelligence report, or upgrade for watchlists, contact details and exports."
+          }
+          ctaLabel={next?.label}
+          ctaHref={next?.href}
         />
       </article>
 
