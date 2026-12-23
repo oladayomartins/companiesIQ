@@ -67,3 +67,16 @@ for (const [file, params, figure] of pages) {
     assert.equal(retries, 0);
   });
 }
+
+test("a sample of the town's companies is listed, but never given as a total", async () => {
+  const page = await load("app/industry/[sector]/[city]/page.tsx", {
+    ...stubs,
+    "lib/data": { explore: async () => ({ total: 7, results: Array.from({ length: 7 }, (_, i) => ({ ...rows[0], number: `1700000${i}` })) }) },
+  });
+  down = true; // the totals are refused; the sample still answers
+  const args = { params: Promise.resolve({ sector: "construction", city: "manchester" }) };
+  const meta = await page.generateMetadata(args);
+  const body = text(renderToStaticMarkup(await page.default(args)));
+  assert.ok(body.includes("New Ltd"));
+  assert.doesNotMatch(`${meta.title} ${meta.description} ${body}`, /(^|[^\d,.])7 /);
+});
