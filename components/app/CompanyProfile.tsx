@@ -678,7 +678,7 @@ export function CompanyProfile({
               score — the most decision-relevant card for almost every reader. */}
           {financials ? (
             <div className="intel__solo">
-              <FinancialsCard financials={financials} company={c.name} />
+              <FinancialsCard financials={financials} company={c.name} filings={filings} />
             </div>
           ) : null}
 

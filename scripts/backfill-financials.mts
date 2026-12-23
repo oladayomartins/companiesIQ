@@ -21,7 +21,7 @@
 // non-zero exit, once Companies House is clearly not answering.
 import { readFileSync } from "node:fs";
 import { parseIxbrlConcepts } from "../lib/enrichment/ixbrl-parse.ts";
-import { latestAccounts, madeUpDate } from "../lib/enrichment/accounts-filing.ts";
+import { accountsTypeOf, latestAccounts, madeUpDate } from "../lib/enrichment/accounts-filing.ts";
 import { QuotaGuard } from "../lib/ch-quota.ts";
 
 function env(name: string): string | null {
@@ -122,17 +122,6 @@ async function chFetch(url: string, accept: string): Promise<Response | null> {
 
 async function chJson(url: string): Promise<any | null> {
   return (await chFetch(url, "application/json"))?.json() ?? null;
-}
-
-function accountsTypeOf(d?: string): string | null {
-  if (!d) return null;
-  const s = d.toLowerCase();
-  if (s.includes("micro")) return "micro-entity";
-  if (s.includes("dormant")) return "dormant";
-  if (s.includes("small")) return "small";
-  if (s.includes("full")) return "full";
-  if (s.includes("group")) return "group";
-  return "accounts";
 }
 
 interface FinRow {

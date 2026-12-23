@@ -1,5 +1,8 @@
 import { Card, CardHeader, CardBody, Stat, Badge } from "@/components/ds";
 import { financialGrowth, type CompanyFinancials, type GrowthTier } from "@/lib/enrichment/financials-types";
+import { accountsLabel } from "@/lib/enrichment/accounts-filing";
+import { fmtDate } from "@/lib/format";
+import type { Filing } from "@/lib/types";
 
 function gbp(n: number | null): string {
   if (n == null) return "—";
@@ -20,8 +23,9 @@ function tierTone(t: GrowthTier): "pos" | "warn" | "neutral" {
 // Financials parsed from the company's latest filed accounts (iXBRL). Enrichment
 // layer — labelled clearly as from filed accounts, not the live register. Shows
 // an honest "not assessed" state when no machine-readable accounts exist.
-export function FinancialsCard({ financials, company }: { financials: CompanyFinancials; company: string }) {
+export function FinancialsCard({ financials, company, filings }: { financials: CompanyFinancials; company: string; filings: Filing[] }) {
   const f = financials;
+  const label = accountsLabel(f.accountsType, f.periodEnd, filings);
   const hasFigures = f.assessed && (f.turnover != null || f.netAssets != null || f.cash != null || f.employees != null);
   const g = financialGrowth(f);
 
@@ -33,7 +37,7 @@ export function FinancialsCard({ financials, company }: { financials: CompanyFin
         action={
           <span style={{ display: "inline-flex", gap: 8 }}>
             {g.tier ? <Badge tone={tierTone(g.tier)} dot>{g.tier}</Badge> : null}
-            {f.accountsType ? <Badge tone="neutral">{f.accountsType} accounts</Badge> : null}
+            {label ? <Badge tone="neutral">{label}</Badge> : null}
           </span>
         }
       />
@@ -56,9 +60,23 @@ export function FinancialsCard({ financials, company }: { financials: CompanyFin
           </>
         ) : (
           <p className="fin-none">
-            {f.accountsType === "dormant"
-              ? "This company filed dormant accounts — no trading figures to show."
-              : "No machine-readable accounts to parse yet. New companies often haven’t filed, and some file PDF-only or dormant accounts."}
+            {f.accountsType === "dormant" ? (
+              "This company filed dormant accounts — no trading figures to show."
+            ) : f.accountsType && f.periodEnd ? (
+              <>
+                The accounts to {fmtDate(f.periodEnd)} were filed in a format we can’t read figures from, usually a PDF.{" "}
+                <a
+                  href={`https://find-and-update.company-information.service.gov.uk/company/${encodeURIComponent(f.companyNumber)}/filing-history?category=accounts`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Read them at Companies House
+                </a>
+                .
+              </>
+            ) : (
+              "No accounts figures to show. New companies often haven’t filed their first accounts yet."
+            )}
           </p>
         )}
       </CardBody>

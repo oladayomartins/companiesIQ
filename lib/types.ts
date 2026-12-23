@@ -96,6 +96,8 @@ export interface Filing {
   date: string;
   type: string; // CH category code, e.g. "AA", "CS01"
   label: string;
+  /** Only on the company's own accounts. */
+  accounts?: { type: string; madeUpTo: string | null };
 }
 
 export interface Charge {

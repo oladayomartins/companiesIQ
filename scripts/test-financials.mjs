@@ -203,3 +203,40 @@ test("the filing list goes through the shared client: counted, and a 429 is seen
   await getCompanyFinancials(N);
   assert.deepEqual(seen, [["exhausted", 1700000000], [`/company/${N}/filing-history`, "high", "rate_limited"]]);
 });
+
+test("accounts get the register's own type, not the nearest word", async () => {
+  const { accountsTypeOf, accountsLabel } = await load("lib/enrichment/accounts-filing.ts");
+  const type = (t) => accountsTypeOf(`accounts-with-accounts-type-${t}`);
+  assert.equal(type("total-exemption-full"), "total-exemption");
+  assert.equal(type("total-exemption-small"), "total-exemption");
+  assert.equal(type("full"), "full");
+  assert.equal(type("audit-exemption-subsiduary"), "subsidiary"); // the register's spelling
+  assert.equal(type("filing-exemption-subsidiary"), "subsidiary");
+  assert.equal(type("unaudited-abridged"), "abridged");
+  assert.equal(type("medium"), "medium");
+  assert.equal(type("micro-entity"), "micro-entity");
+  assert.equal(type("something-new"), "accounts");
+  assert.equal(accountsTypeOf(undefined), null);
+
+  // Rows saved before the fix are put right by the filing history.
+  const filings = [{}, { accounts: { type: "small", madeUpTo: "2026-03-31" } }, { accounts: { type: "total-exemption", madeUpTo: "2025-03-31" } }];
+  assert.equal(accountsLabel("full", "2025-03-31", filings), "Total exemption accounts");
+  assert.equal(accountsLabel("full", "2019-03-31", filings), null);
+  assert.equal(accountsLabel("micro-entity", "2019-03-31", filings), "Micro-entity accounts");
+  assert.equal(accountsLabel("accounts", null, []), null);
+});
+
+test("the filing history marks only the company's own accounts", async () => {
+  globalThis.fetch = async () =>
+    Response.json({
+      total_count: 3,
+      items: [
+        { type: "AA01", category: "accounts", description: "change-account-reference-date-company-current-shortened", description_values: { made_up_date: "2026-01-31" } },
+        { type: "AA", category: "accounts", description: "accounts-with-accounts-type-audit-exemption-subsiduary", description_values: { made_up_date: "2025-12-31" } },
+        { type: "CS01", category: "confirmation-statement", description: "confirmation-statement" },
+      ],
+    });
+  const { getFilingPage } = await load("lib/companies-house.ts");
+  const { filings } = await getFilingPage(N);
+  assert.deepEqual(filings.map((f) => f.accounts), [undefined, { type: "subsidiary", madeUpTo: "2025-12-31" }, undefined]);
+});
