@@ -170,6 +170,39 @@ test("free digest: real total, newest first, and a failed send is reported", asy
   assert.equal(mail.length, 2, "a re-run in the same week does not repeat the email");
 });
 
+const SUB_TOKEN = "11111111-2222-4333-8444-555555555555";
+const unsubLink = `https://www.companiesiq.co.uk/api/free-alerts/unsubscribe?token=${SUB_TOKEN}`;
+
+test("free alert: the welcome and weekly emails both offer a way out", async () => {
+  register = () => ({ hits: 1, items: [company(1)] });
+  const db = { alert_subscribers: [subscriber({ token: SUB_TOKEN })] };
+  const { subscribeFreeAlert, runFreeAlertDigest } = await load("lib/free-alerts.ts", { "lib/supabase/server": supabase(fakeDb(db)) });
+  assert.deepEqual(await subscribeFreeAlert({ email: "me@example.com" }), { ok: true });
+  assert.equal((await runFreeAlertDigest()).sent, 1);
+  assert.equal(mail.length, 2);
+  for (const m of mail) {
+    assert.ok(m.html.includes(`href="${unsubLink}"`), m.subject);
+    assert.deepEqual(m.headers, { "List-Unsubscribe": `<${unsubLink}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
+  }
+});
+
+test("free alert: opening the unsubscribe link changes nothing; confirming does", async () => {
+  const db = { alert_subscribers: [subscriber({ token: SUB_TOKEN }), subscriber({ id: "s2", token: "other" })] };
+  const route = (admin) => load("app/api/free-alerts/unsubscribe/route.ts", { "lib/supabase/server": supabase(admin) });
+  const { GET, POST } = await route(fakeDb(db));
+  const link = (token, method) => new NextRequest(`https://x.test/api/free-alerts/unsubscribe?token=${encodeURIComponent(token)}`, { method });
+  const asked = await GET(link(SUB_TOKEN, "GET"));
+  assert.equal(asked.status, 200);
+  assert.match(await asked.text(), /<form method="post"/);
+  assert.equal(db.alert_subscribers[0].status, "active");
+  assert.equal((await POST(link(SUB_TOKEN, "POST"))).status, 200);
+  assert.deepEqual(db.alert_subscribers.map((s) => s.status), ["unsubscribed", "active"]);
+  assert.equal((await POST(link(SUB_TOKEN, "POST"))).status, 200, "pressing it twice is fine");
+  for (const bad of ["", "nope", '"><script>', "99999999-2222-4333-8444-555555555555"]) assert.equal((await POST(link(bad, "POST"))).status, 400);
+  assert.equal((await GET(link('"><script>', "GET"))).status, 400);
+  for (const admin of [null, fakeDb(db, { fail: new Set(["alert_subscribers.update"]) })]) assert.equal((await (await route(admin)).POST(link(SUB_TOKEN, "POST"))).status, 500);
+});
+
 // ---- watchlist changes --------------------------------------------------------
 const filing = (id, ago, description = "appoint-person-director-company") => ({ transaction_id: id, date: day(ago), type: "AP01", category: "officers", description });
 

@@ -35,12 +35,18 @@ export interface Subscriber {
   last_sent_at: string | null;
 }
 
+const unsubscribeUrl = (token: string) => `${SITE_URL}/api/free-alerts/unsubscribe?token=${encodeURIComponent(token)}`;
+
+/** Lets mail apps show their own unsubscribe button. */
+const unsubscribeHeaders = (token?: string) =>
+  token ? { "List-Unsubscribe": `<${unsubscribeUrl(token)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined;
+
 // ---- Email templates (on-brand, inline styles) ----
 function shell(inner: string, unsubToken?: string): string {
   const unsub = unsubToken
     ? `<p style="margin:22px 0 0;font-family:Arial,sans-serif;font-size:12px;color:#52617B">
          You’re getting this because you asked for new-company alerts.
-         <a href="${SITE_URL}/api/free-alerts/unsubscribe?token=${unsubToken}" style="color:#52617B">Unsubscribe</a>.
+         <a href="${unsubscribeUrl(unsubToken)}" style="color:#52617B">Unsubscribe</a>.
        </p>`
     : "";
   return `<div style="margin:0;padding:0;background:#F6F8FB">
@@ -62,11 +68,12 @@ function shell(inner: string, unsubToken?: string): string {
   </div>`;
 }
 
-function welcomeHtml(greeting: string, scope: string): string {
+function welcomeHtml(greeting: string, scope: string, token?: string): string {
   return shell(
     `<h1 style="margin:0 0 12px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:23px;color:#0B1730">You’re subscribed ✓</h1>
      <p style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#33435F">${esc(greeting)}, you’ll now get a free weekly email of <strong>${esc(scope)}</strong> — straight from the Companies House register, the day they form.</p>
      <p style="margin:0;font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#33435F">Your first digest lands within a week. Want more — filters, watchlists, exports and daily alerts? <a href="${SITE_URL}/pricing" style="color:#2457D6">See the plans</a>.</p>`,
+    token,
   );
 }
 
@@ -131,16 +138,18 @@ export async function subscribeFreeAlert(input: SubscribeInput): Promise<{ ok: b
   }
 
   // Welcome email (also serves as the opt-in confirmation). Best-effort.
-  await sendProductEmail("free-alert welcome", email, "You’re subscribed to CompaniesIQ new-company alerts", welcomeHtml(id.greeting, scope));
-  void token;
+  await sendProductEmail("free-alert welcome", email, "You’re subscribed to CompaniesIQ new-company alerts", welcomeHtml(id.greeting, scope, token), {
+    headers: unsubscribeHeaders(token),
+  });
   return { ok: true };
 }
 
-export async function unsubscribeByToken(token: string): Promise<boolean> {
+export async function unsubscribeByToken(token: string): Promise<"done" | "unknown" | "failed"> {
   const admin = getSupabaseAdmin();
-  if (!admin || !token) return false;
-  const { error } = await admin.from("alert_subscribers").update({ status: "unsubscribed" }).eq("token", token);
-  return !error;
+  if (!admin) return "failed";
+  const { data, error } = await admin.from("alert_subscribers").update({ status: "unsubscribed" }).eq("token", token).select("id");
+  if (error) return "failed";
+  return data?.length ? "done" : "unknown";
 }
 
 async function getActiveSubscribers(): Promise<Subscriber[]> {
@@ -227,7 +236,9 @@ export async function runFreeAlertDigest(): Promise<DigestRun> {
       const greeting = deriveIdentity(s.email, { firstName: s.first_name, company: s.company }).greeting;
       // Without a sector the scope already reads "new companies in …".
       const subject = `${found.total.toLocaleString("en-GB")} ${sector ? "new " : ""}${scope} this week`;
-      const r = await sendProductEmail("free-alert digest", s.email, subject, digestHtml(greeting, scope, found.rows, found.total, s.token));
+      const r = await sendProductEmail("free-alert digest", s.email, subject, digestHtml(greeting, scope, found.rows, found.total, s.token), {
+        headers: unsubscribeHeaders(s.token),
+      });
       if (!r.ok) {
         run.failed++;
         continue;
