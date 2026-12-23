@@ -9,7 +9,8 @@
 //
 // Companies House use: low priority and paced. The morning job stops when its
 // share is used; anyone it didn't reach gets a list built when they open the
-// page, from what is stored plus a small number of checks.
+// page, from what is stored plus new checks. They are waiting, so a few checks
+// may go into the customers' share (MEMBER_RESERVE in lib/ch-quota.ts).
 // ============================================================
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -38,6 +39,8 @@ const CHECKS = 100;
 const ENOUGH = 15;
 /** Someone is watching the page: stop checking after this and use what was found. */
 const VISIT_CHECK_MS = 30_000;
+/** Checks a visit may make once the background share is used: about 40 to 80 requests, so one list can't take every customer's share. */
+const VISIT_CHECKS = 20;
 /**
  * Years since formation the whole-UK list moves through. A company in its second
  * year has rarely filed two sets of accounts, so little can have changed: of 35
@@ -94,19 +97,22 @@ async function marketsOf(db: Db, userId: string): Promise<{ key: string; label: 
 }
 
 /** Check companies until enough have a real change, or Companies House use or the time says stop. */
-async function checkSome(numbers: string[], needed: number, isReal: (s: LeadSignals) => boolean, maxWaitMs: () => number, maxMs = Infinity): Promise<Map<string, LeadSignals>> {
+async function checkSome(numbers: string[], needed: number, isReal: (s: LeadSignals) => boolean, { maxWaitMs, checkMs = Infinity, visit = false }: BuildOptions): Promise<Map<string, LeadSignals>> {
   const found = new Map<string, LeadSignals>();
   const queue = [...numbers];
   let stop = false;
-  const ends = Date.now() + maxMs;
+  let started = 0;
+  const ends = Date.now() + checkMs;
   const worker = async () => {
     while (queue.length && !stop && needed > 0 && Date.now() < ends) {
       const wait = maxWaitMs();
-      if (wait > 0 ? !(await waitForLow(wait)) : !canAffordLow(CHECK_COST)) return void (stop = true);
+      const room = (wait > 0 ? await waitForLow(wait) : canAffordLow(CHECK_COST)) || (visit && started < VISIT_CHECKS && canAffordLow(CHECK_COST, "member"));
+      if (!room) return void (stop = true);
       const number = queue.shift();
       if (!number) return;
+      started++;
       try {
-        const s = await readSignals(number, "low");
+        const s = await readSignals(number, visit ? "member" : "low");
         found.set(number, s);
         if (isReal(s)) needed--;
       } catch (e) {
@@ -128,6 +134,8 @@ export interface BuildOptions {
   maxWaitMs: () => number;
   /** Longest to spend checking companies. */
   checkMs?: number;
+  /** A customer is on the page, waiting for this list. */
+  visit?: boolean;
   pools?: PoolCache;
 }
 
@@ -137,7 +145,9 @@ const learnedKinds = (db: Db, userId: string): Promise<Kind[] | null> =>
     .then((o) => learnFrom(o).kinds)
     .catch((e) => (console.error("[daily-leads] results not read", e instanceof Error ? e.message : e), null));
 
-export async function buildList(db: Db, userId: string, { day, maxWaitMs, checkMs, pools = new Map() }: BuildOptions): Promise<DailyList> {
+export async function buildList(db: Db, userId: string, options: BuildOptions): Promise<DailyList> {
+  const { day } = options;
+  const pools: PoolCache = options.pools ?? new Map();
   const [markets, kinds, profile, shown] = await Promise.all([
     marketsOf(db, userId),
     learnedKinds(db, userId),
@@ -172,7 +182,7 @@ export async function buildList(db: Db, userId: string, { day, maxWaitMs, checkM
     return !!top && !isRoutine(top) && leadValue(s.trading, reasons, lens) != null;
   };
   const have = [...signals.values()].filter(isReal).length;
-  for (const [n, s] of await checkSome([...next], ENOUGH - have, isReal, maxWaitMs, checkMs)) signals.set(n, s);
+  for (const [n, s] of await checkSome([...next], ENOUGH - have, isReal, options)) signals.set(n, s);
 
   const ranked = [...signals]
     .map(([number, s]) => ({ company: pool.get(number)!, s, reasons: rankReasons(s.reasons, lens) }))
@@ -231,7 +241,7 @@ export async function buildNow(userId: string, now = Date.now()): Promise<DailyL
   const have = await todaysList(userId, now);
   if (have) return have;
   const db = getSupabaseAdmin()!;
-  const list = await buildList(db, userId, { day: leadDay(now), maxWaitMs: () => 0, checkMs: VISIT_CHECK_MS });
+  const list = await buildList(db, userId, { day: leadDay(now), maxWaitMs: () => 0, checkMs: VISIT_CHECK_MS, visit: true });
   return list.leads.length ? keep(db, userId, list) : list;
 }
 
