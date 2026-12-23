@@ -161,7 +161,9 @@ test("work a customer is waiting for goes on below the background reserve, down 
   assert.equal(g.allowsLow(1, "member"), false, "nothing left is nothing left");
 });
 
-test("a customer is never refused while anonymous visits are served", () => {
-  const cold = readFileSync(new URL("../lib/agent-telemetry.ts", import.meta.url), "utf8").match(/COLD_RESERVE = (\d+)/);
-  assert.ok(MEMBER_RESERVE < Number(cold[1]));
+test("nobody but people can use up the customers' share", () => {
+  const limits = [...readFileSync(new URL("../lib/agent-telemetry.ts", import.meta.url), "utf8").matchAll(/const (\w+_RESERVE) = (\d+)/g)];
+  assert.equal(limits.length, 3);
+  // One territory count is 20 requests: room for two.
+  for (const [, name, n] of limits) assert.ok(Number(n) >= MEMBER_RESERVE + 40, name);
 });

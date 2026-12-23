@@ -75,16 +75,16 @@ test("customers and people never wait, even with nothing left", () => {
   for (const v of people) assert.equal(mustWait(v.tier, 0), false);
 });
 
-test("search engines wait last, and leave the end of the allowance for people", () => {
+test("search engines wait after other crawlers, and leave the end of the allowance for people", () => {
   for (const ua of ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "Mozilla/5.0 (compatible; bingbot/2.0)"]) {
     const v = visit({ "user-agent": ua });
     assert.equal(v.tier, "search", ua);
-    assert.equal(mustWait(v.tier, COLD_RESERVE), false);
+    assert.equal(mustWait(v.tier, CRAWLER_RESERVE), false);
     assert.equal(mustWait(v.tier, SEARCH_RESERVE + 1), false);
     assert.equal(mustWait(v.tier, SEARCH_RESERVE), true);
     assert.equal(mustWait(v.tier, null), false);
   }
-  assert.ok(COLD_RESERVE > SEARCH_RESERVE);
+  assert.ok(CRAWLER_RESERVE > SEARCH_RESERVE && SEARCH_RESERVE > COLD_RESERVE);
 });
 
 test("a page someone asked ChatGPT to open never waits", () => {

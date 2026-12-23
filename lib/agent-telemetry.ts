@@ -81,11 +81,13 @@ export const CRAWLER_RESERVE = 300;
 /** Anonymous visits with no sign of a person wait at or below this; what is
  *  left is for customers, returning visitors and people following a link. */
 export const COLD_RESERVE = 100;
-/** Search engines wait last, at or below this: about ten company pages kept for
- *  people. On 2026-12-23 Bingbot opened 26 pages in a minute and took the key
- *  down to 6 requests. Short waits only: a search engine that is refused for
- *  days starts dropping pages. */
-export const SEARCH_RESERVE = 60;
+/** Search engines wait at or below this. What is left is for people and for work
+ *  a paying customer started, which stops at MEMBER_RESERVE (lib/ch-quota.ts).
+ *  At 60, the same as that, Bingbot opened 73 pages in a minute on 2026-12-23
+ *  and left customers nothing until the next window. Search engines still get
+ *  about 75 company pages every 5 minutes; refused for days, they would start
+ *  dropping pages. */
+export const SEARCH_RESERVE = 150;
 
 export type VisitorTier = "customer" | "person" | "search" | "cold" | "crawler";
 export interface Visitor {
@@ -94,7 +96,8 @@ export interface Visitor {
   label: string;
 }
 
-// Search engines bring the visitors, so they wait after everyone but people.
+// Search engines bring the visitors, so they wait after other crawlers, but before
+// anyone who might be a person.
 const SEARCH = new Set([
   "Googlebot", "Googlebot-Image", "Google-InspectionTool", "Bingbot", "DuckDuckBot", "Applebot",
 ]);
