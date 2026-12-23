@@ -33,8 +33,8 @@ const company = (i, daysAgo, locality = "Manchester", postal_code = "M1 1AA") =>
 });
 /** n companies spread over `days`, in no useful order. */
 const jumbled = (n, days, ...where) => Array.from({ length: n }, (_, i) => company(i, ((i * 7919) % n) * (days / n) | 0, ...where));
+const stubs = { "lib/supabase/server": { getSupabaseAdmin: () => fakeDb({}), getSupabaseServer: async () => fakeDb({}), getCurrentUser: async () => null, isSupabaseConfigured: () => true } };
 const page = async (qs) => {
-  const stubs = { "lib/supabase/server": { getSupabaseAdmin: () => fakeDb({}), getSupabaseServer: async () => fakeDb({}), getCurrentUser: async () => null, isSupabaseConfigured: () => true } };
   const { GET } = await load("app/api/search/route.ts", stubs);
   return (await GET(new NextRequest(`https://x.test/api/search?${qs}`))).json();
 };
@@ -125,4 +125,50 @@ test("newest first in a town and a region, inside the dates asked for", async ()
   assert.ok(region.results.length === 40 && region.results.every((c) => c.region === "North West" && c.incorporated >= iso(60)));
   const old = await page("sic=56101&location=Manchester&sort=new&incorporated=over5y");
   assert.ok(old.results.length && old.results.every((c) => c.incorporated <= iso(1825)));
+});
+
+// The fake register hands back its oldest companies first, as Companies House does.
+const oldestFirst = (n, days, ...where) => Array.from({ length: n }, (_, i) => company(i, days - 1 - Math.floor((i * days) / n), ...where));
+const explore = async (params) => (await load("lib/data.ts", stubs)).explore(params);
+
+test("industry list: 20,000 companies in 120 days, and the newest come first in a few requests", async () => {
+  register = oldestFirst(20_000, 120);
+  const r = await explore({ sector: "Hospitality", sectorBySic: true, newest: true, incorporatedFrom: iso(120), incorporatedTo: iso(0), status: ["active"], size: 8 });
+  assert.deepEqual(r.results.map((c) => c.incorporated), Array(8).fill(iso(0)));
+  assert.equal(r.total, 20_000);
+  assert.ok(asked.length <= 2, `${asked.length} requests`);
+});
+
+test("city, SIC code and quiet markets: newest first, one request when they fit in one", async () => {
+  register = oldestFirst(9_000, 90);
+  const city = await explore({ location: "Manchester", newest: true, incorporatedFrom: iso(90), incorporatedTo: iso(0), status: ["active"], size: 10 });
+  assert.ok(city.results.every((c) => c.incorporated === iso(0)));
+  register = oldestFirst(300, 300);
+  asked = [];
+  const sic = await explore({ sicCodes: ["56101"], newest: true, incorporatedFrom: iso(365), incorporatedTo: iso(0), status: ["active"], size: 12 });
+  assert.equal(sic.results[0].incorporated, iso(0));
+  assert.equal(asked.length, 1);
+});
+
+test("region list: a week of each town, newest first", async () => {
+  register = [...oldestFirst(9_000, 90), ...oldestFirst(50, 90, "Liverpool", "L1 1AA").map((c) => ({ ...c, company_number: `2${c.company_number.slice(1)}` }))];
+  const r = await explore({ region: "North West", newest: true, incorporatedFrom: iso(7), incorporatedTo: iso(0), status: ["active"], size: 8 });
+  assert.equal(r.results.length, 8);
+  assert.ok(r.results.every((c) => c.incorporated === iso(0)));
+  assert.equal(asked.length, 6);
+});
+
+test("a day too big for one read: a quiet early morning is topped up from the day before", async () => {
+  register = [...Array.from({ length: 3 }, (_, i) => company(i, 0)), ...Array.from({ length: 6_000 }, (_, i) => company(100 + i, 1 + (i % 2)))];
+  const r = await explore({ newest: true, sectorBySic: true, incorporatedFrom: iso(7), incorporatedTo: iso(0), status: ["active"], size: 10 });
+  assert.deepEqual(r.results.map((c) => c.incorporated), [...Array(3).fill(iso(0)), ...Array(7).fill(iso(1))]);
+});
+
+test("trade-and-town list: more than 100 new companies a year still shows the newest", async () => {
+  register = oldestFirst(1_400, 365);
+  const { getNewestInMarket } = await load("lib/market-summary.ts", { ...stubs, "next/cache": { unstable_cache: (fn) => fn } });
+  const r = await getNewestInMarket({ sector: "Hospitality", place: "Manchester" });
+  assert.equal(r.total, 1_400);
+  assert.equal(r.results.length, 100);
+  assert.equal(r.results[0].incorporated, iso(0));
 });

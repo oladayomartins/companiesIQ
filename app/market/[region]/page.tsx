@@ -57,7 +57,9 @@ export default async function MarketPage({ params }: { params: Promise<{ region:
 
   const [live, read] = await Promise.all([
     getRegionLive(stat.region).catch(() => null),
-    readOrRetry(explore({ region: stat.region, incorporatedFrom: isoDaysAgo(90), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 }).then((r) => r.results.slice(0, 8))),
+    // A week, not longer: an English region is read town by town, 1,000 rows a
+    // town, and a busy town passes that in a few weeks.
+    readOrRetry(explore({ region: stat.region, newest: true, incorporatedFrom: isoDaysAgo(7), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 8 }).then((r) => r.results)),
   ]);
   const recent = read ?? [];
   const pop = live?.population ?? stat.population;
@@ -140,7 +142,7 @@ export default async function MarketPage({ params }: { params: Promise<{ region:
 
         <div style={{ marginTop: 18 }}>
           <Card>
-            <CardHeader subtitle="Live · last 90 days" title={`Recently registered in ${stat.region}`} action={<Badge tone="pos" dot>Companies House</Badge>} />
+            <CardHeader subtitle="Live · last 7 days" title={`Recently registered in ${stat.region}`} action={<Badge tone="pos" dot>Companies House</Badge>} />
             <CardBody flush>
               <div className="table-scroll"><table className="data-table data-table--full">
                 <thead>
