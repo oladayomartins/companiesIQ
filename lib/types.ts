@@ -144,4 +144,11 @@ export interface SearchResult {
   finTurnover?: number | null;
   finEmployees?: number | null;
   finAccountsType?: string | null;
+  // The trading check and buying triggers — present when one of those filters
+  // is active, or when a recent check is already stored.
+  trading?: "Trading" | "Probably trading" | "Unclear" | "Probably inactive" | "Closed";
+  tradingNote?: string;
+  trigger?: { name: string; date: string | null; detail: string };
+  /** "Email and phone on file": that we hold them, never the details. */
+  onFile?: string;
 }

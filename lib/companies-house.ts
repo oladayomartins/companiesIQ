@@ -447,8 +447,8 @@ const TYPE_LABELS: Record<string, string> = {
  */
 export const getCompany = cache(getCompanyLive);
 
-async function getCompanyLive(number: string): Promise<Company> {
-  const p = await chFetch<CHProfile>(`/company/${encodeURIComponent(number)}`);
+async function getCompanyLive(number: string, priority?: Priority): Promise<Company> {
+  const p = await chFetch<CHProfile>(`/company/${encodeURIComponent(number)}`, undefined, priority);
   const classifications = classifyMany(p.sic_codes || []);
   const geo = resolveGeo({ postcode: p.registered_office_address?.postal_code, locality: p.registered_office_address?.locality });
   return {
@@ -570,8 +570,8 @@ interface CHAppointments {
 
 const MONTHS = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export async function getOfficerAppointments(officerId: string): Promise<OfficerProfile> {
-  const data = await chFetch<CHAppointments>(`/officers/${encodeURIComponent(officerId)}/appointments?items_per_page=50`);
+export async function getOfficerAppointments(officerId: string, priority?: Priority): Promise<OfficerProfile> {
+  const data = await chFetch<CHAppointments>(`/officers/${encodeURIComponent(officerId)}/appointments?items_per_page=50`, undefined, priority);
   const appointments: OfficerAppointment[] = (data.items || []).map((a) => {
     const sic = undefined; // SIC not returned here; sector enriched lazily on the page if needed
     return {
@@ -641,20 +641,20 @@ const FILING_DESCRIPTIONS: Record<string, string> = {
 /** `fresh`: for the daily monitoring job — low priority, and never from the
  *  shared cache, which serves a stale copy first and would make every change
  *  email a day late. */
-export async function getFilingHistory(number: string, opts: { fresh?: boolean } = {}): Promise<Filing[]> {
+export async function getFilingHistory(number: string, opts: { fresh?: boolean; priority?: Priority } = {}): Promise<Filing[]> {
   return (await getFilingPage(number, opts)).filings;
 }
 
 /** One page of the filing history, newest first, with the register's total. */
 export async function getFilingPage(
   number: string,
-  opts: { start?: number; size?: number; fresh?: boolean } = {}
+  opts: { start?: number; size?: number; fresh?: boolean; priority?: Priority } = {}
 ): Promise<FilingPage> {
   const start = opts.start ?? 0;
   const data = await chFetch<CHFilings>(
     `/company/${encodeURIComponent(number)}/filing-history?items_per_page=${opts.size ?? FIRST_FILINGS}${start ? `&start_index=${start}` : ""}`,
     undefined,
-    opts.fresh ? "low" : "high",
+    opts.priority ?? (opts.fresh ? "low" : "high"),
     opts.fresh ? 0 : undefined
   );
   const items = data.items || [];
@@ -713,9 +713,9 @@ interface CHCharges {
   items: CHChargeItem[];
 }
 
-export async function getCharges(number: string): Promise<Charge[]> {
+export async function getCharges(number: string, priority?: Priority): Promise<Charge[]> {
   try {
-    const data = await chFetch<CHCharges>(`/company/${encodeURIComponent(number)}/charges`);
+    const data = await chFetch<CHCharges>(`/company/${encodeURIComponent(number)}/charges`, undefined, priority);
     return (data.items || []).map((c) => ({
       classification: c.classification?.description || "Charge",
       status: c.status || "outstanding",
@@ -772,9 +772,9 @@ function pscKind(kind?: string): PSC["kind"] {
   return "individual";
 }
 
-export async function getPSCs(number: string): Promise<PSC[]> {
+export async function getPSCs(number: string, priority?: Priority): Promise<PSC[]> {
   try {
-    const data = await chFetch<CHPscs>(`/company/${encodeURIComponent(number)}/persons-with-significant-control?items_per_page=25`);
+    const data = await chFetch<CHPscs>(`/company/${encodeURIComponent(number)}/persons-with-significant-control?items_per_page=25`, undefined, priority);
     return (data.items || [])
       .filter((p) => p.kind !== "totals#persons-with-significant-control")
       .map((p) => ({

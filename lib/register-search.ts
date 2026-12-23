@@ -40,7 +40,7 @@ export function readRegisterQuery(sp: URLSearchParams): RegisterQuery {
 
 /** Filters answered by checking companies one at a time (see /api/search). The
  *  full list can't apply them, so it must refuse rather than ignore them. */
-const CHECKED_FILTERS = ["accountsOverdue", "accountsDue", "confirmationDue", "nationality", "minNetWorth", "minTurnover", "minEmployees", "hasAccounts"];
+const CHECKED_FILTERS = ["accountsOverdue", "accountsDue", "confirmationDue", "nationality", "minNetWorth", "minTurnover", "minEmployees", "hasAccounts", "trading", "trigger", "contact"];
 export const hasCheckedFilters = (sp: URLSearchParams): boolean =>
   CHECKED_FILTERS.some((k) => !["", "0"].includes(sp.get(k) ?? ""));
 

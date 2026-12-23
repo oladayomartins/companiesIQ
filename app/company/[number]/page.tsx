@@ -24,6 +24,8 @@ import { hasProAccess, canUseHistoricalData, contactAllowance, FREE_FILING_WINDO
 import { isWatched } from "@/lib/watchlist";
 import { getSavedLens, getReportTourSeen } from "@/lib/profile";
 import { getDirectorNetwork } from "@/lib/network";
+import { siblingFor } from "@/lib/lead-signals";
+import { contactsOnFile } from "@/lib/contactable";
 import { Button } from "@/components/ds";
 import { ErrorState } from "@/components/app/ErrorState";
 import { CompanyProfile } from "@/components/app/CompanyProfile";
@@ -203,7 +205,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
   const metered = !signedIn && h.get("x-ciq-meter") === "allow";
   const meterLeft = Number(h.get("x-ciq-meter-left") ?? 0) || 0;
 
-  const [economicLive, similar, enrichment, network, financials, trend] = await Promise.all([
+  const [economicLive, similar, enrichment, network, financials, trend, sibling, onFile] = await Promise.all([
     getRegionLive(c.geo?.region),
     // 24 peers (not 6) so the Competitors tab has a table AND a score
     // chart worth drawing — it is one shared request per SIC code either way.
@@ -231,6 +233,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
     c.primaryClassification?.sector
       ? getSectorFormationTrend(c.primaryClassification.sector).catch(() => null)
       : Promise.resolve(null),
+    unlocked ? siblingFor(c, bundle.officers) : null,
+    unlocked ? contactsOnFile([c.number]).catch(() => null) : null,
   ]);
   const report = buildIntelligenceReport(c, economicLive);
   const watched = unlocked ? await isWatched(c.number).catch(() => false) : false;
@@ -348,6 +352,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
           signedIn={signedIn}
           watched={watched}
           network={network}
+          sibling={sibling}
+          noWebsiteOn={onFile?.get(c.number)?.noWebsiteOn ?? null}
           savedLens={savedLens}
           metered={metered}
           meterLeft={meterLeft}

@@ -14,7 +14,7 @@ import { financialGrowth, type AccountsYear, type CompanyFinancials } from "@/li
 import { accountsLabel } from "@/lib/enrichment/accounts-filing";
 import { toTimeline } from "@/lib/changes";
 import { fmtDate, titleCaseName } from "@/lib/format";
-import { LENSES, PROFILE_BY_KEY, OLD_ACCOUNTS_DAYS, accountsAgeDays, lensForProfile, scoreLens, shortAge, type LensInput, type LensKey } from "@/lib/lens";
+import { LENSES, PROFILE_BY_KEY, OLD_ACCOUNTS_DAYS, accountsAgeDays, lensForProfile, scoreLens, shortAge, staleFilings, type LensInput, type LensKey } from "@/lib/lens";
 
 const DAY = 86_400_000;
 /** An event older than this is history, not a reason to act now. */
@@ -101,7 +101,7 @@ export function decisionMakers(officers: Officer[], pscs: PSC[]): Contactable[] 
 
 export type ReasonId =
   | "closed" | "insolvent" | "strike-off" | "restored" | "woke" | "new-owner" | "director-owner" | "owner-change" | "first-charge" | "new-charge"
-  | "stepped-up" | "worth-up" | "worth-down" | "overdue" | "due" | "new-company" | "new-director" | "director-left" | "new-name" | "new-office";
+  | "stepped-up" | "group" | "no-website" | "worth-up" | "worth-down" | "overdue" | "due" | "new-company" | "new-director" | "director-left" | "new-name" | "new-office";
 
 export interface Reason {
   id: ReasonId;
@@ -120,26 +120,62 @@ export interface Reason {
 
 const BASE: Record<ReasonId, number> = {
   closed: 200, insolvent: 190, "strike-off": 150, restored: 66, woke: 80, "new-owner": 78, "director-owner": 66, "owner-change": 52, "first-charge": 74, "new-charge": 56,
-  "stepped-up": 70, "worth-up": 60, "worth-down": 50, overdue: 72, due: 48, "new-company": 64, "new-director": 50, "director-left": 42, "new-name": 46, "new-office": 44,
+  "stepped-up": 70, group: 68, "no-website": 45, "worth-up": 60, "worth-down": 50, overdue: 72, due: 48, "new-company": 64, "new-director": 50, "director-left": 42, "new-name": 46, "new-office": 44,
 };
 // What matters more to each kind of seller.
 const BOOST: Record<LensKey, ReasonId[]> = {
-  accountancy: ["woke", "overdue", "due", "stepped-up", "new-company"],
+  accountancy: ["woke", "overdue", "due", "stepped-up", "new-company", "new-owner"],
   banking: ["first-charge", "new-charge", "woke", "worth-up", "worth-down"],
   legal: ["new-owner", "director-owner", "owner-change", "overdue", "director-left", "new-charge", "first-charge"],
   insurance: ["new-office", "stepped-up", "new-owner", "first-charge"],
-  digital: ["new-name", "new-company", "woke", "new-owner"],
-  general: ["new-owner", "worth-up", "new-office"],
+  digital: ["no-website", "new-name", "new-company", "woke", "new-owner", "group"],
+  general: ["new-owner", "group", "worth-up", "new-office"],
 };
 
 const REGISTER = "Companies House";
 
+/** The filing list is current; stored figures can be months behind it. */
+function latestAccountsType(filings: Filing[], fin: CompanyFinancials | null): string | null {
+  const filed = filings.find((f) => f.accounts)?.accounts?.type;
+  return filed && filed !== "accounts" ? filed : fin?.accountsType ?? null;
+}
+
+/** A strike-off notice from the last year that nothing filed since has stopped. */
+function strikeOff(filings: Filing[]) {
+  const events = toTimeline(filings, null);
+  const notice = events.find((e) => e.label === "Strike-off notice");
+  const stopped = events.find((e) => e.label === "Strike-off action stopped");
+  return notice && within(notice.date, RECENT_DAYS) && !(stopped && stopped.date >= notice.date) ? notice : null;
+}
+
+/** Is this one of the reasons that matter most to this kind of seller? */
+export const mattersTo = (id: ReasonId, lens: LensKey) => BOOST[lens].includes(id);
+const rankOf = (id: ReasonId, lens: LensKey) => BASE[id] + (mattersTo(id, lens) ? 25 : 0);
+const byRank = (a: Reason, b: Reason) => b.rank - a.rank || (b.date ?? "").localeCompare(a.date ?? "");
+
+/** Reasons kept from an earlier check, put in the order that suits another seller. */
+export const rankReasons = (reasons: Reason[], lens: LensKey): Reason[] => reasons.map((r) => ({ ...r, rank: rankOf(r.id, lens) })).sort(byRank);
+
+/** A company in the same trade that one of the directors opened in the last year. */
+export interface Sibling {
+  number: string;
+  name: string;
+  incorporated: string;
+  director: string;
+}
+
+export interface ReasonInput extends Pick<LensInput, "company" | "officers" | "filings" | "charges" | "pscs"> {
+  sibling?: Sibling | null;
+  /** When our own search last failed to find a website. Null: found, or never looked. */
+  noWebsiteOn?: string | null;
+}
+
 /** Everything recent on the record worth knowing, most useful first. */
-export function buildReasons(input: Pick<LensInput, "company" | "officers" | "filings" | "charges" | "pscs">, fin: CompanyFinancials | null, lens: LensKey): Reason[] {
+export function buildReasons(input: ReasonInput, fin: CompanyFinancials | null, lens: LensKey): Reason[] {
   const { company: c, officers, filings, charges, pscs } = input;
   const out: Reason[] = [];
   const add = (id: ReasonId, date: string | null | undefined, title: string, detail: string, clause: string, more: Partial<Reason> = {}) =>
-    out.push({ id, date: date ?? null, title, detail, clause, source: REGISTER, rank: BASE[id] + (BOOST[lens].includes(id) ? 25 : 0), ...more });
+    out.push({ id, date: date ?? null, title, detail, clause, source: REGISTER, rank: rankOf(id, lens), ...more });
 
   if (isClosed(c)) {
     add("closed", c.dissolved, "The company is closed", `Status on the register: ${c.status}.`, "is closed", { caution: true });
@@ -148,9 +184,8 @@ export function buildReasons(input: Pick<LensInput, "company" | "officers" | "fi
   if (isInsolvent(c)) add("insolvent", null, "The company is in an insolvency process", `Status on the register: ${c.status}.`, "is in an insolvency process", { caution: true });
 
   const events = toTimeline(filings, null);
-  const strike = events.find((e) => e.label === "Strike-off notice");
-  const stopped = events.find((e) => e.label === "Strike-off action stopped");
-  if (strike && within(strike.date, RECENT_DAYS) && !(stopped && stopped.date >= strike.date))
+  const strike = strikeOff(filings);
+  if (strike)
     add("strike-off", strike.date, "Strike-off notice published", "Companies House has started to remove it, and nothing filed since shows that has stopped.", "has a strike-off notice against it", { caution: true });
   const restored = events.find((e) => e.label === "Restored to the register");
   if (restored && within(restored.date, RECENT_DAYS)) add("restored", restored.date, "Put back on the register", "It had been removed, and has been restored.", "was restored to the register", { caution: true });
@@ -236,6 +271,9 @@ export function buildReasons(input: Pick<LensInput, "company" | "officers" | "fi
     add(first ? "first-charge" : "new-charge", recentCharges[0].created, first ? "First secured borrowing" : "New secured borrowing", `${plural(recentCharges.length, "charge")} registered in the last 12 months${lender ? `, the latest to ${lender}` : ""}.`, first ? "has taken its first secured borrowing" : "has taken new secured borrowing");
   }
 
+  if (input.sibling && within(input.sibling.incorporated, RECENT_DAYS))
+    add("group", input.sibling.incorporated, "A director opened another company in the same trade", `${personName(input.sibling.director).full} is also a director of ${input.sibling.name}, registered ${fmtDate(input.sibling.incorporated)}.`, "is run by someone who has opened another company in the same trade", { unnamed: `One of its directors is also a director of ${input.sibling.name}, registered ${fmtDate(input.sibling.incorporated)}.` });
+
   // People running it.
   const newDirectors = officers.filter((o) => o.status !== "resigned" && isDirector(o) && within(o.appointed, RECENT_DAYS) && afterStart(o.appointed));
   if (newDirectors[0]) add("new-director", newDirectors.map((o) => o.appointed!).sort().pop(), newDirectors.length > 1 ? `${newDirectors.length} new directors` : "New director", `${joinAnd(newDirectors.slice(0, 3).map((o) => (o.kind === "company" ? o.name : personName(o.name).full)))} joined the board.`, newDirectors.length > 1 ? "has new directors" : "has a new director", { unnamed: `${plural(newDirectors.length, "director")} joined the board.` });
@@ -259,7 +297,67 @@ export function buildReasons(input: Pick<LensInput, "company" | "officers" | "fi
     add("due", due.on, `${due.what} due soon`, `Due by ${fmtDate(due.on)}, in ${plural(due.days, "day")}.`, `has its ${due.what.toLowerCase()} due in ${plural(due.days, "day")}`, { rank: BASE.due + (due.days <= 45 ? 10 : 0) + (BOOST[lens].includes("due") ? 25 : 0) });
   }
 
-  return out.sort((a, b) => b.rank - a.rank || (b.date ?? "").localeCompare(a.date ?? ""));
+  // Only worth saying of a company that looks alive: an empty one has no website either.
+  if (input.noWebsiteOn && isTrading(tradingCheck({ company: c, filings }, fin, null).label))
+    add("no-website", null, "Trading without a website", `We looked on ${fmtDate(input.noWebsiteOn)} and could not confirm a website of its own.`, "appears to have no website of its own", { source: "Website search" });
+
+  return out.sort(byRank);
+}
+
+// ---- Trading check ----------------------------------------------------------
+
+export const TRADING_LABELS = ["Trading", "Probably trading", "Unclear", "Probably inactive", "Closed"] as const;
+export type TradingLabel = (typeof TRADING_LABELS)[number];
+export const isTrading = (l: TradingLabel | null | undefined) => l === "Trading" || l === "Probably trading";
+
+export interface TradingCheck {
+  label: TradingLabel;
+  summary: string;
+  for: Evidence[];
+  against: Evidence[];
+}
+
+/** Is it really trading? The label is only ever as good as the evidence beside it. */
+export function tradingCheck({ company: c, filings }: Pick<LensInput, "company" | "filings">, fin: CompanyFinancials | null, contacts: CompanyContacts | null): TradingCheck {
+  const yes: Evidence[] = [];
+  const no: Evidence[] = [];
+  const accountsAge = accountsAgeDays(c);
+  const latestType = latestAccountsType(filings, fin);
+  const dormant = latestType === "dormant";
+  if (/^active$/i.test(c.status)) yes.push({ text: "Active on the register", source: REGISTER });
+  else no.push({ text: `Status on the register: ${c.status}`, source: REGISTER });
+  if (c.accounts?.lastMadeUpTo && accountsAge != null) {
+    if (accountsAge > OLD_ACCOUNTS_DAYS) no.push({ text: `Latest accounts are ${shortAge(accountsAge)} old`, source: REGISTER });
+    else if (dormant) no.push({ text: `Latest accounts, to ${fmtDate(c.accounts.lastMadeUpTo)}, say it was dormant`, source: REGISTER });
+    else yes.push({ text: `Accounts that are not dormant, to ${fmtDate(c.accounts.lastMadeUpTo)}`, source: REGISTER });
+  } else no.push({ text: "No accounts filed yet", source: REGISTER });
+  const finFresh = !!fin && !financialGrowth(fin).old;
+  if (finFresh && (fin!.employees ?? 0) > 0) yes.push({ text: `${plural(fin!.employees!, "employee")} in its latest accounts`, source: "Filed accounts" });
+  if (finFresh && (fin!.turnover ?? 0) > 0) yes.push({ text: `Turnover of ${gbp(fin!.turnover)} in its latest accounts`, source: "Filed accounts" });
+  const site = contacts?.website ?? null;
+  if (site && contacts?.pagesCrawled.length) yes.push({ text: `Working website: ${site.host}`, source: "Company website" });
+  if (contacts?.status === "no_website") no.push({ text: "No website of its own could be confirmed", source: "Website search" });
+  const due = [
+    { what: "Accounts", on: c.accounts?.nextDue },
+    { what: "Confirmation statement", on: c.confirmationStatement?.nextDue },
+  ].filter((x) => x.on).sort((a, b) => a.on!.localeCompare(b.on!))[0];
+  const lateBy = ago(due?.on) ?? 0;
+  if (due && lateBy > 0) no.push({ text: `${due.what} overdue by ${lateBy > 365 ? shortAge(lateBy) : plural(lateBy, "day")}`, source: REGISTER });
+  else if (due) yes.push({ text: "No filing is overdue", source: REGISTER });
+  const strike = strikeOff(filings);
+  if (strike) no.push({ text: "A strike-off notice has been published and not withdrawn", source: REGISTER });
+  // "Active" and "nothing overdue" are true of empty companies too, so they never settle it alone.
+  // Larger companies' accounts are audited, which an empty company would not pay for.
+  const larger = /^(group|full|medium)$/.test(latestType ?? "") && (accountsAge ?? Infinity) <= OLD_ACCOUNTS_DAYS;
+  const strong = yes.filter((e) => !/^(Active on|No filing)/.test(e.text)).length + (larger ? 1 : 0);
+  const answer = (label: TradingLabel, summary: string): TradingCheck => ({ label, summary, for: yes, against: no });
+  if (isClosed(c)) return answer("Closed", "Closed. The register shows it has been removed.");
+  if (isInsolvent(c) || strike) return answer("Unclear", "Unclear. Check the notices on the register first.");
+  if (staleFilings(c)) return answer("Probably inactive", "Probably inactive. Its filings are more than a year late.");
+  if (dormant) return answer("Probably inactive", "Probably inactive. Its last accounts say it was dormant.");
+  if (strong >= 2) return answer("Trading", "Trading, on the evidence below.");
+  if (strong === 1) return answer("Probably trading", "Probably trading. Little beyond its routine filings confirms it.");
+  return answer("Unclear", "Unclear. The public record does not show it either way.");
 }
 
 /** One sentence: the company, and what has happened to it. */
@@ -303,7 +401,7 @@ export interface SalesReport {
   people: Contactable[];
   routes: ContactRoute[];
   contactNote: string;
-  trading: { summary: string; for: Evidence[]; against: Evidence[] };
+  trading: TradingCheck;
   years: AccountsYear[];
   health: { k: string; v: string }[];
   timeline: { date: string; label: string }[];
@@ -317,6 +415,8 @@ export interface SalesReport {
 }
 
 export interface ReportInput extends LensInput {
+  sibling?: Sibling | null;
+  noWebsiteOn?: string | null;
   profileKey: string;
   otherText?: string;
   financials: CompanyFinancials | null;
@@ -370,44 +470,8 @@ export function buildSalesReport(input: ReportInput): SalesReport {
         : "Found on the company's own website. We have not sent an email or rung the number to test it.";
 
   // --- is it trading
-  const yes: Evidence[] = [];
-  const no: Evidence[] = [];
-  const accountsAge = accountsAgeDays(c);
-  const latestType = fin?.accountsType ?? filings.find((f) => f.accounts)?.accounts?.type ?? null;
-  const dormant = latestType === "dormant";
-  if (/^active$/i.test(c.status)) yes.push({ text: "Active on the register", source: REGISTER });
-  else no.push({ text: `Status on the register: ${c.status}`, source: REGISTER });
-  if (c.accounts?.lastMadeUpTo && accountsAge != null) {
-    if (accountsAge > OLD_ACCOUNTS_DAYS) no.push({ text: `Latest accounts are ${shortAge(accountsAge)} old`, source: REGISTER });
-    else if (dormant) no.push({ text: `Latest accounts, to ${fmtDate(c.accounts.lastMadeUpTo)}, say it was dormant`, source: REGISTER });
-    else yes.push({ text: `Accounts that are not dormant, to ${fmtDate(c.accounts.lastMadeUpTo)}`, source: REGISTER });
-  } else no.push({ text: "No accounts filed yet", source: REGISTER });
-  const finFresh = !!fin && !financialGrowth(fin).old;
-  if (finFresh && (fin!.employees ?? 0) > 0) yes.push({ text: `${plural(fin!.employees!, "employee")} in its latest accounts`, source: "Filed accounts" });
-  if (finFresh && (fin!.turnover ?? 0) > 0) yes.push({ text: `Turnover of ${gbp(fin!.turnover)} in its latest accounts`, source: "Filed accounts" });
-  if (site && contacts?.pagesCrawled.length) yes.push({ text: `Working website: ${site.host}`, source: "Company website" });
-  if (contacts?.status === "no_website") no.push({ text: "No website of its own could be confirmed", source: "Website search" });
-  const late = all.find((r) => r.id === "overdue");
-  if (late) no.push({ text: `${late.title}: ${late.detail.replace(/^D/, "d")}`.replace(/\.$/, ""), source: REGISTER });
-  else if (c.confirmationStatement?.nextDue || c.accounts?.nextDue) yes.push({ text: "No filing is overdue", source: REGISTER });
-  if (all.some((r) => r.id === "strike-off")) no.push({ text: "A strike-off notice has been published and not withdrawn", source: REGISTER });
-  // "Active" and "nothing overdue" are true of empty companies too, so they never settle it alone.
-  // Larger companies' accounts are audited, which an empty company would not pay for.
-  const larger = /^(group|full|medium)$/.test(latestType ?? "") && (accountsAge ?? Infinity) <= OLD_ACCOUNTS_DAYS;
-  const strong = yes.filter((e) => !/^(Active on|No filing)/.test(e.text)).length + (larger ? 1 : 0);
-  const summary = closed
-    ? "No. The register shows it as closed."
-    : isInsolvent(c) || all.some((r) => r.id === "strike-off")
-      ? "Doubtful. Check the notices on the register first."
-      : score.warning
-        ? "Probably not. Its filings are more than a year late."
-        : dormant
-          ? "It was not at its last accounts, which were dormant."
-          : strong >= 2
-            ? "Very likely, on the evidence below."
-            : strong === 1
-              ? "Probably. Little beyond its routine filings confirms it."
-              : "Unclear. The public record does not show it either way.";
+  const trading = tradingCheck(input, fin, contacts);
+  const dormant = latestAccountsType(filings, fin) === "dormant";
 
   // --- health
   const health: { k: string; v: string }[] = [
@@ -469,7 +533,7 @@ export function buildSalesReport(input: ReportInput): SalesReport {
     people,
     routes,
     contactNote,
-    trading: { summary, for: yes, against: no },
+    trading,
     years: input.years,
     health,
     timeline: timeline(filings),

@@ -1,5 +1,5 @@
 // ============================================================
-// Searches with a filing, accounts or owner filter.
+// Searches with a filing, accounts, owner, trading, trigger or contact filter.
 //
 // Companies House can't filter on any of these, so each candidate has to be
 // checked on its own: one request for filing dates, one for owners, about three
@@ -20,7 +20,13 @@ import * as ch from "@/lib/companies-house";
 import { quota } from "@/lib/ch-quota";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { checkFinancials, FIN_TTL_MS } from "@/lib/enrichment/financials";
-import type { ListCheck } from "@/lib/list-check";
+import { LOOK_BATCH, type ListCheck } from "@/lib/list-check";
+import { contactsOnFile, hasContact } from "@/lib/contactable";
+import { onFileLabel, type ContactKindFilter, type OnFile } from "@/lib/contact-filter";
+import { findSibling, readSignals, saveSiblings, saveSignals, storedSiblings, storedSignals } from "@/lib/lead-signals";
+import { isTrading, personName, type Sibling } from "@/lib/report-brief";
+import { fmtDate } from "@/lib/format";
+import { triggerFor, type LeadSignals, type TriggerId } from "@/lib/triggers";
 
 export interface CheckFilters {
   accountsOverdue?: boolean;
@@ -31,6 +37,9 @@ export interface CheckFilters {
   minEmployees?: number;
   hasAccounts?: boolean;
   ownerNationality?: string;
+  trading?: boolean; // the trading check says Trading or Probably trading
+  trigger?: TriggerId;
+  contact?: ContactKindFilter; // from look-ups already made; never makes one
 }
 
 /** Most candidates one search works through (the full-list cap). */
@@ -55,7 +64,14 @@ const fresh = (ts: unknown, ttl: number) => typeof ts === "string" && Date.now()
 const needsFiling = (f: CheckFilters) => !!(f.accountsOverdue || f.accountsDueDays || f.confirmationDue);
 const needsAccounts = (f: CheckFilters) => f.minNetWorth != null || f.minTurnover != null || f.minEmployees != null || !!f.hasAccounts;
 
-export const hasChecks = (f: CheckFilters): boolean => needsFiling(f) || needsAccounts(f) || !!f.ownerNationality;
+// Two triggers aren't in a company's own filings: they have their own check.
+const needsSibling = (f: CheckFilters) => f.trigger === "group";
+const needsSignals = (f: CheckFilters) => !!f.trading || (!!f.trigger && !needsSibling(f));
+/** Requests each check costs. Counted, so a step's share of the allowance doesn't grow with the filter. */
+const SIGNALS_COST = 2;
+const SIBLING_COST = 4;
+
+export const hasChecks = (f: CheckFilters): boolean => needsFiling(f) || needsAccounts(f) || !!f.ownerNationality || needsSignals(f) || needsSibling(f) || !!f.contact;
 
 /**
  * True when the filter can't match yet, whatever the record says. By law first
@@ -69,7 +85,11 @@ export function tooYoung(incorporated: string | undefined, f: CheckFilters): boo
     (!!f.accountsOverdue && age < 365) ||
     (!!f.accountsDueDays && age < 365 - f.accountsDueDays) ||
     (!!f.confirmationDue && age < 365 - CONFIRMATION_DAYS) ||
-    (needsAccounts(f) && age < 180)
+    // Nothing shows a company is trading until its first accounts.
+    ((needsAccounts(f) || !!f.trading || f.trigger === "no-website") && age < 180) ||
+    // Two sets of accounts, or a year on the register, come first.
+    ((f.trigger === "woke" || f.trigger === "stepped-up") && age < 540) ||
+    (f.trigger === "group" && age < 365)
   );
 }
 
@@ -80,6 +100,26 @@ function filingMatches(r: EnrichedResult, f: CheckFilters): boolean {
   if (f.accountsDueDays && !dueWithin(r.accountsNextDue, f.accountsDueDays)) return false;
   if (f.confirmationDue && !r.confirmationOverdue && !dueWithin(r.confirmationNextDue, CONFIRMATION_DAYS)) return false;
   return true;
+}
+
+function signalsMatch(r: EnrichedResult, s: LeadSignals, f: CheckFilters, contact: OnFile | undefined): boolean {
+  r.trading = s.trading;
+  r.tradingNote = s.tradingNote;
+  if (f.trading && !isTrading(s.trading)) return false;
+  if (!f.trigger || needsSibling(f)) return true;
+  if (f.trigger === "no-website") {
+    if (!contact?.noWebsiteOn || !isTrading(s.trading)) return false;
+    r.trigger = { name: triggerFor("no-website")!.name, date: null, detail: `Looked on ${fmtDate(contact.noWebsiteOn)}; no website of its own could be confirmed.` };
+    return true;
+  }
+  const hit = s.reasons.find((x) => x.id === f.trigger);
+  if (hit) r.trigger = { name: triggerFor(hit.id)!.name, date: hit.date, detail: hit.detail };
+  return !!hit;
+}
+
+function siblingMatches(r: EnrichedResult, s: Sibling | null): boolean {
+  if (s) r.trigger = { name: triggerFor("group")!.name, date: s.incorporated, detail: `${personName(s.director).full} is also a director of ${s.name}.` };
+  return !!s;
 }
 
 // A figure we don't have can't be shown to meet a threshold, so it doesn't match.
@@ -172,6 +212,13 @@ export async function checkStep(params: ExploreParams, f: CheckFilters, cursor: 
   // Written separately: one upsert of mixed rows would blank the columns a row lacks.
   const filingRows: Row[] = [];
   const ownerRows: Row[] = [];
+  const newSignals = new Map<string, LeadSignals>();
+  const newSiblings = new Map<string, Sibling | null>();
+  const wantsContacts = !!f.contact || f.trigger === "no-website";
+  // Suggested look-ups: a company a few months old rarely has a website yet, so those come last.
+  const settled: string[] = [];
+  const young: string[] = [];
+  let unlooked = 0;
   let { start, skip } = cursor ?? { start: 0, skip: 0 };
   let [live, checked, failed, of] = [0, 0, 0, 0];
   let [busy, capped, about] = [false, false, false];
@@ -189,7 +236,15 @@ export async function checkStep(params: ExploreParams, f: CheckFilters, cursor: 
     capped = scan > CHECK_CAP;
     about = !!page.about;
     const rows = page.results.slice(skip);
-    const stored = await storedRows(rows.filter((r) => !tooYoung(r.incorporated, f)).map((r) => r.number));
+    const old = rows.filter((r) => !tooYoung(r.incorporated, f)).map((r) => r.number);
+    const contacts = wantsContacts ? await contactsOnFile(old) : new Map<string, OnFile>();
+    const reachable = f.contact ? old.filter((n) => hasContact(contacts.get(n), f.contact!)) : f.trigger === "no-website" ? old.filter((n) => contacts.get(n)?.noWebsiteOn) : old;
+    const [stored, signals, siblings] = await Promise.all([
+      needsFiling(f) || needsAccounts(f) || f.ownerNationality ? storedRows(reachable) : new Map<string, Row>(),
+      needsSignals(f) ? storedSignals(reachable) : new Map<string, LeadSignals>(),
+      needsSibling(f) ? storedSiblings(reachable) : new Map<string, Sibling | null>(),
+    ]);
+    const canReach = new Set(reachable);
 
     // Companies are started in order, and a worker that can't go on leaves the
     // rest: everything before `stopAt` is settled, everything after is for later.
@@ -204,7 +259,10 @@ export async function checkStep(params: ExploreParams, f: CheckFilters, cursor: 
 
     const settle = async (idx: number): Promise<void> => {
       if (tooYoung(rows[idx].incorporated, f)) return;
+      if (!canReach.has(rows[idx].number)) return;
       const r: EnrichedResult = { ...rows[idx] };
+      const contact = contacts.get(r.number);
+      if (f.contact) r.onFile = onFileLabel(contact) ?? undefined;
       const ask = applyStored(r, stored.get(r.number), f);
       // What we already know may rule it out without a request.
       if (needsFiling(f) && !ask.filing && !filingMatches(r, f)) return;
@@ -212,10 +270,16 @@ export async function checkStep(params: ExploreParams, f: CheckFilters, cursor: 
       if (nationality && !ask.owners && !owned()) return;
       if (needsAccounts(f) && !ask.accounts && !accountsMatch(r, f)) return;
 
-      if (ask.filing || ask.owners || ask.accounts) {
+      const known = signals.get(r.number);
+      if (known && !signalsMatch(r, known, f, contact)) return;
+      const askSignals = needsSignals(f) && !known;
+      if (siblings.has(r.number) && !siblingMatches(r, siblings.get(r.number)!)) return;
+      const askSibling = needsSibling(f) && !siblings.has(r.number);
+
+      if (ask.filing || ask.owners || ask.accounts || askSignals || askSibling) {
         if (lowOnQuota()) return stop(idx, true);
         if (live >= LIVE_PER_STEP || Date.now() > deadline) return stop(idx, false);
-        live++;
+        live += (ask.filing || ask.owners || ask.accounts ? 1 : 0) + (askSignals ? SIGNALS_COST : 0) + (askSibling ? SIBLING_COST : 0);
         try {
           if (ask.filing) {
             const c = await ch.getCompany(r.number);
@@ -249,6 +313,16 @@ export async function checkStep(params: ExploreParams, f: CheckFilters, cursor: 
             r.finAccountsType = fin.accountsType;
             if (!accountsMatch(r, f)) return;
           }
+          if (askSignals) {
+            const s = await readSignals(r.number);
+            newSignals.set(r.number, s);
+            if (!signalsMatch(r, s, f, contact)) return;
+          }
+          if (askSibling) {
+            const s = await findSibling(r);
+            newSiblings.set(r.number, s);
+            if (!siblingMatches(r, s)) return;
+          }
         } catch {
           // Out of requests: come back to this one. Anything else is one company's
           // problem, so count it and carry on.
@@ -266,6 +340,14 @@ export async function checkStep(params: ExploreParams, f: CheckFilters, cursor: 
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
     checked += stopAt;
+    if (wantsContacts) {
+      for (const r of rows.slice(0, stopAt)) {
+        if (contacts.has(r.number) || tooYoung(r.incorporated, f)) continue;
+        unlooked++;
+        const list = r.incorporated && Date.now() - Date.parse(r.incorporated) < 180 * DAY ? young : settled;
+        if (list.length < LOOK_BATCH && r.status === "active") list.push(r.number);
+      }
+    }
     failed += [...missed].filter((idx) => idx < stopAt).length;
     for (const r of found.slice(0, stopAt)) {
       if (r && !seen.has(r.number)) {
@@ -287,6 +369,7 @@ export async function checkStep(params: ExploreParams, f: CheckFilters, cursor: 
     }
   }
 
+  await Promise.all([saveSignals(newSignals), saveSiblings(newSiblings)]);
   const admin = getSupabaseAdmin();
   if (admin) {
     for (const rows of [filingRows, ownerRows]) {
@@ -298,5 +381,5 @@ export async function checkStep(params: ExploreParams, f: CheckFilters, cursor: 
       }
     }
   }
-  return { total: results.length, results, live: false, cache: true, check: { checked, of, failed, next, busy, capped, about } };
+  return { total: results.length, results, live: false, cache: true, check: { checked, of, failed, next, busy, capped, about, ...(wantsContacts ? { unlooked, lookNext: [...settled, ...young].slice(0, LOOK_BATCH) } : {}) } };
 }

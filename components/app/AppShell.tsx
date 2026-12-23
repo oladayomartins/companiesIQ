@@ -10,6 +10,7 @@ type NavItem = { id: string; label: string; icon: IconName; href: string; count?
 
 const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: "grid", href: "/app" },
+  { id: "leads", label: "Daily Top 10", icon: "star", href: "/app/leads" },
   { id: "companies", label: "Companies", icon: "search", href: "/app/companies" },
   { id: "markets", label: "Markets", icon: "barChart", href: "/app/markets" },
   { id: "industries", label: "Industries", icon: "building", href: "/app/industries" },

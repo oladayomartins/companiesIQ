@@ -9,6 +9,8 @@ import { getRegisterKpis, getRadarData, getFormationTrend, getRegisterAsOf, type
 import { getCurrentUser } from "@/lib/supabase/server";
 import { hasProAccess } from "@/lib/access";
 import { getGreeting, getOnboardingState } from "@/lib/profile";
+import { LeadRows } from "@/components/app/DailyLeads";
+import { todaysList } from "@/lib/daily-leads";
 import { OnboardingPrompt } from "@/components/app/OnboardingPrompt";
 import { resolveRange } from "@/lib/ranges";
 import { fmtNumber, fmtDate, fmtDelta } from "@/lib/format";
@@ -86,6 +88,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const locked = !subscribed;
   const { greeting } = await getGreeting(user);
   const onboarding = await getOnboardingState(user);
+  const leads = user && subscribed ? await todaysList(user.id).catch(() => undefined) : undefined; // undefined: couldn't tell, so say nothing
 
   let kpis = null as Awaited<ReturnType<typeof getRegisterKpis>> | null;
   let radar: RadarData | null = null;
@@ -128,6 +131,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </Suspense>
       {onboarding.askName || onboarding.askLens ? (
         <OnboardingPrompt askName={onboarding.askName} askLens={onboarding.askLens} suggestedName={onboarding.suggestedName} suggestedCompany={onboarding.suggestedCompany} />
+      ) : null}
+      {leads !== undefined ? (
+        <Card style={{ marginBottom: 22 }}>
+          <CardHeader
+            subtitle="Chosen for what you sell"
+            title="Your Daily Top 10"
+            action={
+              <Link className="link-btn" href="/app/leads">
+                {leads ? `See all ${leads.leads.length} →` : "Get today's list →"}
+              </Link>
+            }
+          />
+          {leads ? <LeadRows leads={leads.leads.slice(0, 3)} /> : null}
+        </Card>
       ) : null}
       <div className="screen-head">
         <div>

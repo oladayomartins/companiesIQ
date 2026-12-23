@@ -17,13 +17,23 @@ export interface ListCheck {
   capped: boolean;
   /** `of` is an estimate (a big town). */
   about: boolean;
+  /** Contact filter only: companies never looked up, so we can't say either way. */
+  unlooked?: number;
+  /** Contact filter only: the next few of those, for the look-up button. */
+  lookNext?: string[];
 }
+
+/** Companies the look-up button works through in one press. */
+export const LOOK_BATCH = 10;
 
 /** Add a step to the progress so far. */
 export const addStep = (sofar: ListCheck, step: ListCheck): ListCheck => ({
   ...step,
   checked: sofar.checked + step.checked,
   failed: sofar.failed + step.failed,
+  ...(sofar.unlooked != null || step.unlooked != null
+    ? { unlooked: (sofar.unlooked ?? 0) + (step.unlooked ?? 0), lookNext: [...(sofar.lookNext ?? []), ...(step.lookNext ?? [])].slice(0, LOOK_BATCH) }
+    : {}),
 });
 
 export async function fetchStep(params: string, cursor: string): Promise<{ results: SearchResult[]; check: ListCheck }> {
@@ -46,6 +56,7 @@ export function describeCheck(c: ListCheck, matches: number): string {
       ? `Checked ${n(c.checked)} of ${c.about ? "about " : ""}${companies(Math.max(c.of, c.checked))}. ${found} so far.`
       : `Checked ${c.checked === 1 ? "the only company" : `all ${companies(c.checked)}`}${c.capped ? " one search covers" : ""}. ${found}.`,
   ];
+  if (c.unlooked) parts.push(`Contact details have never been looked up for ${c.unlooked === c.checked ? "any of them" : `${n(c.unlooked)} of them`}, so more may have an email, phone or website than are shown.`);
   if (c.failed) parts.push(`${companies(c.failed)} couldn’t be checked just now.`);
   if (c.busy && c.next) parts.push("Paused to stay within the Companies House limit. Your progress is kept, so carry on in about five minutes.");
   if (c.capped) parts.push("More than 5,000 companies fit your other filters; narrow by town, age or SIC code to cover the rest.");

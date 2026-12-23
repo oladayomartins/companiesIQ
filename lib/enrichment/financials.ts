@@ -146,7 +146,8 @@ function fresh(ts?: string | null): boolean {
   return Number.isFinite(t) && Date.now() - t < FIN_TTL_MS;
 }
 
-async function readCache(number: string): Promise<CompanyFinancials | null> {
+/** The stored figures, if fresh. Never asks Companies House. */
+export async function readCache(number: string): Promise<CompanyFinancials | null> {
   const admin = getSupabaseAdmin();
   if (!admin) return null;
   const { data } = await admin

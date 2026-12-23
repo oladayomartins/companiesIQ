@@ -40,7 +40,7 @@ test("the review's example leads with its three real reasons", () => {
   assert.match(r.headline, /49% in a year/);
   assert.equal(r.people[0].name, "Amina Bibi Khan");
   assert.equal(r.people[0].role, "Director and owner");
-  assert.match(r.trading.summary, /Very likely/);
+  assert.equal(r.trading.label, "Trading");
   assert.match(r.opening.message, /^Hello Amina,/);
 });
 
@@ -74,7 +74,7 @@ test("a closed, abandoned or struck-off company gets no pitch", () => {
   const strike = make({ filings: [{ id: "g", date: iso(20), type: "GAZ1", label: "Gazette notice compulsory" }, accounts(100, 250, "micro-entity")] });
   for (const r of [closed, gone, strike]) {
     assert.equal(r.opening, null);
-    assert.doesNotMatch(r.trading.summary, /likely, on|^Probably,/);
+    assert.ok(!R.isTrading(r.trading.label));
   }
   assert.match(closed.headline, /is closed/);
   assert.match(gone.headline, /overdue/);
@@ -170,11 +170,11 @@ test("a real PDF is made, accented names included, with nothing optional present
 // ---- the endpoint ----
 let user = { id: "u1" }, paid = true, allowance = { allowed: true, limit: 50, used: 1, remaining: 49 }, lookups = 0, printed = null;
 const { POST } = await load("app/api/report/[number]/route.ts", {
-  "lib/supabase/server": { getCurrentUser: async () => user },
+  "lib/supabase/server": { getCurrentUser: async () => user, getSupabaseAdmin: () => null },
   "lib/access": { hasProAccess: async () => paid, contactAllowance: async () => allowance },
   "lib/data": { getCompanyBundle: async () => ({ company: company(), officers: [director], pscs: [owner], charges: [], filings: [], live: true }) },
   "lib/similar": { getSimilarCompanies: async () => [] },
-  "lib/enrichment/financials": { getAccountsHistory: async () => { throw new Error("busy"); }, getCompanyFinancials: async () => fin() },
+  "lib/enrichment/financials": { readCache: async () => null, getAccountsHistory: async () => { throw new Error("busy"); }, getCompanyFinancials: async () => fin() },
   "lib/enrichment/contact": { getCompanyContacts: async (i) => { lookups++; assert.ok(!("placesPhone" in i)); return contacts(); } },
   "lib/report-pdf": { renderReportPdf: async (r) => { printed = r; return Buffer.from("%PDF-"); } },
 });
