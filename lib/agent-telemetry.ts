@@ -81,6 +81,11 @@ export const CRAWLER_RESERVE = 300;
 /** Anonymous visits with no sign of a person wait at or below this; what is
  *  left is for customers, returning visitors and people following a link. */
 export const COLD_RESERVE = 100;
+/** Search engines wait last, at or below this: about ten company pages kept for
+ *  people. On 2026-12-23 Bingbot opened 26 pages in a minute and took the key
+ *  down to 6 requests. Short waits only: a search engine that is refused for
+ *  days starts dropping pages. */
+export const SEARCH_RESERVE = 60;
 
 export type VisitorTier = "customer" | "person" | "search" | "cold" | "crawler";
 export interface Visitor {
@@ -89,10 +94,12 @@ export interface Visitor {
   label: string;
 }
 
-// Search engines bring the visitors; ChatGPT-User is a page someone asked for.
+// Search engines bring the visitors, so they wait after everyone but people.
 const SEARCH = new Set([
-  "Googlebot", "Googlebot-Image", "Google-InspectionTool", "Bingbot", "DuckDuckBot", "Applebot", "ChatGPT-User",
+  "Googlebot", "Googlebot-Image", "Google-InspectionTool", "Bingbot", "DuckDuckBot", "Applebot",
 ]);
+// A person asked ChatGPT to open the page and is waiting for the answer.
+const ON_REQUEST = new Set(["ChatGPT-User"]);
 // Fetched because a person shared a link: treated like any other one-off visit.
 const LINK_PREVIEW = new Set(["Twitterbot", "LinkedInBot", "Slackbot", "Discordbot", "WhatsApp"]);
 
@@ -123,6 +130,7 @@ export function classifyVisitor(
   const ua = get("user-agent");
   const agent = classifyAgent(ua);
   if (SEARCH.has(agent)) return { tier: "search", label: agent };
+  if (ON_REQUEST.has(agent)) return { tier: "person", label: agent };
   if (LINK_PREVIEW.has(agent)) return { tier: "cold", label: agent };
   // "other" includes in-app browsers, whose user agent lacks the usual tokens.
   if (agent !== "browser" && agent !== "other") return { tier: "crawler", label: agent };
@@ -136,6 +144,7 @@ export function mustWait(tier: VisitorTier, remaining: number | null): boolean {
   if (remaining == null) return false;
   if (tier === "crawler") return remaining <= CRAWLER_RESERVE;
   if (tier === "cold") return remaining <= COLD_RESERVE;
+  if (tier === "search") return remaining <= SEARCH_RESERVE;
   return false;
 }
 
