@@ -19,6 +19,8 @@ import { contactsOnFile } from "@/lib/contactable";
 import { onFileLabel } from "@/lib/contact-filter";
 import { readSignals, saveSignals, storedSignals } from "@/lib/lead-signals";
 import { DEFAULT_PROFILE, lensForProfile, type LensKey } from "@/lib/lens";
+import { ageBand, fitFor, learnFrom, type Kind } from "@/lib/outcome-rules";
+import { outcomesOf, tradeOf } from "@/lib/outcomes";
 import { isRoutine, leadDay, leadReason, leadValue, type DailyLead, type DailyList } from "@/lib/daily-lead-rules";
 import { rankReasons } from "@/lib/report-brief";
 import { fullList, readRegisterQuery } from "@/lib/register-search";
@@ -129,9 +131,16 @@ export interface BuildOptions {
   pools?: PoolCache;
 }
 
+/** Extra to the list: without it the order is still a good one. */
+const learnedKinds = (db: Db, userId: string): Promise<Kind[] | null> =>
+  outcomesOf(db, userId)
+    .then((o) => learnFrom(o).kinds)
+    .catch((e) => (console.error("[daily-leads] results not read", e instanceof Error ? e.message : e), null));
+
 export async function buildList(db: Db, userId: string, { day, maxWaitMs, checkMs, pools = new Map() }: BuildOptions): Promise<DailyList> {
-  const [markets, profile, shown] = await Promise.all([
+  const [markets, kinds, profile, shown] = await Promise.all([
     marketsOf(db, userId),
+    learnedKinds(db, userId),
     db.from("profiles").select("lens_profile").eq("id", userId).maybeSingle(),
     db.from("daily_leads").select("leads").eq("user_id", userId).gt("day", isoDate(Date.parse(day) - REPEAT_DAYS * DAY)),
   ]);
@@ -169,15 +178,20 @@ export async function buildList(db: Db, userId: string, { day, maxWaitMs, checkM
     .map(([number, s]) => ({ company: pool.get(number)!, s, reasons: rankReasons(s.reasons, lens) }))
     .map((c) => ({ ...c, value: leadValue(c.s.trading, c.reasons, lens) }))
     .filter((c) => c.value != null)
-    .sort((a, b) => b.value! - a.value! || a.company.number.localeCompare(b.company.number));
+    .map((c) => {
+      const top = leadReason(c.reasons, lens)!;
+      const fit = fitFor({ trade: tradeOf(c.company.sicCodes), region: c.company.region ?? null, age: ageBand(c.company.incorporated), reason: { id: top.id, title: top.title } }, kinds);
+      return { ...c, value: c.value! + fit.points, learned: fit.note };
+    })
+    .sort((a, b) => b.value - a.value || a.company.number.localeCompare(b.company.number));
   // Being reachable settles near-ties; it never outranks a better reason.
   const short = ranked.slice(0, LEADS * 4);
   const contacts = await contactsOnFile(short.map((c) => c.company.number)).catch(() => new Map());
   const leads = short
     .map((c) => ({ ...c, onFile: onFileLabel(contacts.get(c.company.number)) }))
-    .sort((a, b) => b.value! + (b.onFile ? 8 : 0) - (a.value! + (a.onFile ? 8 : 0)))
+    .sort((a, b) => b.value + (b.onFile ? 8 : 0) - (a.value + (a.onFile ? 8 : 0)))
     .slice(0, LEADS)
-    .map(({ company: r, s, reasons, onFile }): DailyLead => {
+    .map(({ company: r, s, reasons, onFile, learned }): DailyLead => {
       const top = leadReason(reasons, lens)!;
       return {
         number: r.number,
@@ -188,6 +202,7 @@ export async function buildList(db: Db, userId: string, { day, maxWaitMs, checkM
         trading: s.trading,
         tradingNote: s.tradingNote,
         onFile,
+        ...(learned ? { learned } : {}),
       };
     });
   return { day, basis: markets.map((m) => m.label).join(", "), leads };

@@ -17,6 +17,8 @@ export interface DailyLead {
   tradingNote: string;
   /** "Email and phone on file". Null: not looked up, or nothing found. */
   onFile: string | null;
+  /** What the customer's own results say about leads like it. */
+  learned?: string;
 }
 
 export interface DailyList {

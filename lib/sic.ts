@@ -211,6 +211,9 @@ export function sicCategory(code: string): string | null {
   return CODE_CATEGORY[(code || "").trim()] ?? null;
 }
 
+/** The trade a code names: ours where there is one, else the register's own words. */
+export const tradeName = (code: string): string => sicCategory(code) ?? SIC_2007.find(([c]) => c === code)?.[1] ?? classifySic(code).category;
+
 // Light-touch raw descriptions for codes not in the curated map.
 function titleize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);

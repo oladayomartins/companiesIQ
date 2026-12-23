@@ -78,6 +78,7 @@ export const PLANS: Plan[] = [
       "Full intelligence reports",
       "Daily Top 10 · ten new leads each morning, chosen for what you sell",
       "Find companies by trading check, buying trigger or verified contact details",
+      "Companies similar to your clients, and a town-by-town territory view",
       "Complete filing history",
       "Daily emails of new companies · 10 saved markets",
       "1 watchlist · 50 companies",

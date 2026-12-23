@@ -25,6 +25,7 @@ export function LeadRows({ leads }: { leads: DailyLead[] }) {
               </strong>{" "}
               {l.reason.detail}
             </p>
+            {l.learned ? <p className="lead-row__why muted">From your results: {l.learned}</p> : null}
             <div className="cell-tags">
               <TradingBadge label={l.trading} note={l.tradingNote} />
               {l.onFile ? <Badge tone="info">{l.onFile}</Badge> : null}

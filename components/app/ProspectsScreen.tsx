@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Card, CardBody, Button, Icon } from "@/components/ds";
 import { ProspectRow } from "@/components/app/ProspectRow";
+import { WhatWorks } from "@/components/app/WhatWorks";
+import type { Learning } from "@/lib/outcome-rules";
 import { LEAD_STATUSES, type LeadStatus } from "@/lib/lead-status";
 import { toast } from "@/lib/toast";
 import type { DueProspect, ProspectList, ProspectItem } from "@/lib/prospects";
@@ -16,6 +18,8 @@ export function ProspectsScreen({
   selected,
   due,
   showDue,
+  showResults,
+  results,
   today,
 }: {
   lists: ProspectList[];
@@ -23,6 +27,9 @@ export function ProspectsScreen({
   /** Leads from every list whose follow-up date has come. */
   due: DueProspect[];
   showDue: boolean;
+  showResults: boolean;
+  /** Null when they could not be read. */
+  results: Learning | null;
   today: string;
 }) {
   const router = useRouter();
@@ -99,6 +106,9 @@ export function ProspectsScreen({
                 <span>To follow up</span>
                 <span className="prospects__list-count">{due.length}</span>
               </Link>
+              <Link href="/app/prospects?view=results" className={"prospects__list" + (showResults ? " is-active" : "")}>
+                <span>What works for you</span>
+              </Link>
             </div>
           ) : null}
           <div className="prospects__side-title">Your lists</div>
@@ -128,7 +138,9 @@ export function ProspectsScreen({
 
         {/* Main — selected list */}
         <section className="prospects__main">
-          {showDue ? (
+          {showResults ? (
+            <WhatWorks results={results} />
+          ) : showDue ? (
             <Card>
               <CardBody>
                 <div className="prospects__head">
