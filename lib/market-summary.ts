@@ -106,26 +106,25 @@ export async function getTownSummary(sector: string | null, town: string): Promi
 
 /**
  * The newest ACTIVE companies in a market (last 12 months), queried the same
- * way as the counts above so the list and the numbers agree. Up to 100 are
- * fetched (one Companies House page) and sorted newest first; `sample` is that
- * page, used for "most common activity" — labelled as recent formations.
+ * way as the counts above so the list and the numbers agree. The newest 100 are
+ * kept, and also give the "most common activity" — labelled as recent formations.
  */
 async function newest(sector: string | null, location: string | null): Promise<ch.SearchResultPage | null> {
   const sicCodes = sector ? allSicCodesForSector(sector) : [];
   if (sector && !sicCodes.length) return null;
-  const r = await ch.advancedSearchAcross({
+  const r = await explore({
     sicCodes,
     location: location ?? undefined,
     status: ["active"],
     incorporatedFrom: isoDaysAgo(365),
+    newest: true,
     size: 100,
     priority: "low",
   });
-  const sample = [...r.results].sort((a, b) => (b.incorporated ?? "").localeCompare(a.incorporated ?? ""));
-  return { total: r.total, results: sample };
+  return { total: r.total, results: r.results };
 }
 
-const cachedNewest = unstable_cache(newest, ["market-newest-v2"], { revalidate: 3600 });
+const cachedNewest = unstable_cache(newest, ["market-newest-v3"], { revalidate: 3600 });
 
 export async function getNewestInMarket(input: { sector?: string | null; place?: string | null }): Promise<ch.SearchResultPage | null> {
   const sector = input.sector?.trim() || null;

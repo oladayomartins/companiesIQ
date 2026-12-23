@@ -47,16 +47,20 @@ export function generateStaticParams() {
 }
 
 // Rows for the list when the newest-companies read fails. This is the sector's
-// share of 100 companies in the town, so its length is NOT a count: it once told
+// share of up to 1,000 companies in the town, so its length is NOT a count: it once told
 // Google Manchester had 7 new construction companies, when it had about 1,390.
 async function recentInSectorCity(sectorLabel: string, cityName: string): Promise<EnrichedResult[] | null> {
   try {
     const r = await explore({
       location: cityName,
       sector: sectorLabel,
-      incorporatedFrom: isoDaysAgo(RECENT_WINDOW_DAYS),
+      // One request, so a short stretch: rows don't arrive newest first, and a
+      // year of a city's companies is far more than one read.
+      incorporatedFrom: isoDaysAgo(14),
       incorporatedTo: isoDaysAgo(0),
       status: ["active"],
+      newest: true,
+      regionTermSize: 1000,
       size: 100,
     });
     return r.results;

@@ -717,7 +717,7 @@ export function CompanyProfile({
           unmounted, so crawlers and no-JS readers get all five. */}
       <section {...panelProps("intelligence")}>
         <div className="intel">
-          {openToReader ? <WhyNow headline={headline(c, reasons, score.warning)} reasons={reasons} people={people} trading={trading} /> : null}
+          {openToReader ? <WhyNow headline={headline(c, reasons, score.warning)} reasons={reasons} people={people} trading={trading} named={unlocked} plansHref={signedIn ? "/app/upgrade" : "/pricing"} /> : null}
 
           {/* The one thing that stays open to everyone, Googlebot included:
               the score. It is the hook, and on its own it is not the product —

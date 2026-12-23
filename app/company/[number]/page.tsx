@@ -124,9 +124,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
   // instead of a 500.
   let bundle;
   try {
-    // Budget running low: crawlers, then visits with no sign of a person, get
-    // the answer they would get once it is gone (stored copy, or a 5xx to come
-    // back later), and customers and people keep the rest.
+    // Budget running low: crawlers, then visits with no sign of a person, then
+    // search engines, get the answer they would get once it is gone (stored
+    // copy, or a 5xx to come back later). Customers and people keep the rest.
     if (who.wait) {
       throw new CompaniesHouseError("Company page held back to keep the register available to customers.", 429, "rate_limited");
     }

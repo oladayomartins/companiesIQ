@@ -17,7 +17,7 @@ export interface Trigger {
 
 export const TRIGGERS: Trigger[] = [
   { id: "woke", name: "Woke from dormancy", rule: "Dormant accounts, followed by accounts that are not dormant.", suits: "accountants, banks and web agencies" },
-  { id: "new-owner", name: "New owner", rule: "A new controlling person registered in the last 12 months.", suits: "accountants, lawyers and insurers" },
+  { id: "new-owner", name: "New owner", rule: "A new controlling person registered in the last 12 months, who was not already a director.", suits: "accountants, lawyers and insurers" },
   { id: "first-charge", name: "First borrowing", rule: "Its first secured loan registered in the last 12 months.", suits: "lenders, brokers and advisers" },
   { id: "stepped-up", name: "Outgrowing small accounts", rule: "Moved up from micro-entity accounts to fuller ones.", suits: "accountants and software sellers" },
   { id: "group", name: "Expanding group", rule: "A director opened another company in the same trade in the last 12 months.", suits: "property, recruitment and IT" },

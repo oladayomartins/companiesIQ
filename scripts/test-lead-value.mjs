@@ -22,6 +22,7 @@ const KIND = {
   woke: { filings: [aa(60, "micro-entity"), aa(425, "dormant")] },
   bigger: { filings: [aa(60, "total-exemption-full"), aa(425, "micro-entity")] },
   owner: { filings: [{ transaction_id: "p", date: iso(20), type: "PSC01", category: "persons-with-significant-control", description: "notification-of-a-person-with-significant-control" }, ...small], pscs: [{ name: "Mr New Owner", kind: "individual-person-with-significant-control", notified_on: iso(20), natures_of_control: ["ownership-of-shares-75-to-100-percent"] }] },
+  directorOwner: { filings: [{ transaction_id: "p", date: iso(20), type: "PSC01", category: "persons-with-significant-control", description: "notification-of-a-person-with-significant-control" }, ...small], pscs: [{ name: "Mrs Amina Khan", kind: "individual-person-with-significant-control", notified_on: iso(20), natures_of_control: ["ownership-of-shares-75-to-100-percent"] }] },
   borrower: { hasCharges: true, filings: [{ transaction_id: "m", date: iso(30), type: "MR01", category: "mortgage", description: "mortgage-create-with-deed-with-charge-number" }, ...small], charges: [{ status: "outstanding", created_on: iso(35), delivered_on: iso(30), persons_entitled: [{ name: "Bank PLC" }], classification: { description: "A registered charge" } }] },
   borrowedBefore: { hasCharges: true, filings: [{ transaction_id: "m", date: iso(30), type: "MR01", category: "mortgage", description: "mortgage-create-with-deed-with-charge-number" }, ...small], charges: [{ status: "outstanding", created_on: iso(35), delivered_on: iso(30) }, { status: "outstanding", created_on: iso(2000), delivered_on: iso(1995) }] },
   dormant: { filings: [aa(100, "dormant"), aa(465, "dormant")] },
@@ -120,6 +121,15 @@ test("trigger filters find exactly the companies with that event", async () => {
     assert.equal(body.results[0].trigger.name, T.triggerFor(id).name);
     assert.ok(body.results[0].trigger.date, id);
   }
+});
+
+test("a director who takes the shares is not a new owner, and only possible ones cost a request", async () => {
+  total = 10;
+  kinds = { 4: "owner", 8: "directorOwner" };
+  assert.deepEqual(names(await (await server())("trigger=new-owner")), [4]);
+  assert.deepEqual(asked.filter((p) => /\/officers/.test(p)).map((p) => p.split("/")[2]).sort(), [num(4), num(8)]);
+  const kept = tables.company_signals.find((r) => r.company_number === num(8));
+  assert.equal(kept.reasons.find((r) => r.id === "director-owner").title, "Existing director took control");
 });
 
 test("the trading filter drops dormant and abandoned companies; the next search is free", async () => {

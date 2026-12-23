@@ -132,6 +132,44 @@ test("alerts: a 'dissolved' rule looks for dissolutions; a webhook never follows
   assert.equal(db.alert_hits.length, 1);
 });
 
+const A1 = "aaaaaaaa-2222-4333-8444-555555555555";
+const A2 = "bbbbbbbb-2222-4333-8444-555555555555";
+const STOP = "https://www.companiesiq.co.uk/api/alerts/stop?id=";
+
+test("alerts: every alert in an email can be stopped from it", async () => {
+  register = () => ({ hits: 1, items: [company(1)] });
+  await runAlerts(fakeDb({ alerts: [alert({ id: A1 }), alert({ id: A2, name: "Other" })], subscriptions: [TEAM] }));
+  assert.equal(mail.length, 1);
+  for (const id of [A1, A2]) assert.ok(mail[0].html.includes(`href="${STOP}${id}"`));
+  assert.equal(mail[0].headers["List-Unsubscribe"], `<${STOP}${A1},${A2}>`, "the mail app's button stops the whole email");
+  const { stopHeaders } = await load("lib/alerts.ts");
+  assert.equal(stopHeaders("https://x.test", Array(21).fill(A1)), undefined, "never offers a button that would stop only some");
+});
+
+test("alerts: opening the stop link changes nothing; confirming stops that alert only", async () => {
+  register = () => ({ hits: 1, items: [company(1)] });
+  const db = { alerts: [alert({ id: A1 }), alert({ id: A2, channel: "webhook", destination: "https://hooks.example.com/x" })], subscriptions: [TEAM] };
+  const route = (admin) => load("app/api/alerts/stop/route.ts", { "lib/supabase/server": supabase(admin) });
+  const { GET, POST } = await route(fakeDb(db));
+  const link = (id, method) => new NextRequest(`https://x.test/api/alerts/stop?id=${encodeURIComponent(id)}`, { method });
+  const asked = await GET(link(A1, "GET"));
+  assert.equal(asked.status, 200);
+  assert.match(await asked.text(), /<form method="post"/);
+  assert.equal(db.alerts[0].active, true);
+  for (const bad of ["", "nope", '"><script>', `${A1},x`, `${A1},`, Array(21).fill(A1).join(",")]) {
+    assert.equal((await GET(link(bad, "GET"))).status, 400, bad);
+    assert.equal((await POST(link(bad, "POST"))).status, 400, bad);
+  }
+  assert.equal((await POST(link("cccccccc-2222-4333-8444-555555555555", "POST"))).status, 404);
+  assert.equal((await POST(link(A2, "POST"))).status, 404, "a webhook alert has no email to stop");
+  for (const admin of [null, fakeDb(db, { fail: new Set(["alerts.update"]) })]) assert.equal((await (await route(admin)).POST(link(A1, "POST"))).status, 500);
+  assert.deepEqual(db.alerts.map((a) => a.active), [true, true]);
+  assert.equal((await POST(link(A1, "POST"))).status, 200);
+  assert.deepEqual(db.alerts.map((a) => a.active), [false, true]);
+  await runAlerts(fakeDb(db));
+  assert.equal(mail.length, 0);
+});
+
 test("alerts: the endpoint refuses callers without the cron secret", async () => {
   const { GET } = await load("app/api/alerts/run/route.ts", { "lib/supabase/server": supabase(fakeDb({})) });
   assert.equal((await GET(new NextRequest("https://x.test/api/alerts/run"))).status, 401);
@@ -175,7 +213,7 @@ const unsubLink = `https://www.companiesiq.co.uk/api/free-alerts/unsubscribe?tok
 
 test("free alert: the welcome and weekly emails both offer a way out", async () => {
   register = () => ({ hits: 1, items: [company(1)] });
-  const db = { alert_subscribers: [subscriber({ token: SUB_TOKEN })] };
+  const db = { alert_subscribers: [subscriber({ token: SUB_TOKEN, status: "unsubscribed" })] };
   const { subscribeFreeAlert, runFreeAlertDigest } = await load("lib/free-alerts.ts", { "lib/supabase/server": supabase(fakeDb(db)) });
   assert.deepEqual(await subscribeFreeAlert({ email: "me@example.com" }), { ok: true });
   assert.equal((await runFreeAlertDigest()).sent, 1);
@@ -184,6 +222,55 @@ test("free alert: the welcome and weekly emails both offer a way out", async () 
     assert.ok(m.html.includes(`href="${unsubLink}"`), m.subject);
     assert.deepEqual(m.headers, { "List-Unsubscribe": `<${unsubLink}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
   }
+});
+
+test("free alert: signing up again and again does not email the same person again and again", async () => {
+  const db = { alert_subscribers: [subscriber({ created_at: day(30) })] };
+  const start = async (opts) => (await load("lib/free-alerts.ts", { "lib/supabase/server": supabase(fakeDb(db, opts)) })).subscribeFreeAlert;
+  const subscribe = await start();
+  assert.equal((await subscribe({ email: "ME@example.com" })).ok, true);
+  assert.equal(mail.length, 0, "already subscribed");
+  for (const region of ["London", "Wales", "Scotland", "North West"]) {
+    assert.equal((await subscribe({ email: "me@example.com", region })).ok, true);
+    db.alert_subscribers.at(-1).created_at ??= new Date().toISOString(); // the database's default
+  }
+  assert.equal(mail.length, 1, "one welcome a day, however many markets");
+  assert.equal((await subscribe({ email: "me@example.com", region: "East Midlands" })).ok, false, "five weekly emails at most");
+  assert.equal(db.alert_subscribers.length, 5);
+  assert.equal((await subscribe({ email: "other@example.com" })).ok, true);
+  assert.equal(mail.length, 2, "other people are unaffected");
+  const unreadable = await start({ fail: new Set(["alert_subscribers.select"]) });
+  assert.equal((await unreadable({ email: "third@example.com" })).ok, false);
+  assert.equal(mail.length, 2);
+});
+
+test("free alert: coming back after unsubscribing gets a welcome", async () => {
+  const db = { alert_subscribers: [subscriber({ created_at: day(30), status: "unsubscribed" })] };
+  const { subscribeFreeAlert } = await load("lib/free-alerts.ts", { "lib/supabase/server": supabase(fakeDb(db)) });
+  await subscribeFreeAlert({ email: "me@example.com" });
+  assert.equal(db.alert_subscribers[0].status, "active");
+  assert.equal(mail.length, 1);
+});
+
+test("growth report: one confirmation per company a day, three per address, and none if it wasn't saved", async () => {
+  const db = { leads: [] };
+  const start = async (opts) => (await load("lib/leads.ts", { "lib/supabase/server": supabase(fakeDb(db, opts)) })).createLead;
+  const create = await start();
+  const ask = async (companyNumber, email = "me@example.com", fn = create) => {
+    const r = await fn({ companyNumber, email }, "https://x.test");
+    if (r.stored) db.leads.at(-1).created_at = new Date().toISOString();
+    return r;
+  };
+  assert.equal((await ask("1")).emailed, true);
+  const again = await ask("1", "ME@example.com");
+  assert.deepEqual([again.ok, again.stored, again.emailed], [true, true, false], "still saved as a lead");
+  assert.equal((await ask("2")).emailed, true);
+  assert.equal((await ask("3")).emailed, false);
+  assert.equal((await ask("3", "other@example.com")).emailed, true);
+  db.leads.forEach((l) => (l.created_at = day(2)));
+  assert.equal((await ask("1")).emailed, true, "allowed again the next day");
+  for (const op of ["leads.select", "leads.insert"]) assert.equal((await ask("9", "new@example.com", await start({ fail: new Set([op]) }))).emailed, false, op);
+  assert.equal(mail.length, 4);
 });
 
 test("free alert: opening the unsubscribe link changes nothing; confirming does", async () => {

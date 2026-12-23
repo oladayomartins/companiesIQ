@@ -4,7 +4,8 @@
 // decides what to ask Companies House, and keeps the answer.
 //
 // Two requests a company: its profile and its latest filings. Owners and charges
-// are only asked for when a filing says there is something to see.
+// are only asked for when a filing says there is something to see, and directors
+// only when there is a new owner who might already have been one.
 // ============================================================
 import "server-only";
 import * as ch from "@/lib/companies-house";
@@ -41,11 +42,17 @@ export async function readSignals(number: string, priority?: Priority): Promise<
     seen("Ownership changed") ? ch.getPSCs(number, priority) : [],
     company.hasCharges && (seen("Charge registered") || filings.length >= FIRST_FILINGS) ? ch.getCharges(number, priority) : [],
   ]);
+  const reasonsWith = (officers: Officer[]) => buildReasons({ company, officers, filings, charges, pscs }, fin, "general");
+  let reasons = reasonsWith([]);
+  if (reasons.some((r) => r.id === "new-owner") && pscs.some((p) => p.active && p.kind === "individual")) {
+    // Board changes aren't looked up for other companies, so they aren't added for these.
+    reasons = reasonsWith(await ch.getOfficers(number, priority)).filter((r) => r.id !== "new-director" && r.id !== "director-left");
+  }
   const check = tradingCheck({ company, filings }, fin, null);
   return {
     trading: check.label,
     tradingNote: check.summary,
-    reasons: buildReasons({ company, officers: [], filings, charges, pscs }, fin, "general"),
+    reasons,
     checkedAt: new Date().toISOString(),
   };
 }
