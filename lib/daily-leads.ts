@@ -19,7 +19,7 @@ import { contactsOnFile } from "@/lib/contactable";
 import { onFileLabel } from "@/lib/contact-filter";
 import { readSignals, saveSignals, storedSignals } from "@/lib/lead-signals";
 import { DEFAULT_PROFILE, lensForProfile, type LensKey } from "@/lib/lens";
-import { leadDay, leadReason, leadValue, type DailyLead, type DailyList } from "@/lib/daily-lead-rules";
+import { isRoutine, leadDay, leadReason, leadValue, type DailyLead, type DailyList } from "@/lib/daily-lead-rules";
 import { rankReasons } from "@/lib/report-brief";
 import { fullList, readRegisterQuery } from "@/lib/register-search";
 import { marketKey, type SavedSearchQuery } from "@/lib/saved-market";
@@ -30,9 +30,19 @@ const DAY = 86_400_000;
 const LEADS = 10;
 /** Saved markets one list draws on, newest first. */
 const MARKETS = 5;
-/** Companies checked per list: by the morning job, and while someone waits. */
-const JOB_CHECKS = 60;
-const VISIT_CHECKS = 20;
+/** Most companies checked for one list. */
+const CHECKS = 100;
+/** Stop checking once this many have a real change: ten to show, and some to choose between. */
+const ENOUGH = 15;
+/** Someone is watching the page: stop checking after this and use what was found. */
+const VISIT_CHECK_MS = 30_000;
+/**
+ * Years since formation the whole-UK list moves through. A company in its second
+ * year has rarely filed two sets of accounts, so little can have changed: of 35
+ * looked at in December 2026 none had a strong reason, against 8 of 62 aged 2 to 8.
+ */
+const UK_FROM_YEAR = 2;
+const UK_YEARS = 8;
 /** Requests one check can cost (lib/lead-signals.ts). */
 const CHECK_COST = 4;
 /** A lead isn't shown to the same customer again for this long. */
@@ -67,7 +77,7 @@ async function readPool(key: string, day: string): Promise<SearchResult[]> {
     const whole = await read({});
     if (!whole.capped) return whole.results;
   }
-  return (await read(yearOf(1 + (turn % 10)))).results;
+  return (await read(yearOf(UK_FROM_YEAR + (turn % UK_YEARS)))).results;
 }
 
 async function marketsOf(db: Db, userId: string): Promise<{ key: string; label: string }[]> {
@@ -81,19 +91,22 @@ async function marketsOf(db: Db, userId: string): Promise<{ key: string; label: 
   return [...out].slice(0, MARKETS).map(([key, label]) => ({ key, label }));
 }
 
-/** Check companies until enough are done or Companies House use says stop. */
-async function checkSome(numbers: string[], maxWaitMs: () => number): Promise<Map<string, LeadSignals>> {
+/** Check companies until enough have a real change, or Companies House use or the time says stop. */
+async function checkSome(numbers: string[], needed: number, isReal: (s: LeadSignals) => boolean, maxWaitMs: () => number, maxMs = Infinity): Promise<Map<string, LeadSignals>> {
   const found = new Map<string, LeadSignals>();
   const queue = [...numbers];
   let stop = false;
+  const ends = Date.now() + maxMs;
   const worker = async () => {
-    while (queue.length && !stop) {
+    while (queue.length && !stop && needed > 0 && Date.now() < ends) {
       const wait = maxWaitMs();
       if (wait > 0 ? !(await waitForLow(wait)) : !canAffordLow(CHECK_COST)) return void (stop = true);
       const number = queue.shift();
       if (!number) return;
       try {
-        found.set(number, await readSignals(number, "low"));
+        const s = await readSignals(number, "low");
+        found.set(number, s);
+        if (isReal(s)) needed--;
       } catch (e) {
         if (e instanceof CompaniesHouseError && (e.kind === "deferred" || e.kind === "rate_limited")) {
           if (maxWaitMs() <= 0) stop = true;
@@ -109,13 +122,14 @@ async function checkSome(numbers: string[], maxWaitMs: () => number): Promise<Ma
 
 export interface BuildOptions {
   day: string;
-  checks: number;
   /** How long this may still wait for Companies House. 0: don't wait. */
   maxWaitMs: () => number;
+  /** Longest to spend checking companies. */
+  checkMs?: number;
   pools?: PoolCache;
 }
 
-export async function buildList(db: Db, userId: string, { day, checks, maxWaitMs, pools = new Map() }: BuildOptions): Promise<DailyList> {
+export async function buildList(db: Db, userId: string, { day, maxWaitMs, checkMs, pools = new Map() }: BuildOptions): Promise<DailyList> {
   const [markets, profile, shown] = await Promise.all([
     marketsOf(db, userId),
     db.from("profiles").select("lens_profile").eq("id", userId).maybeSingle(),
@@ -140,10 +154,16 @@ export async function buildList(db: Db, userId: string, { day, checks, maxWaitMs
   const signals = await storedSignals([...pool.keys()]);
   // Each market gets the same share of today's checks.
   const next = new Set<string>();
-  for (let i = 0; next.size < checks && orders.some((o) => i < o.length); i++) {
-    for (const o of orders) if (o[i] && !signals.has(o[i].number) && next.size < checks) next.add(o[i].number);
+  for (let i = 0; next.size < CHECKS && orders.some((o) => i < o.length); i++) {
+    for (const o of orders) if (o[i] && !signals.has(o[i].number) && next.size < CHECKS) next.add(o[i].number);
   }
-  for (const [n, s] of await checkSome([...next], maxWaitMs)) signals.set(n, s);
+  const isReal = (s: LeadSignals) => {
+    const reasons = rankReasons(s.reasons, lens);
+    const top = leadReason(reasons, lens);
+    return !!top && !isRoutine(top) && leadValue(s.trading, reasons, lens) != null;
+  };
+  const have = [...signals.values()].filter(isReal).length;
+  for (const [n, s] of await checkSome([...next], ENOUGH - have, isReal, maxWaitMs, checkMs)) signals.set(n, s);
 
   const ranked = [...signals]
     .map(([number, s]) => ({ company: pool.get(number)!, s, reasons: rankReasons(s.reasons, lens) }))
@@ -196,7 +216,7 @@ export async function buildNow(userId: string, now = Date.now()): Promise<DailyL
   const have = await todaysList(userId, now);
   if (have) return have;
   const db = getSupabaseAdmin()!;
-  const list = await buildList(db, userId, { day: leadDay(now), checks: VISIT_CHECKS, maxWaitMs: () => 0 });
+  const list = await buildList(db, userId, { day: leadDay(now), maxWaitMs: () => 0, checkMs: VISIT_CHECK_MS });
   return list.leads.length ? keep(db, userId, list) : list;
 }
 
@@ -249,7 +269,7 @@ export async function runDailyLeads(now: () => number = Date.now): Promise<LeadR
         run.waiting++;
         continue;
       }
-      const list = await buildList(db, userId, { day, checks: JOB_CHECKS, maxWaitMs: left, pools });
+      const list = await buildList(db, userId, { day, maxWaitMs: left, pools });
       if (!list.leads.length) run.waiting++;
       else {
         await keep(db, userId, list);

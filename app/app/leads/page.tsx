@@ -51,7 +51,7 @@ export default async function LeadsPage() {
       <p className="muted lead-basis">
         {sells ? `Chosen for ${sells}` : "Chosen on general opportunity"}
         {list ? (list.basis ? `, from your saved markets: ${list.basis}.` : ", from the whole UK. Save a search and tomorrow's list comes from that market instead.") : "."}{" "}
-        A company you have been shown is not repeated for six months.
+        Companies where something has changed come first; a filing due soon only fills the gaps. A company you have been shown is not repeated for six months.
       </p>
       {list === undefined ? (
         <ErrorState inline title="Today's list didn't load" body="It has been logged on our side. The rest of the app still works." actions={<Button href="/app/leads">Try again</Button>} />

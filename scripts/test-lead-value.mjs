@@ -25,6 +25,7 @@ const KIND = {
   directorOwner: { filings: [{ transaction_id: "p", date: iso(20), type: "PSC01", category: "persons-with-significant-control", description: "notification-of-a-person-with-significant-control" }, ...small], pscs: [{ name: "Mrs Amina Khan", kind: "individual-person-with-significant-control", notified_on: iso(20), natures_of_control: ["ownership-of-shares-75-to-100-percent"] }] },
   borrower: { hasCharges: true, filings: [{ transaction_id: "m", date: iso(30), type: "MR01", category: "mortgage", description: "mortgage-create-with-deed-with-charge-number" }, ...small], charges: [{ status: "outstanding", created_on: iso(35), delivered_on: iso(30), persons_entitled: [{ name: "Bank PLC" }], classification: { description: "A registered charge" } }] },
   borrowedBefore: { hasCharges: true, filings: [{ transaction_id: "m", date: iso(30), type: "MR01", category: "mortgage", description: "mortgage-create-with-deed-with-charge-number" }, ...small], charges: [{ status: "outstanding", created_on: iso(35), delivered_on: iso(30) }, { status: "outstanding", created_on: iso(2000), delivered_on: iso(1995) }] },
+  dueSoon: { filings: small, due: -20 },
   dormant: { filings: [aa(100, "dormant"), aa(465, "dormant")] },
   abandoned: { filings: [aa(3300, "micro-entity")], due: 3285 },
 };
@@ -60,7 +61,7 @@ beforeEach(() => {
     if (what === "charges") return send({ items: k.charges ?? [] });
     if (what === "officers") return send({ items: [{ name: "KHAN, Amina", officer_role: "director", appointed_on: iso(2000), links: { officer: { appointments: `/officers/${n === num(3) ? "dirSame" : "dirOther"}/appointments` } } }] });
     const last = k.filings[0].description_values?.made_up_date ?? small[0].description_values.made_up_date;
-    return send({ company_number: n, company_name: `CO ${n}`, company_status: "active", date_of_creation: "2015-01-01", sic_codes: ["41202"], has_charges: !!k.hasCharges, accounts: { last_accounts: { made_up_to: last }, next_accounts: { due_on: iso(k.due ?? -200), overdue: !!k.due } }, confirmation_statement: { next_due: iso(k.due ?? -150) } });
+    return send({ company_number: n, company_name: `CO ${n}`, company_status: "active", date_of_creation: "2015-01-01", sic_codes: ["41202"], has_charges: !!k.hasCharges, accounts: { last_accounts: { made_up_to: last }, next_accounts: { due_on: iso(k.due ?? -200), overdue: k.due > 0 } }, confirmation_statement: { next_due: iso(k.due ?? -150) } });
   };
 });
 afterEach(() => {
@@ -261,7 +262,7 @@ test("daily: a visit builds a small list without waiting, and leaves a busy regi
   kinds = { 1: "woke" };
   tables.saved_searches = [saved("ana", LEEDS)];
   await (await daily()).buildNow("ana");
-  assert.ok(live() <= 50, `${live()} requests`);
+  assert.ok(live() <= 230, `${live()} requests`);
   // Allowance down to the part kept for company pages: check nothing, keep nothing.
   tables.company_signals = [];
   tables.daily_leads = [];
@@ -273,6 +274,33 @@ test("daily: a visit builds a small list without waiting, and leaves a busy regi
   left = null;
   const { POST } = await load("app/api/daily-leads/route.ts", stubs(fakeDb(tables), { id: "free" }));
   assert.equal((await POST(new Request("https://x.test/api/daily-leads", { method: "POST" }))).status, 403);
+});
+
+test("daily: something that happened comes before any routine deadline, and checking stops once there is enough", async () => {
+  total = 100;
+  for (let i = 0; i < 100; i++) kinds[i] = "dueSoon";
+  for (const i of [3, 50, 97]) kinds[i] = "owner";
+  tables.saved_searches = [saved("ana", LEEDS)];
+  tables.profiles = [{ id: "ana", lens_profile: "accountant" }];
+  let list = await (await daily()).buildNow("ana");
+  assert.deepEqual(list.leads.map((l) => l.reason.id), ["new-owner", "new-owner", "new-owner", ...Array(7).fill("due")]);
+  tables.company_signals = [];
+  tables.daily_leads = [];
+  for (let i = 0; i < 100; i++) kinds[i] = "woke";
+  list = await (await daily()).buildNow("ana");
+  assert.ok(list.leads.every((l) => l.reason.id === "woke"));
+  assert.ok(tables.company_signals.length < 25, `${tables.company_signals.length} checked`);
+});
+
+test("daily: the whole-UK list starts with companies old enough to have changed", async () => {
+  const d = await daily();
+  const now = Date.now();
+  for (let i = 0; i < 9; i++) {
+    tables.company_signals = [];
+    await d.buildNow("ana", now + i * DAY);
+  }
+  const from = asked.filter((p) => p.startsWith("/advanced")).map((p) => new URLSearchParams(p.split("?")[1]).get("incorporated_to"));
+  assert.ok(from.length && from.every((t) => t && Date.parse(t) <= now + 9 * DAY - 2 * 365 * DAY), from.join(" "));
 });
 
 test("daily: a missing table is an error, never an empty day", async () => {
@@ -294,6 +322,9 @@ test("daily rules: what is never a lead, and what beats what", () => {
   assert.equal(v("Trading", [r("overdue", 20, true)]), null);
   assert.ok(v("Trading", [r("overdue", 20, true)], "accountancy"));
   assert.equal(v("Unclear", [r("new-owner"), r("overdue", 324, true)], "accountancy"), null, "long given up, not late");
+  // A real change, however weak, beats a deadline, even for those who sell deadlines.
+  assert.ok(v("Unclear", [r("director-left", 300)], "accountancy") > v("Trading", [r("due", -5)], "accountancy"));
+  assert.equal(rules.leadReason(R.rankReasons([r("due", -5), r("new-office")], "accountancy"), "accountancy").id, "new-office");
   assert.ok(v("Trading", [r("new-owner", 5)]) > v("Trading", [r("new-owner", 300)]));
   assert.ok(v("Probably trading", [r("new-owner")]) > v("Unclear", [r("new-owner")]));
   assert.equal(rules.leadDay(Date.parse("2026-12-24T05:00:00Z")), "2026-12-23");

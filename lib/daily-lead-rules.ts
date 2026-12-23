@@ -29,9 +29,18 @@ export interface DailyList {
 /** Later than this with a filing, a company has more likely been given up than forgotten. */
 const LATE_DAYS = 90;
 
-/** The reason a lead is shown with. Bad news isn't one, except a recent late filing to someone who fixes them. */
-export const leadReason = (reasons: Reason[], lens: LensKey, now = Date.now()): Reason | undefined =>
-  reasons.find((r) => !r.caution || (r.id === "overdue" && mattersTo("overdue", lens) && now - Date.parse(r.date ?? "") <= LATE_DAYS * DAY));
+/** Every company has a filing due sooner or later, so it is never news. Below any real change; fills a list that is short. */
+export const isRoutine = (r: Pick<Reason, "id">) => r.id === "due";
+const ROUTINE = 1000;
+
+/**
+ * The reason a lead is shown with: something that happened, before a routine
+ * deadline. Bad news isn't one, except a recent late filing to someone who fixes them.
+ */
+export const leadReason = (reasons: Reason[], lens: LensKey, now = Date.now()): Reason | undefined => {
+  const usable = reasons.filter((r) => !r.caution || (r.id === "overdue" && mattersTo("overdue", lens) && now - Date.parse(r.date ?? "") <= LATE_DAYS * DAY));
+  return usable.find((r) => !isRoutine(r)) ?? usable[0];
+};
 
 /** How good a lead is today, or null when it isn't one. Reasons come ranked for the customer. */
 export function leadValue(trading: TradingLabel, reasons: Reason[], lens: LensKey, now = Date.now()): number | null {
@@ -45,5 +54,5 @@ export function leadValue(trading: TradingLabel, reasons: Reason[], lens: LensKe
   const fresh = Math.max(0, 20 * (1 - Math.max(0, days) / 180)); // this week beats last winter
   // A new company can't show it is trading yet, so that isn't held against it.
   const alive = trading === "Trading" ? 10 : trading === "Probably trading" ? 5 : top.id === "new-company" ? 0 : -20;
-  return top.rank + fresh + alive;
+  return top.rank + fresh + alive - (isRoutine(top) ? ROUTINE : 0);
 }
