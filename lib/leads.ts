@@ -67,6 +67,11 @@ async function sendConfirmation(lead: LeadInput, token: string, baseUrl: string)
   }
 }
 
+const DAY_MS = 86_400_000;
+/** Confirmation emails one address can be sent in a day. Anyone can type
+ *  anyone's address into the form. */
+const MAX_CONFIRMATIONS_A_DAY = 3;
+
 export interface LeadResult {
   ok: boolean;
   stored: boolean;
@@ -78,16 +83,22 @@ export async function createLead(input: LeadInput, baseUrl: string): Promise<Lea
   if (!input.email || !EMAIL_RE.test(input.email)) return { ok: false, stored: false, emailed: false, error: "A valid email is required." };
   if (!input.companyNumber) return { ok: false, stored: false, emailed: false, error: "Missing company." };
 
+  const email = input.email.toLowerCase();
   const token = randomUUID();
   const admin = getSupabaseAdmin();
   let stored = false;
+  let confirm = true;
   if (admin) {
+    const since = new Date(Date.now() - DAY_MS).toISOString();
+    const { data: recent, error: readError } = await admin.from("leads").select("company_number").eq("email", email).gt("created_at", since);
+    // Unsure whether they have had one: don't risk sending it again.
+    confirm = !readError && (recent ?? []).length < MAX_CONFIRMATIONS_A_DAY && !(recent ?? []).some((r) => r.company_number === input.companyNumber);
     const { error } = await admin.from("leads").insert({
       company_number: input.companyNumber,
       company_name: input.companyName ?? null,
       first_name: input.firstName ?? null,
       last_name: input.lastName ?? null,
-      email: input.email,
+      email,
       phone: input.phone ?? null,
       source: input.source ?? null,
       partner: input.partner ?? null,
@@ -96,7 +107,8 @@ export async function createLead(input: LeadInput, baseUrl: string): Promise<Lea
     stored = !error;
   }
 
-  const emailed = await sendConfirmation(input, token, baseUrl);
+  // Not stored means it would not count towards the limit, and its link would not work.
+  const emailed = confirm && (stored || !admin) ? await sendConfirmation({ ...input, email }, token, baseUrl) : false;
   await recordFunnelEvent(input.companyNumber, "lead", input.source);
   return { ok: true, stored, emailed };
 }
@@ -107,7 +119,7 @@ export async function markPurchased(companyNumber: string, email?: string | null
   if (!admin || !companyNumber) return;
   try {
     let q = admin.from("leads").update({ purchased: true, purchased_at: new Date().toISOString() }).eq("company_number", companyNumber);
-    if (email) q = q.eq("email", email);
+    if (email) q = q.eq("email", email.toLowerCase());
     await q;
   } catch {
     /* best-effort */
