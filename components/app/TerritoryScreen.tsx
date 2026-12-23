@@ -26,7 +26,7 @@ export function TerritoryScreen({ region, sell, to, rows, missing, children }: {
     try {
       const r = await fetch("/api/territory", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ region, sell, to }) });
       if (!r.ok) setError(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Some towns could not be counted. Try again shortly.");
-      router.refresh();
+      startMove(() => router.refresh()); // "Loading…" until the new counts are on the page
     } catch {
       setError("Some towns could not be counted. Check your connection and try again.");
     } finally {
