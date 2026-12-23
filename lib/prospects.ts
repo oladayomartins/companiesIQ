@@ -7,6 +7,8 @@
 import "server-only";
 import { getSupabaseServer, getCurrentUser } from "@/lib/supabase/server";
 import { LIST_SAVE_LIMIT } from "@/lib/list-export";
+import { toCSV } from "@/lib/csv";
+import { FOLLOWED_UP, statusLabel, type LeadStatus } from "@/lib/lead-status";
 
 export interface ProspectList {
   id: string;
@@ -22,8 +24,30 @@ export interface ProspectItem {
   region: string | null;
   score: number | null;
   note: string | null;
+  status: LeadStatus;
+  /** YYYY-MM-DD */
+  followUpOn: string | null;
   addedAt: string;
 }
+
+/** A lead whose follow-up date has come, from any of the user's lists. */
+export interface DueProspect extends ProspectItem {
+  listId: string;
+  listName: string;
+}
+
+const ITEM_COLUMNS = "company_number,company_name,sector,region,score,note,status,follow_up_on,added_at";
+const toItem = (r: Record<string, unknown>): ProspectItem => ({
+  companyNumber: r.company_number as string,
+  companyName: (r.company_name as string) ?? null,
+  sector: (r.sector as string) ?? null,
+  region: (r.region as string) ?? null,
+  score: (r.score as number) ?? null,
+  note: (r.note as string) ?? null,
+  status: (r.status as LeadStatus) ?? "new",
+  followUpOn: (r.follow_up_on as string) ?? null,
+  addedAt: r.added_at as string,
+});
 
 export interface ProspectCompany {
   number: string;
@@ -74,7 +98,7 @@ export async function getProspectList(id: string): Promise<{ list: ProspectList;
     for (let from = 0; ; from += 1000) {
       const { data, error } = await sb
         .from("prospect_list_items")
-        .select("company_number,company_name,sector,region,score,note,added_at")
+        .select(ITEM_COLUMNS)
         .eq("list_id", id)
         .order("added_at", { ascending: false })
         .order("company_number") // a bulk save shares one timestamp
@@ -83,19 +107,45 @@ export async function getProspectList(id: string): Promise<{ list: ProspectList;
       rows.push(...(data ?? []));
       if ((data ?? []).length < 1000) break;
     }
-    const items: ProspectItem[] = rows.map((r) => ({
-    companyNumber: r.company_number as string,
-    companyName: (r.company_name as string) ?? null,
-    sector: (r.sector as string) ?? null,
-    region: (r.region as string) ?? null,
-    score: (r.score as number) ?? null,
-    note: (r.note as string) ?? null,
-    addedAt: r.added_at as string,
-    }));
+    const items = rows.map(toItem);
     return { list: { id: list.id as string, name: list.name as string, createdAt: list.created_at as string, count: items.length }, items };
   } catch {
     return null;
   }
+}
+
+/** Leads to follow up on or before `today`, longest waiting first. */
+export async function getDueProspects(lists: ProspectList[], today: string): Promise<DueProspect[]> {
+  const sb = await getSupabaseServer();
+  if (!sb || !lists.length) return [];
+  const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+  const { data, error } = await sb
+    .from("prospect_list_items")
+    .select(`list_id,${ITEM_COLUMNS}`)
+    .in("list_id", lists.map((l) => l.id))
+    .in("status", FOLLOWED_UP)
+    .lt("follow_up_on", tomorrow)
+    .order("follow_up_on", { ascending: true })
+    .order("company_number")
+    .limit(500);
+  if (error || !data) return [];
+  const nameOf = new Map(lists.map((l) => [l.id, l.name]));
+  return (data as unknown as Record<string, unknown>[]).map((r) => ({ ...toItem(r), listId: r.list_id as string, listName: nameOf.get(r.list_id as string) ?? "" }));
+}
+
+/** Record where a lead has got to. Only the fields given are changed. */
+export async function updateProspect(listId: string, companyNumber: string, change: { status?: LeadStatus; note?: string | null; followUpOn?: string | null }): Promise<boolean> {
+  const sb = await getSupabaseServer();
+  const user = await getCurrentUser();
+  if (!sb || !user) return false;
+  const row: Record<string, unknown> = {};
+  if (change.status) Object.assign(row, { status: change.status, status_at: new Date().toISOString() });
+  if (change.note !== undefined) row.note = change.note;
+  if (change.followUpOn !== undefined) row.follow_up_on = change.followUpOn;
+  if (!Object.keys(row).length) return false;
+  // RLS limits this to the user's own lists; no row back means nothing was saved.
+  const { data, error } = await sb.from("prospect_list_items").update(row).eq("list_id", listId).eq("company_number", companyNumber).select("company_number");
+  return !error && !!data?.length;
 }
 
 export async function createProspectList(name: string): Promise<ProspectList | null> {
@@ -207,20 +257,12 @@ export async function removeProspect(listId: string, companyNumber: string): Pro
   return !error;
 }
 
-/** CSV (RFC-4180-ish) for a list export. */
-export function itemsToCsv(listName: string, items: ProspectItem[]): string {
-  const esc = (v: string | number | null) => {
-    const s = v == null ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const header = ["Company name", "Company number", "Sector", "Region", "Opportunity score", "Added"];
-  const lines = items.map((i) =>
-    [i.companyName, i.companyNumber, i.sector, i.region, i.score, i.addedAt?.slice(0, 10)].map(esc).join(",")
+/** CSV for a list export. The list's name is in the filename. */
+export function itemsToCsv(items: ProspectItem[]): string {
+  return toCSV(
+    ["Company name", "Company number", "Status", "Follow up", "Note", "Sector", "Region", "Opportunity score", "Added"],
+    items.map((i) => [i.companyName, i.companyNumber, statusLabel(i.status), i.followUpOn, i.note, i.sector, i.region, i.score, i.addedAt?.slice(0, 10)])
   );
-  // No comment/preamble line — RFC-4180 has no comments and Excel shows it as a
-  // stray row. The list name lives in the download filename instead.
-  void listName;
-  return [header.join(","), ...lines].join("\n");
 }
 
 function countOf(rel: unknown): number {

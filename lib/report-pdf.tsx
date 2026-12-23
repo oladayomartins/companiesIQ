@@ -4,7 +4,7 @@ import "server-only";
 import { join } from "node:path";
 import { Document, Font, Link, Page, Path, Rect, StyleSheet, Svg, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
-import { gbp, type SalesReport } from "@/lib/report-brief";
+import { CALLING_RULES, gbp, type SalesReport } from "@/lib/report-brief";
 import { accountsLabel } from "@/lib/enrichment/accounts-filing";
 import { fmtDate } from "@/lib/format";
 import { SITE_URL } from "@/lib/site";
@@ -273,7 +273,7 @@ function ReportDocument({ r }: { r: SalesReport }) {
                 </Text>
               ))}
               <Text style={[s.small, { marginTop: 5 }]}>
-                Before a sales call, check the number against the Telephone Preference Service and its corporate register. You are responsible for following marketing and data protection rules.
+                {CALLING_RULES}
               </Text>
             </View>
           ) : (

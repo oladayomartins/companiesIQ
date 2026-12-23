@@ -1,10 +1,10 @@
-// Watch / unwatch a company (the report "Watch" toggle).
+// Watch / unwatch a company (the report "Watch" toggle), or mark it as a client (PATCH).
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { WATCHLIST_COMPANY_LIMIT } from "@/lib/access";
 import { ENTRY_PAID_PLAN } from "@/lib/subscription";
 import { audit } from "@/lib/audit";
-import { addWatchChecked, removeWatch } from "@/lib/watchlist";
+import { addWatchChecked, removeWatch, setClient } from "@/lib/watchlist";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +34,14 @@ export async function POST(req: NextRequest) {
     );
   }
   return NextResponse.json({ error: "Could not watch." }, { status: 400 });
+}
+
+export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const body = (await req.json().catch(() => ({}))) as { companyNumber?: unknown; client?: unknown };
+  if (typeof body.companyNumber !== "string" || typeof body.client !== "boolean") return NextResponse.json({ error: "companyNumber and client required." }, { status: 400 });
+  return (await setClient(body.companyNumber, body.client)) ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Could not save that." }, { status: 400 });
 }
 
 export async function DELETE(req: NextRequest) {
