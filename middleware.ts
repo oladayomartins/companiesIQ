@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { METER_COOKIE, readMeter, serialiseMeter, meterAllows, meterRemaining } from "@/lib/meter";
+import { AHREFS_GAP_MS, isAhrefs, Pace } from "@/lib/agent-telemetry";
 
 // Refreshes the Supabase auth session on every request (so server components
 // and getCurrentUser() see a live session) and gates the SaaS app behind login.
@@ -38,9 +39,26 @@ function headShortCircuit(req: NextRequest): Response | null {
   return NextResponse.rewrite(target);
 }
 
+// Ahrefs opened company pages five times faster than robots.txt allows, and
+// each costs ~6 Companies House calls. Answered here because a page can't send
+// 429, the status that tells a crawler to slow down rather than that the page
+// is broken. The page has its own looser check, for when several instances of
+// this middleware are running.
+const ahrefsPace = new Pace(AHREFS_GAP_MS);
+
+function paceAhrefs(req: NextRequest): Response | null {
+  if (!COMPANY_PAGE.test(req.nextUrl.pathname) || !isAhrefs(req.headers.get("user-agent"))) return null;
+  const wait = ahrefsPace.take();
+  if (!wait) return null;
+  return new NextResponse("Too many requests. Please keep to the Crawl-delay in robots.txt.", {
+    status: 429,
+    headers: { "retry-after": String(wait), "cache-control": "no-store", "content-type": "text/plain; charset=utf-8" },
+  });
+}
+
 export async function middleware(req: NextRequest) {
-  const head = headShortCircuit(req);
-  if (head) return head;
+  const early = headShortCircuit(req) ?? paceAhrefs(req);
+  if (early) return early;
 
   let res = NextResponse.next({ request: req });
 

@@ -5,12 +5,14 @@ import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
+import { NextRequest } from "next/server.js";
+import { load } from "./lib-loader.mjs";
 
 const src = readFileSync(new URL("../lib/agent-telemetry.ts", import.meta.url), "utf8");
 const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const file = join(mkdtempSync(join(tmpdir(), "agent-tel-")), "agent-telemetry.mjs");
 writeFileSync(file, js);
-const { classifyAgent, AgentCounter, classifyVisitor, mustWait, CRAWLER_RESERVE, COLD_RESERVE } = await import(file);
+const { classifyAgent, AgentCounter, classifyVisitor, mustWait, CRAWLER_RESERVE, COLD_RESERVE, AHREFS_GAP_MS, isAhrefs, Pace } = await import(file);
 
 test("known crawlers by name", () => {
   const cases = {
@@ -109,4 +111,43 @@ test("crawlers wait before the dashboard's background work does", async () => {
   const q = readFileSync(new URL("../lib/ch-quota.ts", import.meta.url), "utf8");
   const low = Number(q.match(/v <= 600 \? v : (\d+)/)[1]);
   assert.ok(CRAWLER_RESERVE > low && low > COLD_RESERVE);
+});
+
+const AHREFS = "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)";
+
+test("30 requests a minute become 6, and knocking early doesn't extend the wait", () => {
+  let t = 1_000_000;
+  const pace = new Pace(AHREFS_GAP_MS, () => t);
+  let allowed = 0;
+  for (let i = 0; i < 30; i++, t += 2_000) if (pace.take() === 0) allowed++;
+  assert.equal(allowed, 6);
+  // A crawler that keeps to the delay is never refused.
+  const polite = new Pace(AHREFS_GAP_MS, () => t);
+  for (let i = 0; i < 10; i++, t += AHREFS_GAP_MS) assert.equal(polite.take(), 0);
+});
+
+test("the pace matches robots.txt", async () => {
+  const { default: robots } = await load("app/robots.ts");
+  const rule = robots().rules.find((r) => r.userAgent === "AhrefsBot");
+  assert.equal(rule.crawlDelay * 1000, AHREFS_GAP_MS);
+});
+
+test("only Ahrefs, only on company pages, is told to slow down", async () => {
+  const { middleware } = await load("middleware.ts", {
+    "@supabase/ssr": { createServerClient: () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }) },
+  });
+  const get = (path, ua, method = "GET") => middleware(new NextRequest(`https://x.test${path}`, { method, headers: { "user-agent": ua } }));
+  assert.equal((await get("/company/00000001", AHREFS)).status, 200);
+  const refused = await get("/company/00000002", AHREFS);
+  assert.equal(refused.status, 429);
+  const wait = Number(refused.headers.get("retry-after"));
+  assert.ok(wait >= 1 && wait <= 10);
+  assert.equal(refused.headers.get("cache-control"), "no-store");
+  assert.equal((await get("/company/00000003", "Mozilla/5.0 (compatible; AhrefsSiteAudit/6.1; +http://ahrefs.com/robot/site-audit)")).status, 429);
+  // Everyone else, and Ahrefs everywhere else, is untouched.
+  for (const ua of [CHROME, "Mozilla/5.0 (compatible; Googlebot/2.1)", "Mozilla/5.0 (compatible; bingbot/2.0)", "GPTBot/1.2", ""])
+    assert.equal((await get("/company/00000004", ua)).status, 200, ua);
+  for (const path of ["/", "/pricing", "/company", "/blog/company/x"]) assert.equal((await get(path, AHREFS)).status, 200, path);
+  assert.equal((await get("/company/00000005", AHREFS, "HEAD")).status, 200);
+  assert.equal(isAhrefs(CHROME), false);
 });
