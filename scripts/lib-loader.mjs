@@ -13,8 +13,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OPTIONS = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX };
 const resolveTs = (base) => [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts")].find((p) => /\.tsx?$/.test(p) && existsSync(p));
 
+// Outside Next there is no cache to read: call straight through unless a test says otherwise.
+const DEFAULT_STUBS = { "next/cache": { unstable_cache: (fn) => fn } };
+
 /** `stubs` keys are import names as written ("stripe") or repo paths ("lib/access"). */
-export async function load(entry, stubs = {}) {
+export async function load(entry, given = {}) {
+  const stubs = { ...DEFAULT_STUBS, ...given };
   const out = mkdtempSync(join(tmpdir(), "ciq-test-"));
   // Not before exit: a module can still import another one later. The link to
   // node_modules is removed as a link, never followed.

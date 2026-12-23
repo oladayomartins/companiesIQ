@@ -39,6 +39,9 @@ jobs:
       - name: Unit tests (scores and labels)
         run: npm run test:trust
 
+      - name: Downloaded report
+        run: npm run test:report
+
       # No network: plan promises (filing history, alert timing) match the code.
       - name: Unit tests (promises match the product)
         run: npm run test:promises

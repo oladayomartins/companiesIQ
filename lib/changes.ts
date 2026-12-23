@@ -30,10 +30,10 @@ interface Rule {
 // Strike-off and restoration come first: GAZ1/GAZ2/RT01 descriptions are terse
 // ("Gazette notice compulsory") and would otherwise fall through to generic rules.
 const RULES: Rule[] = [
-  { test: /GAZ2|gazette dissolved|dissolved via/i, label: "Struck off & dissolved", icon: "alert", tone: "watch", kind: "status" },
-  { test: /GAZ1|gazette notice|first gazette/i, label: "Strike-off notice", icon: "alert", tone: "watch", kind: "status" },
-  { test: /SOAS|strike-?off .*(discontinued|suspended)/i, label: "Strike-off action stopped", icon: "check", tone: "good", kind: "status" },
-  { test: /(RT01|AC9\d)|restoration|restored/i, label: "Restored to the register", icon: "clock", tone: "good", kind: "status" },
+  { test: /\bGAZ2\b|gazette dissolved|dissolved via/i, label: "Struck off & dissolved", icon: "alert", tone: "watch", kind: "status" },
+  { test: /\bGAZ1\b|gazette notice|first gazette/i, label: "Strike-off notice", icon: "alert", tone: "watch", kind: "status" },
+  { test: /\bSOAS|\bDISS(16|40)|strike.?off .*(discontinued|suspended)|gazette filings brought up to date/i, label: "Strike-off action stopped", icon: "check", tone: "good", kind: "status" },
+  { test: /\b(RT01|AC9\d)\b|restoration|restored/i, label: "Restored to the register", icon: "clock", tone: "good", kind: "status" },
   // Insolvency before appointments: "Appointment of a voluntary liquidator" is not a new director.
   { test: /liquidator|liquidation|\badministrator\b|in administration|receiver|winding.?up/i, label: "Insolvency event", icon: "alert", tone: "watch", kind: "status" },
   // Owners before officers: "Cessation of X as a person with significant control" is not a resignation.

@@ -13,9 +13,10 @@
 import "server-only";
 import { getAccountsFilings, type AccountsFiling } from "@/lib/companies-house";
 import { quota } from "@/lib/ch-quota";
-import { accountsTypeOf, latestAccounts, madeUpDate } from "./accounts-filing";
+import { accountsTypeOf, isOwnAccounts, latestAccounts, madeUpDate } from "./accounts-filing";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import type { CompanyFinancials } from "./financials-types";
+import { unstable_cache } from "next/cache";
+import type { AccountsYear, CompanyFinancials } from "./financials-types";
 import { parseIxbrlConcepts } from "./ixbrl-parse";
 
 const SOURCE = "Companies House filed accounts (iXBRL)";
@@ -72,6 +73,71 @@ async function getDocument(url: string, accept: string, timeoutMs: number): Prom
   if (res.status === 404 || res.status === 406 || res.status === 410) return null;
   throw new Error(`Companies House document API returned ${res.status}`);
 }
+
+/** One set of accounts as iXBRL. Null when it was filed in a format we can't
+ *  read figures from; throws when it may work later. */
+async function readAccountsDocument(metadataUrl: string): Promise<string | null> {
+  const metaRes = await getDocument(metadataUrl, "application/json", 12_000);
+  const meta = metaRes ? ((await metaRes.json()) as { links?: { document?: string }; resources?: Record<string, unknown> }) : null;
+  const contentUrl = meta?.links?.document || `${metadataUrl}/content`;
+  const hasXhtml = !meta?.resources || Object.keys(meta.resources).some((k) => k.includes("xhtml") || k.includes("xml"));
+  if (!hasXhtml) return null; // PDF-only
+
+  const res = await getDocument(contentUrl, "application/xhtml+xml", 15_000);
+  if (!res || (res.headers.get("content-type") || "").includes("pdf")) return null;
+  const xhtml = await res.text();
+  return /<ix:nonfraction/i.test(xhtml) ? xhtml : null;
+}
+
+/** Sets of accounts read for the several-years table; each also gives the year before. */
+const HISTORY_SETS = 4;
+
+/**
+ * Up to five years of accounts, newest first, for the downloaded report. Kept a
+ * week. Throws when Companies House can't be reached, so a failure isn't kept.
+ */
+export const getAccountsHistory = unstable_cache(
+  async (number: string): Promise<AccountsYear[]> => {
+    const seen = new Set<string>();
+    const sets = (await getAccountsFilings(number)).filter((f) => {
+      const end = isOwnAccounts(f) && f.links?.document_metadata ? madeUpDate(f) : null;
+      return !!end && !seen.has(end) && !!seen.add(end); // newest first, so an amended set wins
+    });
+    const read = await Promise.all(
+      sets.slice(0, HISTORY_SETS).map(async (f) => {
+        const type = accountsTypeOf(f.description);
+        const xhtml = type === "dormant" ? null : await readAccountsDocument(f.links!.document_metadata!);
+        return { end: madeUpDate(f)!, type, parsed: xhtml ? parseIxbrlConcepts(xhtml) : null };
+      })
+    );
+    const years: AccountsYear[] = read.map(({ end, type, parsed }) => ({
+      periodEnd: end,
+      type,
+      turnover: parsed?.turnover ?? null,
+      netAssets: parsed?.netAssets ?? null,
+      cash: parsed?.cash ?? null,
+      employees: parsed?.employees ?? null,
+    }));
+    // Older accounts were often scans, but the next year's file repeats their figures.
+    read.forEach(({ parsed }, i) => {
+      const y = years[i + 1];
+      if (!parsed || !y || parsed.prevPeriodEnd !== y.periodEnd || y.type === "dormant") return;
+      y.turnover ??= parsed.prevTurnover;
+      y.netAssets ??= parsed.prevNetAssets;
+      y.employees ??= parsed.prevEmployees;
+    });
+    // The oldest set's own comparison column gives one more year.
+    const last = read[read.length - 1];
+    const older = sets[HISTORY_SETS];
+    if (older && last?.parsed?.prevPeriodEnd && last.parsed.prevPeriodEnd === madeUpDate(older)) {
+      const p = last.parsed;
+      years.push({ periodEnd: p.prevPeriodEnd!, type: accountsTypeOf(older.description), turnover: p.prevTurnover, netAssets: p.prevNetAssets, cash: null, employees: p.prevEmployees });
+    }
+    return years;
+  },
+  ["accounts-history-v1"],
+  { revalidate: 7 * 86_400 }
+);
 
 // ---- Cache (public.companies fin_* columns) ----
 function fresh(ts?: string | null): boolean {
@@ -249,23 +315,13 @@ async function fetchLiveFinancials(number: string): Promise<LiveCheck> {
   };
   if (base.accountsType === "dormant") return genuine({ ...base, assessed: true }); // dormant → no figures, but assessed
 
-  let xhtml: string;
+  let xhtml: string | null;
   try {
-    // 2. Document metadata → content link + available formats.
-    const metaRes = await getDocument(acc.links.document_metadata, "application/json", 12_000);
-    const meta = metaRes ? ((await metaRes.json()) as { links?: { document?: string }; resources?: Record<string, unknown> }) : null;
-    const contentUrl = meta?.links?.document || `${acc.links.document_metadata}/content`;
-    const hasXhtml = !meta?.resources || Object.keys(meta.resources).some((k) => k.includes("xhtml") || k.includes("xml"));
-    if (!hasXhtml) return genuine(base); // PDF-only / not machine-readable
-
-    // 3. Fetch the iXBRL document and parse.
-    const res = await getDocument(contentUrl, "application/xhtml+xml", 15_000);
-    if (!res || (res.headers.get("content-type") || "").includes("pdf")) return genuine(base);
-    xhtml = await res.text();
+    xhtml = await readAccountsDocument(acc.links.document_metadata);
   } catch {
     return temporary(base);
   }
-  if (!/<ix:nonfraction/i.test(xhtml)) return genuine(base); // not iXBRL
+  if (!xhtml) return genuine(base);
 
   const parsed = parseIxbrlConcepts(xhtml);
   return genuine({

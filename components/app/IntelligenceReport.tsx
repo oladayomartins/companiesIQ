@@ -128,31 +128,15 @@ export function IntelligenceReport({
               <Source>Companies House · public filing record</Source>
             </div>
 
-            {/* Category 2 — sector norms (clearly labelled) */}
-            <div className="opp-cols">
-              <div className="opp-block">
-                <div className="opp-block__title">Likely relevant · sector norms</div>
-                <p className="rsec__note">
-                  Businesses in {opportunity.sector} commonly invest in the following. A general pattern for the sector —
-                  not an assessment of this company&apos;s needs.
-                </p>
-                <div className="opp-tags">
-                  {opportunity.commonlyInvests.map((x) => (
-                    <span className="opp-tag" key={x}>{x}</span>
-                  ))}
-                </div>
-              </div>
-              <div className="opp-block">
-                <div className="opp-block__title">Commonly relevant to</div>
-                <p className="rsec__note">Provider types that typically serve a company with this profile.</p>
-                <div className="opp-tags">
-                  {opportunity.relevantFor.map((x) => (
-                    <span className="opp-tag opp-tag--prov" key={x}>{x}</span>
-                  ))}
-                </div>
+            <div className="opp-block">
+              <div className="opp-block__title">Commonly relevant to</div>
+              <p className="rsec__note">Provider types that typically serve a company with this record.</p>
+              <div className="opp-tags">
+                {opportunity.relevantFor.map((x) => (
+                  <span className="opp-tag opp-tag--prov" key={x}>{x}</span>
+                ))}
               </div>
             </div>
-
           </CardBody>
         </Card>
       ) : null}

@@ -14,7 +14,11 @@ export function toCSV(headers: string[], rows: (string | number | null | undefin
 
 export function downloadCSV(filename: string, csv: string): void {
   if (typeof document === "undefined") return;
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  downloadBlob(filename, new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+}
+
+/** Save a file the browser already holds. */
+export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

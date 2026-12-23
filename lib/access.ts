@@ -163,6 +163,8 @@ export interface ContactAllowance {
   used: number;
   remaining: number; // -1 = unlimited
   reason?: "signed-out" | "plan" | "quota";
+  /** This one is already in this month's count, so looking again is free. */
+  counted?: boolean;
 }
 
 const UNLIMITED: ContactAllowance = { allowed: true, limit: -1, used: 0, remaining: -1 };
@@ -202,7 +204,7 @@ async function meteredAllowance(user: User, meter: Meter, limit: number, key?: s
   const alreadyCounted = !!key && rows.some((r: { company_number: string }) => r.company_number === key);
   const remaining = Math.max(0, limit - used);
 
-  if (alreadyCounted) return { allowed: true, limit, used, remaining };
+  if (alreadyCounted) return { allowed: true, limit, used, remaining, counted: true };
   return remaining > 0
     ? { allowed: true, limit, used, remaining }
     : { allowed: false, limit, used, remaining: 0, reason: "quota" };

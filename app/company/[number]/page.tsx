@@ -354,6 +354,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
           financials={financials}
           contactEntitled={!!contacts && contacts.limit !== 0}
           contactRemaining={contacts?.remaining ?? null}
+          contactCounted={!!contacts?.counted}
           trend={trend}
           tourSeen={tourSeen}
         />
