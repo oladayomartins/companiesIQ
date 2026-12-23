@@ -124,7 +124,9 @@ export function WatchlistsScreen({ companies }: { companies: WatchedCompany[] })
           {clients.length
             ? warned
               ? `${warned} of your ${plural(clients.length, "client")} ${warned === 1 ? "shows" : "show"} a warning sign.`
-              : `No warning signs found at your ${plural(clients.length, "client")} so far.`
+              : clients.every((c) => c.checkedOn)
+                ? `No warning signs found at your ${plural(clients.length, "client")}.`
+                : "New clients are checked for warning signs in the next daily run."
             : "Add the companies you already work for. We email you if one gets a strike-off notice, enters insolvency, closes, or is late filing."}
         </p>
         {clients.length ? table(clients, true) : null}
