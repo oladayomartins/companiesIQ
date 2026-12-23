@@ -5,12 +5,13 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Card, CardHeader, CardBody, Badge, Icon, CompanyAvatar } from "@/components/ds";
 import { FactualTags } from "@/components/app/Tags";
-import { search, type EnrichedResult } from "@/lib/data";
+import { search } from "@/lib/data";
 import { SIGNALS, signalForSlug } from "@/lib/signals";
 import { fmtDate } from "@/lib/format";
 import { slugify } from "@/lib/slug";
 import { PublicShell, PublicCta } from "@/components/public/PublicShell";
 import { JsonLd } from "@/components/JsonLd";
+import { readOrRetry } from "@/lib/page-retry";
 import { SITE_URL } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -37,15 +38,9 @@ export default async function SignalPage({ params }: { params: Promise<{ keyword
   const signal = signalForSlug(keyword);
   if (!signal) notFound();
 
-  let results: EnrichedResult[] = [];
-  let total = 0;
-  try {
-    const r = await search(signal.term);
-    results = r.results.slice(0, 10);
-    total = r.total;
-  } catch {
-    results = [];
-  }
+  const read = await readOrRetry(search(signal.term));
+  const results = read?.results.slice(0, 10) ?? [];
+  const total = read?.total ?? 0;
 
   const related = SIGNALS.filter((s) => s.slug !== signal.slug).slice(0, 8);
 

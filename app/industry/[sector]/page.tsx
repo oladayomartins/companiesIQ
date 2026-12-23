@@ -8,7 +8,7 @@ import { Card, CardHeader, CardBody, Stat, Badge, CompanyAvatar } from "@/compon
 import { FactualTags } from "@/components/app/Tags";
 import { SECTOR_STATS } from "@/lib/ons";
 import { regionBreakdown } from "@/lib/analytics";
-import { explore, type EnrichedResult } from "@/lib/data";
+import { explore } from "@/lib/data";
 import { isoDaysAgo } from "@/lib/companies-house";
 import { fmtNumber, fmtDelta, fmtDate } from "@/lib/format";
 import { slugify } from "@/lib/slug";
@@ -19,6 +19,7 @@ import { getSectorFormationTrend, newRegistrations, coverageText } from "@/lib/s
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { guidesForSector } from "@/lib/guides";
 import { Breadcrumbs, DatasetLd } from "@/components/public/Breadcrumbs";
+import { NOT_LOADED, readOrRetry } from "@/lib/page-retry";
 import { SITE_URL } from "@/lib/site";
 import { marketsForSector } from "@/lib/research/markets";
 import { latestMarketEditions } from "@/lib/research/editions";
@@ -66,14 +67,8 @@ export default async function IndustryPage({ params }: { params: Promise<{ secto
     .sort((a, b) => Math.abs(a.businesses - stat.businesses) - Math.abs(b.businesses - stat.businesses))
     .slice(0, 5);
 
-  let recent: EnrichedResult[] = [];
-  try {
-    const r = await explore({ sector: stat.sector, incorporatedFrom: isoDaysAgo(120), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 });
-    recent = r.results.slice(0, 8);
-  } catch {
-    recent = [];
-  }
-
+  const read = await readOrRetry(explore({ sector: stat.sector, incorporatedFrom: isoDaysAgo(120), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 }));
+  const recent = read?.results.slice(0, 8) ?? [];
 
   return (
     <PublicShell>
@@ -227,7 +222,7 @@ export default async function IndustryPage({ params }: { params: Promise<{ secto
                     ))
                   ) : (
                     <tr className="empty-row">
-                      <td colSpan={4}>No recent companies classified into this sector in the sample window.</td>
+                      <td colSpan={4}>{read ? "No recent companies classified into this sector in the sample window." : NOT_LOADED}</td>
                     </tr>
                   )}
                 </tbody>

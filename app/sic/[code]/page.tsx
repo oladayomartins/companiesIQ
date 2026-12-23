@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import { Card, CardHeader, CardBody, Stat, Badge, Icon, CompanyAvatar } from "@/components/ds";
 import { FactualTags } from "@/components/app/Tags";
 import { classifySic, sicCategory, CURATED_SIC_CODES } from "@/lib/sic";
-import { explore, type EnrichedResult } from "@/lib/data";
+import { explore } from "@/lib/data";
 import { countCompanies, isoDaysAgo } from "@/lib/companies-house";
 import { fmtNumber, fmtDate } from "@/lib/format";
 import { slugify } from "@/lib/slug";
@@ -16,6 +16,7 @@ import { PublicShell, PublicCta } from "@/components/public/PublicShell";
 import { marketSearchHref } from "@/lib/market-link";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { guidesForSic } from "@/lib/guides";
+import { NOT_LOADED, readOrRetry } from "@/lib/page-retry";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE_URL } from "@/lib/site";
 
@@ -47,17 +48,11 @@ export default async function SicCodePage({ params }: { params: Promise<{ code: 
   if (!category) notFound();
   const cls = classifySic(code);
 
-  let total = 0;
-  let recent: EnrichedResult[] = [];
-  try {
-    [total, recent] = await Promise.all([
-      countCompanies({ sicCodes: [code], status: ["active"] }),
-      explore({ sicCodes: [code], incorporatedFrom: isoDaysAgo(365), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 12 }).then((r) => r.results),
-    ]);
-  } catch {
-    total = 0;
-    recent = [];
-  }
+  const [total, read] = await Promise.all([
+    readOrRetry(countCompanies({ sicCodes: [code], status: ["active"] })),
+    readOrRetry(explore({ sicCodes: [code], incorporatedFrom: isoDaysAgo(365), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 12 }).then((r) => r.results)),
+  ]);
+  const recent = read ?? [];
 
   const breadcrumb = {
     "@context": "https://schema.org",
@@ -110,7 +105,7 @@ export default async function SicCodePage({ params }: { params: Promise<{ code: 
 
         <div className="profile-kpis">
           <Stat label="SIC code" value={code} sub="UK SIC 2007" />
-          <Stat label="Active companies" value={fmtNumber(total)} sub="with this code" />
+          {total != null ? <Stat label="Active companies" value={fmtNumber(total)} sub="with this code" /> : null}
           <Stat label="Division" value={cls.division} />
           <Stat label="Sector" value={cls.sector} />
         </div>
@@ -154,7 +149,7 @@ export default async function SicCodePage({ params }: { params: Promise<{ code: 
                     ))
                   ) : (
                     <tr className="empty-row">
-                      <td colSpan={4}>No recently registered companies found under SIC {code} in this window.</td>
+                      <td colSpan={4}>{read ? `No recently registered companies found under SIC ${code} in this window.` : NOT_LOADED}</td>
                     </tr>
                   )}
                 </tbody>

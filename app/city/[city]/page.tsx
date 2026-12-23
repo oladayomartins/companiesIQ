@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { Card, CardHeader, CardBody, Stat, Badge, CompanyAvatar } from "@/components/ds";
 import { FactualTags } from "@/components/app/Tags";
 import { REGION_STATS } from "@/lib/ons";
-import { explore, type EnrichedResult } from "@/lib/data";
+import { explore } from "@/lib/data";
 import { isoDaysAgo } from "@/lib/companies-house";
 import { fmtNumber, fmtDate } from "@/lib/format";
 import { slugify } from "@/lib/slug";
@@ -16,6 +16,7 @@ import { PublicShell, PublicCta } from "@/components/public/PublicShell";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { guidesForPlace } from "@/lib/guides";
 import { Breadcrumbs, DatasetLd } from "@/components/public/Breadcrumbs";
+import { NOT_LOADED, readOrRetry } from "@/lib/page-retry";
 import { SITE_URL } from "@/lib/site";
 import { MARKETS } from "@/lib/research/markets";
 import { latestMarketEditions } from "@/lib/research/editions";
@@ -54,14 +55,8 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
   if (!city) notFound();
   const region = REGION_STATS[city.region];
 
-  let recent: EnrichedResult[] = [];
-  try {
-    const r = await explore({ location: city.name, incorporatedFrom: isoDaysAgo(90), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 });
-    recent = r.results.slice(0, 10);
-  } catch {
-    recent = [];
-  }
-
+  const read = await readOrRetry(explore({ location: city.name, incorporatedFrom: isoDaysAgo(90), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 }));
+  const recent = read?.results.slice(0, 10) ?? [];
 
   return (
     <PublicShell>
@@ -135,7 +130,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
                     ))
                   ) : (
                     <tr className="empty-row">
-                      <td colSpan={4}>No recent companies found for {city.name} in the sample window.</td>
+                      <td colSpan={4}>{read ? `No recent companies found for ${city.name} in the sample window.` : NOT_LOADED}</td>
                     </tr>
                   )}
                 </tbody>

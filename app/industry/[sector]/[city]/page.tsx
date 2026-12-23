@@ -34,6 +34,7 @@ import { MarketReports } from "@/components/public/MarketReports";
 import { FreeAlertForm } from "@/components/FreeAlertForm";
 import { ALERT_REGIONS, ALERT_SECTORS } from "@/lib/alert-options";
 import { getMarketSummary, getNewestInMarket, type MarketSummary } from "@/lib/market-summary";
+import { NOT_LOADED, readOrRetry } from "@/lib/page-retry";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE_URL } from "@/lib/site";
 
@@ -47,7 +48,7 @@ export function generateStaticParams() {
 
 // One live pull, reused by generateMetadata and the page render. Identical
 // params → deduped by the Companies House fetch cache within a request.
-async function recentInSectorCity(sectorLabel: string, cityName: string): Promise<EnrichedResult[]> {
+async function recentInSectorCity(sectorLabel: string, cityName: string): Promise<EnrichedResult[] | null> {
   try {
     const r = await explore({
       location: cityName,
@@ -59,7 +60,7 @@ async function recentInSectorCity(sectorLabel: string, cityName: string): Promis
     });
     return r.results;
   } catch {
-    return [];
+    return null; // not read, which is not the same as none
   }
 }
 
@@ -105,8 +106,10 @@ export async function generateMetadata({
     if (base.length <= 38) title = `${base}: List of ${fmtNumber(m.active)}`;
     desc = describeMarket(stat.sector, c.name, m);
   } else if (indexable) {
-    const n = (await recentInSectorCity(stat.sector, c.name)).length;
-    desc = `${countLabel(n)} ${stat.sector.toLowerCase()} companies registered in ${c.name}, ${c.region} in the last 12 months. See the newest, with directors, SIC codes and incorporation dates — live from Companies House.`;
+    const n = (await recentInSectorCity(stat.sector, c.name))?.length;
+    const place = c.region === c.name ? c.name : `${c.name}, ${c.region}`;
+    const lead = n ? `${countLabel(n)} ${stat.sector.toLowerCase()} companies registered in ${place} in the last 12 months` : `${stat.sector} companies registered in ${place}`;
+    desc = `${lead}. See the newest, with directors, SIC codes and incorporation dates — live from Companies House.`;
   } else {
     desc = `Newly registered ${stat.sector.toLowerCase()} companies in ${c.name}, ${c.region}, live from Companies House.`;
   }
@@ -137,10 +140,11 @@ export default async function SectorCityPage({
   // totals are Companies House's own sector totals — not a 100-row sample). Falls back to
   // the sampled pull if Companies House doesn't answer.
   const [market, newestPage] = await Promise.all([
-    getMarketSummary({ sector: stat.sector, place: city.name }),
-    getNewestInMarket({ sector: stat.sector, place: city.name }),
+    readOrRetry(getMarketSummary({ sector: stat.sector, place: city.name })),
+    readOrRetry(getNewestInMarket({ sector: stat.sector, place: city.name })),
   ]);
-  const all = newestPage?.results ?? (await recentInSectorCity(stat.sector, city.name));
+  const read = newestPage?.results ?? (await recentInSectorCity(stat.sector, city.name));
+  const all = read ?? [];
   const recent = all.slice(0, 12);
   const cityCount = market?.new12m ?? all.length;
   const exact = !!market;
@@ -306,9 +310,9 @@ export default async function SectorCityPage({
               <Stat label="New · last 30 days" value={fmtNumber(market.new30)} sub="incorporated" />
               <Stat label="New · last 12 months" value={fmtNumber(market.new12m)} sub="incorporated" />
             </>
-          ) : (
+          ) : cityCount > 0 ? (
             <Stat label={`New in ${city.name} (12m)`} value={countLabel(cityCount)} sub={`${stat.sector.toLowerCase()} formations`} />
-          )}
+          ) : null}
           <Stat label={`${stat.sector} (UK)`} value={fmtNumber(stat.businesses)} sub="active companies" delta={fmtDelta(stat.annualGrowth)} />
           {!market && region ? <Stat label={`${city.region} growth`} value={`${region.growthIndex.toFixed(2)}×`} sub="vs UK average" /> : null}
           {!market && region ? <Stat label="Median weekly pay" value={`£${fmtNumber(region.medianWeeklyPay)}`} sub={`${city.region} (regional)`} /> : null}
@@ -363,7 +367,7 @@ export default async function SectorCityPage({
                   ) : (
                     <tr className="empty-row">
                       <td colSpan={4}>
-                        No newly registered {stat.sector.toLowerCase()} companies found in {city.name} in this window.
+                        {read ? `No newly registered ${stat.sector.toLowerCase()} companies found in ${city.name} in this window.` : NOT_LOADED}{" "}
                         Browse all <Link href={`/industry/${sectorSlug}`}>{stat.sector} companies</Link> or{" "}
                         <Link href={`/city/${slugify(city.name)}`}>companies in {city.name}</Link>.
                       </td>
