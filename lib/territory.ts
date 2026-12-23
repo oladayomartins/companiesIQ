@@ -1,12 +1,14 @@
 // Town counts for the territory view, kept a month and shared by every customer.
 import "server-only";
-import { canAffordLow, CompaniesHouseError, isoDaysAgo } from "@/lib/companies-house";
+import { CompaniesHouseError, isoDaysAgo, waitForLow } from "@/lib/companies-house";
 import { explore } from "@/lib/data";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { rankTowns, TOWNS, type Choice, type Count, type TownRow } from "@/lib/territory-rules";
 
 const TTL_MS = 30 * 86_400_000;
 const CONCURRENCY = 4;
+/** How long a customer waits for the next Companies House window before being told it is busy. */
+const WAIT_MS = 30_000;
 
 const measures = ({ sell, to }: Choice) => ({ fresh: `new12|${to.codes.join(",") || "all"}`, sellers: `active|${sell.codes.join(",")}` });
 const keyOf = (measure: string, town: string) => `${measure} ${town}`;
@@ -38,7 +40,7 @@ export async function fillTerritory(choice: Choice): Promise<{ left: number }> {
   if (!db) throw new Error("Supabase service role is not configured.");
   const { rows, missing } = await readTerritory(choice);
   if (!missing) return { left: 0 };
-  if (!canAffordLow(missing)) return { left: missing };
+  if (!(await waitForLow(WAIT_MS, "member", missing))) return { left: missing };
   const m = measures(choice);
   const queue = rows.flatMap((r) => [...(r.fresh ? [] : [{ town: r.town, fresh: true }]), ...(r.sellers ? [] : [{ town: r.town, fresh: false }])]);
   let left = missing;
@@ -55,7 +57,7 @@ export async function fillTerritory(choice: Choice): Promise<{ left: number }> {
           status: ["active"],
           ...(job.fresh ? { incorporatedFrom: isoDaysAgo(365) } : {}),
           size: 1,
-          priority: "low",
+          priority: "member",
         });
         const { error } = await db
           .from("territory_counts")

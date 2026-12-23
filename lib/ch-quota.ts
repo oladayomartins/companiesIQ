@@ -9,13 +9,15 @@
 // carries the key's own remaining budget (x-ratelimit-remain / -reset), so
 // each instance always knows the global position as of its last call.
 //
-// Two priorities:
+// Three priorities:
 //   high  company lookups, on-site search — always sent
 //   low   aggregate counts (sector trends, market summaries) — sent only while
 //         the window has more than LOW_RESERVE requests left, at most
 //         LOW_CONCURRENCY at a time per instance; otherwise refused at once,
 //         without spending a request. Callers already treat a failed count as
 //         "no number" and fall back (labelled estimate, or no chart).
+//   member  the same kind of work, but a paying customer pressed the button and
+//         is waiting: it may go on down to MEMBER_RESERVE.
 //
 // Pure: no I/O, no server-only import, so it can be unit-tested directly.
 // ============================================================
@@ -26,10 +28,17 @@ export const LOW_RESERVE = (() => {
   const v = Number(typeof process !== "undefined" ? process.env.CH_LOW_RESERVE : undefined);
   return Number.isFinite(v) && v >= 0 && v <= 600 ? v : 250;
 })();
-/** Low-priority requests one instance may have in flight. */
+/** Requests kept back from work a customer is waiting for: about ten company
+ *  pages. Below COLD_RESERVE (lib/agent-telemetry.ts), so a customer is never
+ *  refused while anonymous visits are still served. On 2026-12-23, with 156
+ *  requests left, two paid pages held to LOW_RESERVE refused a customer. */
+export const MEMBER_RESERVE = 60;
+/** Low-priority and member requests one instance may have in flight. */
 export const LOW_CONCURRENCY = 6;
 
-export type Priority = "high" | "low";
+export type Priority = "high" | "member" | "low";
+/** Work that gives way when the budget runs low. */
+export type Yielding = Exclude<Priority, "high">;
 
 interface Reading {
   remain: number;
@@ -46,7 +55,8 @@ export class QuotaGuard {
   constructor(
     private readonly reserve = LOW_RESERVE,
     private readonly concurrency = LOW_CONCURRENCY,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly memberReserve = Math.min(MEMBER_RESERVE, reserve)
   ) {}
 
   /**
@@ -76,10 +86,10 @@ export class QuotaGuard {
    * job (a 12-quarter trend) checks its whole cost up front, so it never spends
    * half its requests and then gets refused with nothing to show for them.
    */
-  allowsLow(cost = 1): boolean {
+  allowsLow(cost = 1, priority: Yielding = "low"): boolean {
     const r = this.reading;
     if (!r || r.resetAt <= this.now()) return true; // unknown or stale: the window has reset
-    return r.remain - cost >= this.reserve;
+    return r.remain - cost >= (priority === "member" ? this.memberReserve : this.reserve);
   }
 
   /**
@@ -87,8 +97,8 @@ export class QuotaGuard {
    * 0 if it may go now, otherwise the time until the window resets (+1s). For
    * batch jobs that should pause rather than give up.
    */
-  waitMsForLow(cost = 1): number {
-    if (this.allowsLow(cost)) return 0;
+  waitMsForLow(cost = 1, priority: Yielding = "low"): number {
+    if (this.allowsLow(cost, priority)) return 0;
     return Math.max(0, this.reading!.resetAt - this.now()) + 1000;
   }
 
