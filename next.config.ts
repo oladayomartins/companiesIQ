@@ -50,8 +50,12 @@ const nextConfig: NextConfig = {
     typedRoutes: false,
   },
   // The PDF report reads its font files from disk, so they must ship with it.
+  // So must pdfkit's own: every document starts in Helvetica, whatever it uses.
   outputFileTracingIncludes: {
-    "/api/report/[number]": ["./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin*-{400,600,700}-normal.woff"],
+    "/api/report/[number]": [
+      "./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin*-{400,600,700}-normal.woff",
+      "./node_modules/pdfkit/js/standard-fonts/**/*",
+    ],
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
