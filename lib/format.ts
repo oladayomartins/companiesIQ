@@ -57,12 +57,12 @@ export function titleCaseName(name: string, opts: { acronyms?: boolean } = {}): 
   if (!letters.length || upper / letters.length < 0.7) return name;
   return name
     .toLowerCase()
-    .split(/\b/)
+    .split(/([\p{L}\p{N}_]+)/u) // not \b, which breaks a word at Ł, Ŵ or É
     .map((w) => {
       const u = w.toUpperCase();
       if (KEEP_UPPER.has(u)) return u;
       if (opts.acronyms && isAcronym(u)) return u;
-      return w.replace(/^[a-z]/, (c) => c.toUpperCase());
+      return w.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
     })
     .join("");
 }

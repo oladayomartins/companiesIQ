@@ -122,15 +122,30 @@
 .profile { max-width: 1100px; }
 .back { display: inline-flex; align-items: center; gap: 7px; background: transparent; border: 0; color: var(--text-muted); font-family: var(--font-sans); font-weight: 600; font-size: var(--text-sm); cursor: pointer; margin-bottom: 18px; padding: 0; text-decoration: none; }
 .back:hover { color: var(--text-strong); }
-.profile-head { display: flex; gap: 20px; align-items: flex-start; padding-bottom: 22px; border-bottom: 1px solid var(--border-hair); }
-.profile-head__main { flex: 1; min-width: 0; }
+.profile-head { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; padding-bottom: 22px; border-bottom: 1px solid var(--border-hair); }
+.profile-head__main { flex: 1 1 380px; min-width: 0; } /* the buttons drop below before the name is squashed */
 .profile-head__title-row { display: flex; align-items: center; gap: 14px; }
 .profile-name { font-family: var(--font-grotesk); font-weight: 800; font-size: 28px; letter-spacing: -0.03em; color: var(--text-strong); margin: 0; }
 .profile-meta { display: flex; align-items: center; gap: 9px; font-size: var(--text-xs); color: var(--text-muted); margin-top: 8px; flex-wrap: wrap; }
 .profile-meta .dot { color: var(--text-faint); }
 .profile-meta span { display: inline-flex; align-items: center; gap: 4px; }
 .profile-tags { display: flex; gap: 7px; margin-top: 13px; flex-wrap: wrap; }
-.profile-actions { display: flex; gap: 10px; flex-shrink: 0; }
+.profile-actions { display: flex; gap: 10px; flex: 0 1 auto; flex-wrap: wrap; }
+.report-dl { position: relative; }
+.report-dl > .ciq-btn { width: 100%; }
+.report-dl__panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(320px, calc(100vw - 40px)); padding: 16px; display: grid; gap: 14px; background: var(--surface-card); border: 1px solid var(--border-hair); border-radius: var(--radius-lg); box-shadow: 0 16px 40px rgba(11, 23, 48, 0.18); }
+.report-dl__opt { display: flex; gap: 10px; align-items: flex-start; font-size: var(--text-sm); color: var(--text-strong); cursor: pointer; }
+.report-dl__opt input { margin-top: 3px; }
+.report-dl__opt strong, .report-dl__opt span span { display: block; }
+.report-dl__opt span span { color: var(--text-muted); margin-top: 2px; }
+.whynow__lead { font-size: var(--text-lg); font-weight: 600; line-height: 1.4; color: var(--text-strong); margin: 0 0 14px; }
+.whynow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; }
+.whynow__list { list-style: none; margin: 0; padding: 0; }
+.whynow__list li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-hair); font-size: var(--text-sm); }
+.whynow__list strong, .whynow__who strong { display: block; color: var(--text-strong); }
+.whynow__date, .whynow__label { color: var(--text-muted); font-size: var(--text-xs); }
+.whynow__who p { margin: 8px 0 0; font-size: var(--text-sm); }
+@media (max-width: 720px) { .whynow { grid-template-columns: minmax(0, 1fr); } .profile-actions { position: relative; } .report-dl { position: static; } .report-dl__panel { left: 0; width: auto; } }
 .profile-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; padding: 22px 4px; border-bottom: 1px solid var(--border-hair); margin-bottom: 4px; }
 .profile-tabs { margin: 8px 0 22px; }
 .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
@@ -399,6 +414,7 @@
   /* Company report header: stack the title block above the action buttons,
      let the buttons wrap instead of overflowing the viewport. */
   .profile-head { flex-direction: column; gap: 16px; }
+  .profile-head__main { flex: 0 1 auto; }
   .profile-actions { flex-wrap: wrap; width: 100%; }
   .profile-actions > * { flex: 1 1 auto; }
   .profile-kpis { grid-template-columns: repeat(2, 1fr); gap: 18px; }

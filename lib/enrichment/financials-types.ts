@@ -51,3 +51,13 @@ export function financialGrowth(f: CompanyFinancials): { netWorthPct: number | n
   const tier: GrowthTier = primary == null ? null : primary >= 10 ? "Growing" : primary <= -10 ? "Declining" : "Stable";
   return { netWorthPct, turnoverPct, tier, old: false };
 }
+
+/** One year's accounts, for the several-years table. Null = not in the accounts. */
+export interface AccountsYear {
+  periodEnd: string;
+  type: string | null;
+  turnover: number | null;
+  netAssets: number | null;
+  cash: number | null;
+  employees: number | null;
+}

@@ -53,13 +53,12 @@
 .opp-row__mark { flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--text-2xs); font-weight: 700; background: var(--surface-sunken); color: var(--text-muted); margin-top: 1px; }
 .opp-row--good .opp-row__mark { background: color-mix(in srgb, var(--pos) 14%, transparent); color: var(--pos); }
 .opp-row--watch .opp-row__mark { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
-.opp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .opp-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .opp-tag { font-size: var(--text-xs); padding: 6px 12px; border-radius: var(--radius-md); background: var(--surface-sunken); border: 1px solid var(--border-hair); color: var(--text-body); }
 .opp-tag--prov { background: var(--accent-tint); border-color: color-mix(in srgb, var(--accent) 22%, transparent); color: color-mix(in srgb, var(--accent) 88%, var(--text-strong)); }
 
 @media (max-width: 860px) {
-  .opp-list, .opp-cols { grid-template-columns: 1fr; }
+  .opp-list { grid-template-columns: 1fr; }
 }
 
 /* Similar companies list */

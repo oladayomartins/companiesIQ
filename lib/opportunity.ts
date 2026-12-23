@@ -48,7 +48,6 @@ export interface OpportunityIntel {
   scoreBand: ScoreBand;
   scoreVerdict: string; // one plain-English line naming the strongest and weakest group
   // Category 2 — cautious, clearly-labelled inferences
-  commonlyInvests: string[]; // "Businesses in this sector commonly invest in:"
   relevantFor: string[]; // "Commonly relevant to these providers:"
 }
 
@@ -266,29 +265,6 @@ function scoreFrom(
 
 // ---- Category 2: cautious inferences (always labelled "commonly"/"likely") --
 
-// Keyword → sector-typical investments. Matched against the sector + SIC
-// category, lowercased. These are illustrative norms, NOT company-specific needs.
-const SECTOR_INVESTMENTS: { match: RegExp; items: string[] }[] = [
-  { match: /tech|software|it |information|computer|digital/, items: ["Website & web app", "Professional email", "Cloud hosting", "LinkedIn presence", "Cyber & PI insurance"] },
-  { match: /construct|build|trades|plumb|electric|civil/, items: ["Vehicle graphics & workwear", "Public liability & employers' insurance", "Health & safety documentation", "Website", "Business cards"] },
-  { match: /food|restaurant|cafe|catering|hospitality|hotel|accommodation/, items: ["Google Business Profile & photography", "Online menu / ordering", "Website", "Print & signage", "Food-safety & liability insurance"] },
-  { match: /retail|shop|store|wholesale|ecommerce|e-commerce/, items: ["Online store", "Google Business Profile", "Payment & POS systems", "Stock insurance", "Social & paid ads"] },
-  { match: /health|care|medical|dental|clinic|beauty|salon/, items: ["Website & online booking", "Google Business Profile & reviews", "Professional indemnity insurance", "Compliance documentation", "Local SEO"] },
-  { match: /consult|profession|legal|account|advis|management/, items: ["Website", "Professional email & branding", "LinkedIn presence", "Proposal templates", "Professional indemnity insurance"] },
-  { match: /transport|logistic|haul|courier|delivery|fleet/, items: ["Fleet & goods-in-transit insurance", "Vehicle telematics", "Vehicle graphics", "Website", "Booking / dispatch software"] },
-  { match: /financ|insur|invest|fintech|account/, items: ["Website & secure portal", "Compliance & PI insurance", "CRM", "LinkedIn presence", "Content marketing"] },
-  { match: /creativ|media|market|design|advertis|photograph/, items: ["Portfolio website", "Showreel & branding", "Project management tools", "PI insurance", "Social presence"] },
-  { match: /property|estate|real estate|letting|construction/, items: ["Website with listings", "Google Business Profile", "Photography & virtual tours", "Professional indemnity insurance", "Local SEO"] },
-];
-
-const DEFAULT_INVESTMENTS = ["Website", "Professional email", "Google Business Profile", "Business insurance", "Accounting software"];
-
-function commonInvestmentsFor(sector: string, category: string): string[] {
-  const hay = `${sector} ${category}`.toLowerCase();
-  const hit = SECTOR_INVESTMENTS.find((s) => s.match.test(hay));
-  return hit ? hit.items : DEFAULT_INVESTMENTS;
-}
-
 // Which provider types commonly serve a profile like this — conservative,
 // rules-based, and phrased as "commonly relevant", never "needs".
 function relevantProviders(c: Company, counts: Counts, digital: OpportunityIntel["digital"], measured: boolean): string[] {
@@ -355,7 +331,6 @@ export function buildOpportunity(c: Company, counts: Counts, enrichment: Company
     scoreCategories: categories,
     scoreBand: bandFor(score),
     scoreVerdict: verdictFor(categories),
-    commonlyInvests: commonInvestmentsFor(sector, category),
     relevantFor: relevantProviders(c, counts, facts, measured),
   };
 }

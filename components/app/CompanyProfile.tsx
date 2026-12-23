@@ -23,6 +23,9 @@ import type { Company, Officer, Filing, Charge, PSC } from "@/lib/types";
 import type { SectorTrend } from "@/lib/sector-trend";
 import { QuarterBars } from "@/components/public/QuarterBars";
 import { RecordsPanel } from "@/components/report/RecordsPanel";
+import { ReportDownload } from "@/components/report/ReportDownload";
+import { WhyNow } from "@/components/report/WhyNow";
+import { addressLine, buildReasons, decisionMakers, headline, personName } from "@/lib/report-brief";
 import { FilingStatusCard } from "@/components/report/FilingStatusCard";
 import { SummaryBar } from "@/components/report/SummaryBar";
 import { ReportTour } from "@/components/report/ReportTour";
@@ -132,6 +135,7 @@ export function CompanyProfile({
   financials = null,
   contactEntitled = false,
   contactRemaining = null,
+  contactCounted = false,
   trend = null,
   tourSeen = null,
 }: {
@@ -162,6 +166,8 @@ export function CompanyProfile({
   contactEntitled?: boolean;
   /** Contact lookups left this month; -1 = unlimited, null = not applicable. */
   contactRemaining?: number | null;
+  /** This company is already in this month's lookups, so asking again is free. */
+  contactCounted?: boolean;
   /** Quarterly sector incorporations (Market tab); null omits the chart. */
   trend?: SectorTrend | null;
   /** profiles.report_tour_at for a signed-in reader; null = unknown. */
@@ -209,6 +215,8 @@ export function CompanyProfile({
   const lensCard = useMemo(() => buildLensCard(lensInput, score), [lensInput, score]);
   const relevant = useMemo(() => relevantTo(lensInput, lensKey), [lensInput, lensKey]);
   const weakest = useMemo(() => weakestRow(score), [score]);
+  const reasons = useMemo(() => buildReasons(lensInput, financials, lensKey), [lensInput, financials, lensKey]);
+  const people = useMemo(() => decisionMakers(officers, pscs), [officers, pscs]);
   const factNotes = useMemo(() => keyFactNotes(lensInput), [lensInput]);
 
   // Kept for the Pro intelligence report, which still reads the original model.
@@ -248,13 +256,14 @@ export function CompanyProfile({
   // Display only — every score and signal above still reads the full list.
   const shownFilings = filingLimit == null ? filings : filings.slice(0, filingLimit);
 
-  function exportReport() {
+  function exportData() {
     const rows: (string | number | null | undefined)[][] = [
       ["Company", c.name],
       ["Company number", c.number],
       ["Status", c.status],
       ["Incorporated", c.incorporated ?? ""],
       ["Type", c.type ?? ""],
+      ["Registered office", addressLine(c)],
       ["Sector", c.primaryClassification?.sector ?? ""],
       ["Region", c.geo?.region ?? ""],
       ["Lens", lens.label],
@@ -267,12 +276,22 @@ export function CompanyProfile({
       ["Accounts next due", c.accounts?.nextDue ?? ""],
       ["Accounts overdue", c.accounts?.overdue ? "yes" : "no"],
       ["Confirmation statement next due", c.confirmationStatement?.nextDue ?? ""],
-      ["Active directors", officers.filter((o) => o.status === "active").length],
-      ["PSCs", pscs.filter((p) => p.active).length],
+      ["Active directors", officers.filter((o) => o.status === "active" && /director|member/i.test(o.role)).map((o) => personName(o.name).full).join("; ")],
+      ["Owners", pscs.filter((p) => p.active).map((p) => `${p.kind === "individual" ? personName(p.name).full : p.name}${p.naturesOfControl[0] ? ` (${p.naturesOfControl[0]})` : ""}`).join("; ")],
       ["Charges registered", charges.length],
+      ["Figures from accounts to", financials?.periodEnd],
+      ["Net worth (GBP)", financials?.netAssets],
+      ["Net worth the year before (GBP)", financials?.prevNetAssets],
+      ["Cash (GBP)", financials?.cash],
+      ["Turnover (GBP)", financials?.turnover],
+      ["Employees", financials?.employees],
+      ...reasons.map((r) => [`Recent change · ${r.title}`, `${r.date ? `${r.date}: ` : ""}${r.detail}`]),
+      ...shownFilings.map((f) => [`Filing · ${f.date}`, f.label]),
+      ["Source", "Companies House register and filed accounts"],
+      ["Checked on", new Date().toISOString().slice(0, 10)],
     ];
     downloadCSV(`companiesiq-${c.number}.csv`, toCSV(["Field", "Value"], rows));
-    toast("Report exported to CSV", { tone: "info" });
+    toast("Data exported to CSV", { tone: "info" });
   }
   function exportFilings(rows: Filing[]) {
     downloadCSV(
@@ -580,9 +599,17 @@ export function CompanyProfile({
                   DigitWarehouse report
                 </Button>
               ) : null}
-              <Button variant="primary" iconLeft="download" onClick={exportReport}>
-                Export report
+              <Button variant="secondary" iconLeft="download" onClick={exportData}>
+                Export data
               </Button>
+              <ReportDownload
+                number={c.number}
+                profileKey={profileKey}
+                otherText={otherText}
+                canLookUp={contactEntitled}
+                counted={contactCounted}
+                remaining={contactRemaining}
+              />
             </>
           ) : signedIn ? (
             // Signed in but not Pro: upgrade is the right next ask, and they
@@ -685,6 +712,8 @@ export function CompanyProfile({
           unmounted, so crawlers and no-JS readers get all five. */}
       <section {...panelProps("intelligence")}>
         <div className="intel">
+          {openToReader ? <WhyNow headline={headline(c, reasons, score.warning)} reasons={reasons} people={people} /> : null}
+
           {/* The one thing that stays open to everyone, Googlebot included:
               the score. It is the hook, and on its own it is not the product —
               everything else on this tab sits behind the free-account gate. */}
