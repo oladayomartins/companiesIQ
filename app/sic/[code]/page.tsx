@@ -50,7 +50,7 @@ export default async function SicCodePage({ params }: { params: Promise<{ code: 
 
   const [total, read] = await Promise.all([
     readOrRetry(countCompanies({ sicCodes: [code], status: ["active"] })),
-    readOrRetry(explore({ sicCodes: [code], incorporatedFrom: isoDaysAgo(365), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 12 }).then((r) => r.results)),
+    readOrRetry(explore({ sicCodes: [code], newest: true, incorporatedFrom: isoDaysAgo(365), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 12 }).then((r) => r.results)),
   ]);
   const recent = read ?? [];
 

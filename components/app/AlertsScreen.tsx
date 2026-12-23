@@ -196,6 +196,7 @@ export function AlertsScreen() {
                         {a.channel.toUpperCase()} → {a.destination || "—"}
                       </div>
                     </div>
+                    {a.active === false ? <Badge tone="warn">Stopped from the email</Badge> : null}
                     {hit ? (
                       <Badge tone={hit.matches ? "pos" : hit.matches === null ? "warn" : "neutral"}>
                         {hit.matches === null ? "Register busy" : `${hit.matches}${hit.capped ? "+" : ""} match${hit.matches === 1 ? "" : "es"}`}

@@ -33,11 +33,11 @@ export default async function SectorPage({ params }: { params: Promise<{ sector:
   const regions = regionBreakdown().slice(0, 6);
   const trend = await getSectorFormationTrend(stat.sector);
 
-  // Live recent companies classified into this sector (best-effort sample).
+  // The newest companies in this sector.
   let recent: EnrichedResult[] = [];
   try {
-    const r = await explore({ sector: stat.sector, incorporatedFrom: isoDaysAgo(120), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 });
-    recent = r.results.slice(0, 8);
+    const r = await explore({ sector: stat.sector, sectorBySic: true, newest: true, incorporatedFrom: isoDaysAgo(120), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 8 });
+    recent = r.results;
   } catch {
     recent = [];
   }
