@@ -3,13 +3,14 @@
 // deep intelligence gated behind sign-in. Logged-in users see the full report
 // inline; logged-out visitors (and Googlebot) see the free preview + an
 // "Unlock full intelligence" gate.
+import { cache } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getCompanyBundle, getStoredCompany } from "@/lib/data";
 import { StoredCompanyView } from "@/components/report/StoredCompanyView";
-import { classifyVisitor, companyPageAgents, mustWait } from "@/lib/agent-telemetry";
+import { AHREFS_GAP_MS, classifyVisitor, companyPageAgents, isAhrefs, mustWait, Pace } from "@/lib/agent-telemetry";
 import { METER_COOKIE } from "@/lib/meter";
 import { getCompany, CompaniesHouseError } from "@/lib/companies-house";
 import { quota } from "@/lib/ch-quota";
@@ -40,17 +41,23 @@ import { fmtDate } from "@/lib/format";
 
 export const revalidate = 300;
 
+// Backstop for the limit in middleware.ts. A little shorter, so a request
+// middleware let through isn't refused here for arriving slightly early.
+const ahrefsPace = new Pace(AHREFS_GAP_MS - 2_000);
+
 /** Who is asking, and must they give way to people right now? Middleware sets
  *  x-ciq-meter on every request without a verified session (overwriting any
- *  value sent), so its absence means a signed-in customer. */
-async function visitor() {
+ *  value sent), so its absence means a signed-in customer. Cached per request:
+ *  the metadata and the page both ask, and must count as one visit. */
+const visitor = cache(async () => {
   const h = await headers();
   const v = classifyVisitor((name) => h.get(name), {
     signedIn: !h.has("x-ciq-meter"),
     returning: (h.get("cookie") ?? "").includes(`${METER_COOKIE}=`),
   });
-  return { ...v, wait: mustWait(v.tier, quota.remaining()) };
-}
+  const tooFast = v.tier === "crawler" && isAhrefs(h.get("user-agent")) && ahrefsPace.take() > 0;
+  return { ...v, wait: tooFast || mustWait(v.tier, quota.remaining()) };
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }): Promise<Metadata> {
   const { number } = await params;

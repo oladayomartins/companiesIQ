@@ -139,6 +139,42 @@ export function mustWait(tier: VisitorTier, remaining: number | null): boolean {
   return false;
 }
 
+// ---- A steady pace for Ahrefs --------------------------------------------
+//
+// robots.txt asks AhrefsBot for one page every 10 seconds. From 20:10 UTC on
+// 2026-12-22 it (or Ahrefs' Site Audit, which shares the label) opened 30
+// company pages a minute for hours. That held the shared key near
+// CRAWLER_RESERVE and cut the overnight accounts job to 28 of 120 companies.
+// The reserve only stops a crawler emptying the key; this stops it living there.
+
+/** The Crawl-delay given to AhrefsBot in app/robots.ts. */
+export const AHREFS_GAP_MS = 10_000;
+
+export function isAhrefs(ua: string | null | undefined): boolean {
+  return classifyAgent(ua) === "AhrefsBot";
+}
+
+/**
+ * Lets one request through per gap. Refused requests don't extend the wait, so
+ * a crawler that keeps knocking still gets its page every gap. The memory is
+ * per server instance: with several running, slightly more gets through.
+ */
+export class Pace {
+  private next = 0;
+  constructor(
+    private readonly gapMs: number,
+    private readonly now: () => number = Date.now
+  ) {}
+
+  /** 0 when allowed, otherwise the seconds to wait. */
+  take(): number {
+    const t = this.now();
+    if (t < this.next) return Math.ceil((this.next - t) / 1000);
+    this.next = t + this.gapMs;
+    return 0;
+  }
+}
+
 export class AgentCounter {
   private started: number;
   private counts: Record<string, number> = {};
