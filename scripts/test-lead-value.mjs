@@ -283,11 +283,18 @@ test("daily: a visit builds a small list without waiting, and leaves a busy regi
   tables.saved_searches = [saved("ana", LEEDS)];
   await (await daily()).buildNow("ana");
   assert.ok(live() <= 230, `${live()} requests`);
-  // Allowance down to the part kept for company pages: check nothing, keep nothing.
-  tables.company_signals = [];
-  tables.daily_leads = [];
-  asked = [];
-  left = 200;
+  // Background share used up: the job checks nothing, a waiting customer gets a few checks.
+  const again = (n) => ((tables.company_signals = []), (tables.daily_leads = []), (asked = []), (left = n));
+  again(200);
+  const d = await daily();
+  await d.buildList(fakeDb(tables), "ana", { day: iso(0), maxWaitMs: () => 0 });
+  assert.equal(live(), 0, "the job leaves the customers' share alone");
+  again(200);
+  await (await daily()).buildNow("ana");
+  assert.equal(tables.company_signals.length, 20);
+  assert.ok(live() >= 40 && live() <= 80, `${live()} requests`);
+  // Down to the part kept for company pages: check nothing, keep nothing.
+  again(62);
   assert.deepEqual((await (await daily()).buildNow("ana")).leads, []);
   assert.equal(live(), 0);
   assert.equal(tables.daily_leads.length, 0, "an empty list isn't kept, so the next try can do better");
