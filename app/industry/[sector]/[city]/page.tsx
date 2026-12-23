@@ -46,8 +46,9 @@ export function generateStaticParams() {
   return priorityCombos().map((c) => ({ sector: c.sectorSlug, city: c.citySlug }));
 }
 
-// One live pull, reused by generateMetadata and the page render. Identical
-// params → deduped by the Companies House fetch cache within a request.
+// Rows for the list when the newest-companies read fails. This is the sector's
+// share of 100 companies in the town, so its length is NOT a count: it once told
+// Google Manchester had 7 new construction companies, when it had about 1,390.
 async function recentInSectorCity(sectorLabel: string, cityName: string): Promise<EnrichedResult[] | null> {
   try {
     const r = await explore({
@@ -62,11 +63,6 @@ async function recentInSectorCity(sectorLabel: string, cityName: string): Promis
   } catch {
     return null; // not read, which is not the same as none
   }
-}
-
-/** Count phrased for copy: caps read as "100+" since the sample tops out at 100. */
-function countLabel(n: number): string {
-  return n >= 100 ? "100+" : String(n);
 }
 
 /** Snippet from the live counts — fitted to ~160 chars by dropping clauses. */
@@ -106,10 +102,8 @@ export async function generateMetadata({
     if (base.length <= 38) title = `${base}: List of ${fmtNumber(m.active)}`;
     desc = describeMarket(stat.sector, c.name, m);
   } else if (indexable) {
-    const n = (await recentInSectorCity(stat.sector, c.name))?.length;
     const place = c.region === c.name ? c.name : `${c.name}, ${c.region}`;
-    const lead = n ? `${countLabel(n)} ${stat.sector.toLowerCase()} companies registered in ${place} in the last 12 months` : `${stat.sector} companies registered in ${place}`;
-    desc = `${lead}. See the newest, with directors, SIC codes and incorporation dates — live from Companies House.`;
+    desc = `${stat.sector} companies registered in ${place}. See the newest, with directors, SIC codes and incorporation dates — live from Companies House.`;
   } else {
     desc = `Newly registered ${stat.sector.toLowerCase()} companies in ${c.name}, ${c.region}, live from Companies House.`;
   }
@@ -146,7 +140,6 @@ export default async function SectorCityPage({
   const read = newestPage?.results ?? (await recentInSectorCity(stat.sector, city.name));
   const all = read ?? [];
   const recent = all.slice(0, 12);
-  const cityCount = market?.new12m ?? all.length;
   const exact = !!market;
 
   // City-specific differentiator: the leading activity among this city's recent
@@ -253,18 +246,6 @@ export default async function SectorCityPage({
               ) : null}
               . The newest are below, live from the Companies House register — open any company for its full report.
             </>
-          ) : cityCount > 0 ? (
-            <>
-              <strong>{countLabel(cityCount)}</strong> {stat.sector.toLowerCase()} companies have registered in{" "}
-              {city.name} in the last 12 months
-              {topActivity ? (
-                <>
-                  , most commonly in <strong>{topActivity.toLowerCase()}</strong>
-                </>
-              ) : null}
-              . Below are the newest, drawn live from the Companies House register — open any company for its full
-              intelligence report.
-            </>
           ) : (
             <>
               Newly registered {stat.sector.toLowerCase()} companies in {city.name}, drawn live from the Companies House
@@ -310,8 +291,6 @@ export default async function SectorCityPage({
               <Stat label="New · last 30 days" value={fmtNumber(market.new30)} sub="incorporated" />
               <Stat label="New · last 12 months" value={fmtNumber(market.new12m)} sub="incorporated" />
             </>
-          ) : cityCount > 0 ? (
-            <Stat label={`New in ${city.name} (12m)`} value={countLabel(cityCount)} sub={`${stat.sector.toLowerCase()} formations`} />
           ) : null}
           <Stat label={`${stat.sector} (UK)`} value={fmtNumber(stat.businesses)} sub="active companies" delta={fmtDelta(stat.annualGrowth)} />
           {!market && region ? <Stat label={`${city.region} growth`} value={`${region.growthIndex.toFixed(2)}×`} sub="vs UK average" /> : null}
