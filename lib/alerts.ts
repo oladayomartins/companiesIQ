@@ -87,6 +87,25 @@ export function isSafeWebhookUrl(raw: string): boolean {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Keeps the address short enough for mail apps. */
+const MAX_STOP_IDS = 20;
+
+export const stopPath = (ids: string[]) => `/api/alerts/stop?id=${ids.map(encodeURIComponent).join(",")}`;
+
+/** The alert ids in a stop link, or null if any part of it is not one. */
+export function parseStopIds(raw: string | null): string[] | null {
+  const ids = (raw ?? "").split(",");
+  return ids.length <= MAX_STOP_IDS && ids.every((id) => UUID.test(id)) ? ids : null;
+}
+
+/** Lets mail apps show their own unsubscribe button, which stops every alert in
+ *  the email. Left out when they don't all fit: it must not stop only some. */
+export function stopHeaders(siteUrl: string, ids: string[]): Record<string, string> | undefined {
+  if (ids.length > MAX_STOP_IDS) return undefined;
+  return { "List-Unsubscribe": `<${siteUrl}${stopPath(ids)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CHANNELS: AlertChannel[] = ["email", "slack", "webhook"];
 const STATUSES = ["active", "dissolved"];

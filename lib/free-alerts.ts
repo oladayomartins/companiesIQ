@@ -105,6 +105,11 @@ export interface SubscribeInput {
   source?: string;
 }
 
+const DAY_MS = 86_400_000;
+/** Weekly emails one address can have. Anyone can type anyone's address into the
+ *  form, so without a limit it could be used to flood a stranger. */
+const MAX_PER_ADDRESS = 5;
+
 export async function subscribeFreeAlert(input: SubscribeInput): Promise<{ ok: boolean; error?: string }> {
   const email = (input.email || "").trim().toLowerCase();
   if (!EMAIL_RE.test(email)) return { ok: false, error: "A valid email is required." };
@@ -116,7 +121,18 @@ export async function subscribeFreeAlert(input: SubscribeInput): Promise<{ ok: b
 
   const admin = getSupabaseAdmin();
   let token: string | undefined;
+  let welcome = true;
   if (admin) {
+    const { data: rows, error: readError } = await admin.from("alert_subscribers").select("sector,region,status,created_at").eq("email", email);
+    if (readError) return { ok: false, error: "Couldn’t save your subscription — try again." };
+    const active = (rows ?? []).filter((r) => r.status === "active");
+    const already = active.some((r) => r.sector === sector && r.region === region);
+    if (!already && active.length >= MAX_PER_ADDRESS) {
+      return { ok: false, error: `That address already gets ${MAX_PER_ADDRESS} weekly emails. Unsubscribe from one to add another.` };
+    }
+    // One welcome a day per address, and none for a subscription it already has.
+    welcome = !already && !(rows ?? []).some((r) => Date.now() - Date.parse(r.created_at) < DAY_MS);
+
     const { data, error } = await admin
       .from("alert_subscribers")
       .upsert(
@@ -138,9 +154,11 @@ export async function subscribeFreeAlert(input: SubscribeInput): Promise<{ ok: b
   }
 
   // Welcome email (also serves as the opt-in confirmation). Best-effort.
-  await sendProductEmail("free-alert welcome", email, "You’re subscribed to CompaniesIQ new-company alerts", welcomeHtml(id.greeting, scope, token), {
-    headers: unsubscribeHeaders(token),
-  });
+  if (welcome) {
+    await sendProductEmail("free-alert welcome", email, "You’re subscribed to CompaniesIQ new-company alerts", welcomeHtml(id.greeting, scope, token), {
+      headers: unsubscribeHeaders(token),
+    });
+  }
   return { ok: true };
 }
 

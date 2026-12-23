@@ -13,7 +13,7 @@
 // ============================================================
 import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isSafeWebhookUrl, ruleSummary, type AlertRule } from "@/lib/alerts";
+import { isSafeWebhookUrl, ruleSummary, stopHeaders, stopPath, type AlertRule } from "@/lib/alerts";
 import { searchForRule } from "@/lib/alert-search";
 import { planForJob } from "@/lib/access";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -99,7 +99,7 @@ async function deliverPush(rule: AlertRule, matches: Match[]): Promise<{ ok: boo
 }
 
 // ---- branded morning digest (one email per recipient) ---------------------
-function digestHtml(sections: { name: string; summary: string; matches: Match[]; more: number }[]): string {
+function digestHtml(sections: { alertId: string; name: string; summary: string; matches: Match[]; more: number }[]): string {
   const total = sections.reduce((n, s) => n + s.matches.length + s.more, 0);
   const blocks = sections
     .map((s) => {
@@ -115,7 +115,9 @@ function digestHtml(sections: { name: string; summary: string; matches: Match[];
         .join("");
       return `<div style="margin:0 0 24px"><div style="font-size:13px;color:#52617B;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">${esc(
         s.name
-      )}</div><div style="font-size:13px;color:#52617B;margin-bottom:10px">${esc(s.summary)} · ${s.matches.length + s.more} new${s.more ? `, showing ${s.matches.length}` : ""}</div><table style="width:100%;border-collapse:collapse">${rows}</table></div>`;
+      )}</div><div style="font-size:13px;color:#52617B;margin-bottom:10px">${esc(s.summary)} · ${s.matches.length + s.more} new${s.more ? `, showing ${s.matches.length}` : ""}</div><table style="width:100%;border-collapse:collapse">${rows}</table><div style="margin-top:10px;font-size:13px"><a href="${esc(
+        SITE_URL + stopPath([s.alertId])
+      )}" style="color:#52617B">Stop these emails</a></div></div>`;
     })
     .join("");
   return `<div style="background:#F6F8FB;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0B1730">
@@ -125,7 +127,7 @@ function digestHtml(sections: { name: string; summary: string; matches: Match[];
       <div style="font-size:14px;color:#33435F;margin-bottom:24px">${total} new compan${total === 1 ? "y" : "ies"} matched your alerts on the UK register.</div>
       ${blocks}
       <div style="margin-top:8px"><a href="${SITE_URL}/app/companies" style="display:inline-block;background:#C2410C;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">Open CompaniesIQ →</a></div>
-      <div style="color:#52617B;font-size:12px;margin-top:24px;border-top:1px solid #E2E8F1;padding-top:14px">Sourced from Companies House. Manage your alerts in CompaniesIQ.</div>
+      <div style="color:#52617B;font-size:12px;margin-top:24px;border-top:1px solid #E2E8F1;padding-top:14px">You get this because someone set up ${sections.length === 1 ? "this alert" : "these alerts"} to send to you. <a href="${SITE_URL}/app/alerts" style="color:#52617B">Manage your alerts</a>. Sourced from Companies House.</div>
     </div>
   </div>`;
 }
@@ -216,7 +218,9 @@ async function handle(req: NextRequest) {
   let sent = 0;
   for (const [to, sections] of digests) {
     const total = sections.reduce((n, s) => n + s.all.length, 0);
-    const r = await sendProductEmail("alert digest", to, `CompaniesIQ · ${total} new compan${total === 1 ? "y" : "ies"} matched your alerts`, digestHtml(sections));
+    const r = await sendProductEmail("alert digest", to, `CompaniesIQ · ${total} new compan${total === 1 ? "y" : "ies"} matched your alerts`, digestHtml(sections), {
+      headers: stopHeaders(SITE_URL, sections.map((s) => s.alertId)),
+    });
     if (r.ok) sent++;
     else failed++;
     for (const s of sections) {
