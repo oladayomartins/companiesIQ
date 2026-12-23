@@ -1,5 +1,5 @@
 // The whole list behind a search, for paid plans: same query string as
-// /api/search, up to 5,000 companies in one response. The browser scores, sorts
+// /api/search, up to 5,000 companies in one response. The browser sorts
 // and filters it, then builds the CSV or saves it to a prospect list.
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/server";

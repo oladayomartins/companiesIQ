@@ -95,6 +95,7 @@ export interface SimilarCompany {
   name: string;
   sicCode?: string;
   region?: string;
+  locality?: string;
   incorporated?: string;
   status: string;
 }
@@ -118,11 +119,11 @@ export function buildIntelligenceReport(company: Company, economicLive?: Economi
 
   let insight: string;
   if (regionalGrowth > nationalGrowth + 0.5) {
-    insight = `This sector is growing faster in ${region} than nationally — a regional tailwind worth tracking.`;
+    insight = `The number of businesses in this sector is estimated to be growing faster in ${region} than nationally.`;
   } else if (regionalGrowth < nationalGrowth - 0.5) {
-    insight = `This sector is growing more slowly in ${region} than the national average — expect tighter local competition.`;
+    insight = `The number of businesses in this sector is estimated to be growing more slowly in ${region} than nationally.`;
   } else {
-    insight = `This sector is growing roughly in line with the national average in ${region}.`;
+    insight = `The number of businesses in this sector is estimated to be growing in line with the national average in ${region}.`;
   }
 
   const age = yearsSince(company.incorporated);
@@ -175,10 +176,10 @@ export function buildIntelligenceReport(company: Company, economicLive?: Economi
       source: "Derived · ONS BPE sector growth + regional weighting",
       trajectory:
         stat.annualGrowth > 8
-          ? "Strong upward — incorporations are accelerating year on year."
+          ? "Strong growth in the number of businesses (estimate)."
           : stat.annualGrowth > 3
-            ? "Steady growth — incorporations rising at a measured pace."
-            : "Flat to modest — incorporations broadly stable.",
+            ? "Steady growth in the number of businesses (estimate)."
+            : "Little change in the number of businesses (estimate).",
       concentration:
         share > 0.13
           ? `Highly concentrated in ${region} relative to other regions.`
@@ -194,11 +195,11 @@ export function buildIntelligenceReport(company: Company, economicLive?: Economi
       items: [
         `${region} is a ${densityFromCount(inSameIndustry).toLowerCase()}-density market for ${sector.toLowerCase()}, with about ${fmtNumberLocal(inSameIndustry)} companies in the same industry.`,
         regionalGrowth > nationalGrowth + 0.5
-          ? `Formation is running ahead of the national average here (${fmtDeltaLocal(regionalGrowth)} vs ${fmtDeltaLocal(nationalGrowth)}), pointing to a regional tailwind.`
+          ? `The number of businesses is estimated to be growing faster here than nationally (${fmtDeltaLocal(regionalGrowth)} vs ${fmtDeltaLocal(nationalGrowth)}), pointing to a regional tailwind.`
           : regionalGrowth < nationalGrowth - 0.5
-            ? `Formation is slower than the national average here (${fmtDeltaLocal(regionalGrowth)} vs ${fmtDeltaLocal(nationalGrowth)}), suggesting a maturing local market.`
-            : `Formation is broadly in line with the national average (${fmtDeltaLocal(regionalGrowth)}).`,
-        `Around ${fmtNumberLocal(newEntrants)} new companies registered in this industry locally over the last year.`,
+            ? `The number of businesses is estimated to be growing more slowly here than nationally (${fmtDeltaLocal(regionalGrowth)} vs ${fmtDeltaLocal(nationalGrowth)}), suggesting a maturing local market.`
+            : `The number of businesses is estimated to be growing in line with the national average (${fmtDeltaLocal(regionalGrowth)} a year).`,
+        `An estimated ${fmtNumberLocal(newEntrants)} new businesses a year start in this industry locally.`,
         `Sector survival sits at ${stat.survival.fiveYear.toFixed(0)}% over five years — the benchmark for businesses in this classification.`,
       ],
     },

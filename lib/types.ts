@@ -51,6 +51,8 @@ export interface Company {
   // verifiable). Dates are ISO; `overdue` mirrors CH's own flag where present.
   accounts?: { nextDue?: string; lastMadeUpTo?: string; overdue?: boolean };
   confirmationStatement?: { nextDue?: string; lastMadeUpTo?: string; overdue?: boolean };
+  /** False when the register says nothing is secured against it; saves a look-up. */
+  hasCharges?: boolean;
   // illustrative / enrichable fields (not from CH free API)
   employees?: number | null;
   revenue?: string | null;

@@ -24,7 +24,7 @@ export interface ListDetails {
   directors: boolean;
 }
 
-export type ExportRow = SearchResult & { score?: number; signal?: string };
+export type ExportRow = SearchResult;
 
 export async function fetchFullList(params: URLSearchParams | string): Promise<{ total: number; results: SearchResult[]; capped: boolean; exact: boolean; about?: boolean }> {
   const res = await fetch(`/api/search/export?${params.toString()}`);
@@ -52,7 +52,7 @@ export async function fetchListDetails(numbers: string[]): Promise<ListDetails> 
  * The CSV. Columns nobody in the list has a value for (directors on a long
  * list, contacts not looked up yet) are left out rather than exported blank.
  */
-export function listCsv(rows: ExportRow[], { details, directors }: ListDetails, lensShort?: string): string {
+export function listCsv(rows: ExportRow[], { details, directors }: ListDetails): string {
   const has = (k: keyof ListDetail) => rows.some((r) => details[r.number]?.[k]);
   const cols: [string, (r: ExportRow) => string | number | undefined][] = [
     ["Company", (r) => r.name],
@@ -82,7 +82,6 @@ export function listCsv(rows: ExportRow[], { details, directors }: ListDetails, 
   if (has("website")) cols.push(["Website", (r) => details[r.number]?.website]);
   if (has("email")) cols.push(["Email", (r) => details[r.number]?.email]);
   if (has("phone")) cols.push(["Phone", (r) => details[r.number]?.phone]);
-  if (lensShort) cols.push([`${lensShort} signal`, (r) => r.signal], ["Score", (r) => r.score]);
   return toCSV(cols.map((c) => c[0]), rows.map((r) => cols.map((c) => c[1](r))));
 }
 

@@ -8,7 +8,7 @@
 // brief would return, so swapping in a cached Haiku brief later is a drop-in.
 // ============================================================
 import type { LensInput, LensKey, LensScore, LedgerRow, Tone } from "@/lib/lens";
-import { LENSES, shortAge, soonestDeadline, deadlinePhrase } from "@/lib/lens";
+import { LENSES, shortAge, soonestDeadline, deadlinePhrase, staleFilings } from "@/lib/lens";
 import { fmtDate } from "@/lib/format";
 import { slugify } from "@/lib/slug";
 
@@ -76,21 +76,24 @@ export function buildBrief(input: LensInput, score: LensScore): Brief {
   const regionalAhead = report.regional.regionalGrowth > report.regional.nationalGrowth;
 
   const stage = age == null ? "a company" : age < 400 ? "An early-stage" : age < 1825 ? "An established" : "A long-standing";
+  // The one thing to know first, when there is one: it may not be trading.
   const prose =
+    (score.warning ? `${score.warning} ` : "") +
     `${stage} ${sector} business in ${region}, ` +
-    `in a market ${growth >= 0 ? "growing" : "contracting"} ${Math.abs(growth).toFixed(1)}% a year` +
-    `${regionalAhead ? " and growing faster here than nationally" : " and tracking below the national rate here"}. ` +
+    `in a market where the number of businesses is estimated to ${growth >= 0 ? "grow" : "shrink"} ${Math.abs(growth).toFixed(1)}% a year nationally` +
+    `${regionalAhead ? ", and faster in this region" : ""}. ` +
     briefTail(input, score);
 
-  return { prose, points: buildPoints(input, score) };
+  return { prose: prose.trim(), points: buildPoints(input, score) };
 }
 
 function briefTail(input: LensInput, score: LensScore): string {
+  if (score.warning) return "";
   const unmeasured = score.ledger.filter((r) => !r.measured).length;
   switch (score.lens) {
     case "digital": {
       const d = row(score, "Digital presence");
-      if (d && !d.measured) return "Digital signals have not been checked on this profile, so the score leans on market and register evidence alone.";
+      if (d && !d.measured) return "Digital signals have not been checked on this profile, and they are not part of the score.";
       return d && d.pct < 50
         ? "Most digital signals are absent — for an agency that reads as unclaimed territory rather than a warning."
         : "The digital footprint is already established, so the opening is service quality rather than presence.";
@@ -133,13 +136,16 @@ function buildPoints(input: LensInput, score: LensScore): BriefPoint[] {
   out.push({
     n: "01",
     title: growth >= 0 ? "Market opportunity" : "Market headwind",
-    text: `Sector ${growth >= 0 ? "up" : "down"} ${Math.abs(growth).toFixed(1)}% nationally, ${pc(report.regional.regionalGrowth)} in ${report.local.region}${regionalAhead ? " — a regional tailwind" : ""}.`,
+    text: `Number of businesses in the sector: ${pc(growth)} a year nationally, ${pc(report.regional.regionalGrowth)} in ${report.local.region} (estimates). New registrations are counted separately, on the industry page.`,
     tone: growth >= 1 ? "good" : growth >= 0 ? "watch" : "risk",
   });
 
   // The second point is the lens's own headline weakness.
-  const weakest = weakestRow(score);
-  if (weakest) {
+  const digital = score.lens === "digital" ? row(score, "Digital presence") : undefined;
+  const weakest = digital?.measured && digital.pct < 50 ? digital : weakestRow(score);
+  if (score.warning) {
+    out.push({ n: "02", title: score.verdict, text: score.warning, tone: "risk" });
+  } else if (weakest) {
     out.push({
       n: "02",
       title: gapTitle(score.lens, weakest.label),
@@ -166,7 +172,7 @@ function buildPoints(input: LensInput, score: LensScore): BriefPoint[] {
  * weaknesses; they are excluded from the score.
  */
 export function weakestRow(score: LensScore): LedgerRow | null {
-  const measured = score.ledger.filter((r) => r.measured && !/competit/i.test(r.label));
+  const measured = score.ledger.filter((r) => r.measured && r.weight > 0 && !/competit/i.test(r.label));
   return [...measured].sort((a, b) => (a.invert ? 100 - a.pct : a.pct) - (b.invert ? 100 - b.pct : b.pct))[0] ?? null;
 }
 
@@ -238,6 +244,7 @@ export function buildActions(input: LensInput, score: LensScore, opts: { unlocke
     out.push({ n: String(out.length + 1).padStart(2, "0"), label, cta, href, why });
 
   const next = soonestDeadline(c);
+  if (score.warning) push("Check it is still trading before you spend time on it", "Open the register record", "#records", score.warning);
 
   switch (score.lens) {
     case "digital":
@@ -245,7 +252,7 @@ export function buildActions(input: LensInput, score: LensScore, opts: { unlocke
       push(`Track new ${report.industry.sector.toLowerCase()} registrations in ${report.local.region}`, "Set a sector alert", "/app/alerts", "New businesses need a website in their first months.");
       break;
     case "banking":
-      push("No filed accounts to underwrite against yet", "Watch for first accounts", "/app/alerts", "You'll be told the day they file.");
+      push(c.accounts?.lastMadeUpTo ? "Filed accounts date quickly" : "No filed accounts to underwrite against yet", c.accounts?.lastMadeUpTo ? "Watch for the next accounts" : "Watch for first accounts", "/app/alerts", "You'll be told the day they file.");
       push("Nothing adverse on the register today", "Monitor for charges", "/app/alerts", "Catch any new security registered by another lender.");
       break;
     case "legal":
@@ -261,7 +268,7 @@ export function buildActions(input: LensInput, score: LensScore, opts: { unlocke
         next ? (next.days < 0 ? deadlinePhrase(next) : `Next statutory deadline: ${deadlinePhrase(next).toLowerCase()}`) : "No published deadlines yet",
         "Set a filing alert",
         "/app/alerts",
-        next && next.days < 0 ? "Every week of delay raises the risk of a strike-off." : "You'll hear before the deadline, not after it."
+        next && next.days < 0 ? (staleFilings(c) ? "You'll hear if it files again or is struck off." : "Every week of delay raises the risk of a strike-off.") : "You'll hear before the deadline, not after it."
       );
       push("No evidence of an agent already on record", "Add to prospect list", opts.unlocked ? "/app/prospects" : "/pricing", "Companies House can't confirm it either way — ask on the call.");
       break;
@@ -387,7 +394,7 @@ export function buildLensCard(input: LensInput, score: LensScore): LensCard {
         rows: [
           { k: "Status", v: c.status.charAt(0).toUpperCase() + c.status.slice(1) },
           { k: "Age", v: shortAge(age) },
-          { k: "Sector growth", v: pc(report.industry.annualGrowth) },
+          { k: "Businesses in sector", v: `${pc(report.industry.annualGrowth)} a year (est.)` },
           { k: "Regional density", v: report.local.density },
         ],
         note: "A balanced read. Pick the lens that matches what you sell and every number on this page re-weights.",
@@ -450,7 +457,8 @@ export const ASKS: Record<LensKey, Record<string, string>> = {
 };
 
 /** "What this means for you" — one line per lens, under the filing status. */
-export function soWhat(lens: LensKey, f: { late: boolean; filed: boolean }): string {
+export function soWhat(lens: LensKey, f: { late: boolean; filed: boolean; warning?: string | null }): string {
+  if (f.warning) return `${f.warning} Check it is still trading first.`;
   switch (lens) {
     case "digital":
       return f.late
@@ -486,7 +494,7 @@ export function keyFactNotes(input: LensInput): { growth: string; filing: string
   const age = ageDays(c.incorporated);
   const d = report.local.density;
   return {
-    growth: g >= 1 ? "More demand each year" : g >= 0 ? "Demand roughly flat" : "A shrinking market",
+    growth: g >= 1 ? "More businesses each year (estimate)" : g >= 0 ? "About the same number each year" : "Fewer businesses each year (estimate)",
     filing: c.confirmationStatement?.overdue ? "Risk of a strike-off notice" : "Up to date with Companies House",
     age:
       age == null

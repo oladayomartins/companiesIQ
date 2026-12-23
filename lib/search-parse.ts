@@ -10,8 +10,10 @@
 // ============================================================
 import { ALL_SECTORS } from "@/lib/sic";
 import { ALL_REGIONS } from "@/lib/geography";
+import { windowLabel } from "@/lib/inc-window";
+import { tradeCodes } from "@/lib/trades";
 
-export type ChipKind = "name" | "sector" | "region" | "place" | "status";
+export type ChipKind = "name" | "trade" | "sector" | "region" | "place" | "status" | "formed";
 
 export interface QueryChip {
   value: string;
@@ -25,6 +27,10 @@ export interface ReadQuery {
   /** Registered-office town, passed to Companies House as a location filter. */
   place?: string;
   status: string[];
+  /** SIC codes, when the words name a trade ("restaurants") and nothing else. */
+  sic?: string[];
+  /** When it was formed, if the words say so (see lib/inc-window). */
+  incorporated?: string;
   /** What is left once the understood words are removed — the name fragment. */
   name: string;
 }
@@ -167,6 +173,9 @@ const STATUS_WORDS: Record<string, string> = {
   administration: "liquidation",
 };
 
+/** Time words that say "new" without saying how new. */
+export const RECENCY_WORDS = /\b(new|newly|recent|recently|latest|just|formed|registered|incorporated|today|this week|this month|start-?ups?)\b/gi;
+
 // Words that carry no filter meaning and shouldn't survive into the name.
 const STOP = new Set([
   "companies", "company", "ltd", "limited", "in", "near", "around", "the", "a", "an",
@@ -174,6 +183,33 @@ const STOP = new Set([
   "show", "me", "business", "businesses", "firms", "firm", "trade", "trades",
   "sector", "industry",
 ]);
+
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, twenty: 20,
+};
+const N = `(\\d{1,3}|${Object.keys(NUMBER_WORDS).join("|")})`;
+const FORMED = "(?:(?:that |which )?(?:were |was )?(?:newly |recently )?(?:incorporated|formed|registered|founded|started|created|established|opened|set up|launched) )";
+const UNITS = "(day|week|month|year)s?";
+const count = (s: string) => NUMBER_WORDS[s] ?? Number(s);
+
+/** Words about when a company was formed → a window, and the text without them. */
+function takeFormed(text: string): { rest: string; incorporated?: string } {
+  const t = text.replace(/\s+/g, " ");
+  const tries: [RegExp, (m: RegExpExecArray) => string][] = [
+    [new RegExp(` ${FORMED}?(?:in |within |over |during )?(?:the )?(?:last|past|previous) ${N} ${UNITS}(?= )`), (m) => `${count(m[1])}${m[2][0]}`],
+    [new RegExp(` ${FORMED}?(?:in |within |over |during )?(?:the )?(?:last|past|previous) ${UNITS}(?= )`), (m) => `1${m[1][0]}`],
+    [new RegExp(` ${FORMED}?(?:under|less than|younger than|up to) ${N} years?(?: old| ago)?(?= )`), (m) => `${count(m[1])}y`],
+    [new RegExp(` ${FORMED}?(?:over|more than|older than|at least) ${N} years?(?: old| ago)?(?= )`), (m) => `over${count(m[1])}y`],
+    [new RegExp(` ${FORMED}?(?:since|from) ((?:19|20)\\d\\d)(?= )`), (m) => `since${m[1]}`],
+    [new RegExp(` ${FORMED}?(?:in |during )((?:19|20)\\d\\d)(?= )`), (m) => m[1]],
+    [new RegExp(` ${FORMED}?this year(?= )`), () => String(new Date().getFullYear())],
+  ];
+  for (const [re, win] of tries) {
+    const m = re.exec(t);
+    if (m) return { rest: t.replace(m[0], " "), incorporated: win(m) };
+  }
+  return { rest: text };
+}
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -249,22 +285,40 @@ export function readQuery(q: string): ReadQuery {
     }
   }
 
-  // 4. Whatever survives is a name fragment.
+  // 4. When it was formed. Only in a search for a group of companies, so that a
+  // company called "Since 2010" can still be looked up by name.
+  let incorporated: string | undefined;
+  const group = !!(sector || region || place) || /\b(companies|businesses|firms|start-?ups|(incorporated|formed|registered|set up))\b/i.test(raw);
+  if (group && !/\b(ltd|limited|plc|llp|cic)\b/i.test(raw)) {
+    ({ rest, incorporated } = takeFormed(rest));
+    if (incorporated) chips.push({ value: titleCase(windowLabel(incorporated)), kind: "formed" });
+  }
+
+  // 5. Whatever survives is a name fragment, unless all of it names a trade.
   const name = rest
     .split(/\s+/)
     .map((t) => t.trim())
     .filter((t) => t && !STOP.has(t))
     .join(" ")
     .trim();
+  const trade = name.replace(RECENCY_WORDS, " ").replace(/\s+/g, " ").trim();
+  const sic = /\b(ltd|limited|plc|llp|cic)\b/i.test(raw) ? undefined : tradeCodes(trade);
+  if (sic) {
+    // The trade is narrower than the sector it sits in, so it stands in for it.
+    const kept = chips.filter((c) => c.kind !== "sector");
+    return { chips: [{ value: titleCase(trade), kind: "trade" }, ...kept], sector, region, place, status, sic, incorporated, name: "" };
+  }
   if (name) chips.unshift({ value: name, kind: "name" });
 
-  return { chips, sector, region, place, status, name };
+  return { chips, sector, region, place, status, incorporated, name };
 }
 
 export const CHIP_LABEL: Record<ChipKind, string> = {
   name: "name",
+  trade: "type of business",
   sector: "sector",
   region: "region",
   place: "town",
   status: "status",
+  formed: "formed",
 };

@@ -5,7 +5,7 @@
 //               mean ("Read as"), what is new this month, the sectors by size,
 //               and your saved searches
 //   results   → refine rail with counts IN THE MATCHES, sort, the register
-//               table scored for your lens, and bulk actions on selection
+//               table, and bulk actions on selection
 //   nothing   → a real empty state that widens the search instead of shrugging
 //
 // Access is tiered by depth, not by findability: anonymous sees the top few
@@ -20,10 +20,8 @@ import { downloadCSV } from "@/lib/csv";
 import { exportMessage, fetchFullList, fetchListDetails, listCsv, LIST_SAVE_LIMIT } from "@/lib/list-export";
 import { textSearchParams } from "@/lib/search-query";
 import { toast } from "@/lib/toast";
-import { readQuery, CHIP_LABEL, type QueryChip } from "@/lib/search-parse";
+import { readQuery, CHIP_LABEL, type QueryChip, type ReadQuery } from "@/lib/search-parse";
 import { slugify } from "@/lib/slug";
-import { LENSES, lensForProfile, scorePeerLite } from "@/lib/lens";
-import { LensBar, useLensProfile } from "@/components/app/LensBar";
 import { BulkAddToProspect } from "@/components/app/BulkAddToProspect";
 import type { SearchResult } from "@/lib/types";
 import { growthEvent } from "@/lib/growth/beacon";
@@ -68,12 +66,6 @@ const AGE_BANDS = [
   { id: "old", label: "5+ years", min: 1827 },
 ] as const;
 
-const SCORE_BANDS = [
-  { id: "high", label: "70 and above", test: (n: number) => n >= 70 },
-  { id: "mid", label: "40–69", test: (n: number) => n >= 40 && n < 70 },
-  { id: "low", label: "Under 40", test: (n: number) => n < 40 },
-] as const;
-
 const num = (n: number) => n.toLocaleString("en-GB");
 const DAY = 86_400_000;
 const ageDays = (iso?: string) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / DAY) : null);
@@ -89,9 +81,8 @@ type Filters = {
   status: string[];
   age: string[];
   region: string[];
-  score: string[];
 };
-const EMPTY_FILTERS: Filters = { status: [], age: [], region: [], score: [] };
+const EMPTY_FILTERS: Filters = { status: [], age: [], region: [] };
 
 /** Filters that must be applied by the API, not to a fetched page. Pro only. */
 type Adv = {
@@ -130,7 +121,6 @@ export function SearchExperience({
   initialQuery,
   initialPreset = null,
   tier,
-  savedLens,
   initialSaved,
   sectors,
   newThisMonth,
@@ -139,7 +129,6 @@ export function SearchExperience({
   /** A pre-configured market from a "Build this market →" link (lib/market-link). */
   initialPreset?: MarketPreset | null;
   tier: Tier;
-  savedLens: string | null;
   initialSaved: SavedSearch[];
   sectors: SectorTile[];
   newThisMonth: number | null;
@@ -152,7 +141,8 @@ export function SearchExperience({
   const [preset, setPreset] = useState<MarketPreset | null>(initialPreset);
   const [mode, setMode] = useState<string>("companies");
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
-  const [sort, setSort] = useState("score");
+  // A name look-up keeps the register's best match on top; a list opens newest first.
+  const [sort, setSort] = useState("match");
   const [rows, setRows] = useState<SearchResult[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -191,10 +181,6 @@ export function SearchExperience({
   );
   const beginCheck = list.begin;
 
-  const { profileKey, otherText, choose } = useLensProfile(savedLens);
-  const lensKey = lensForProfile(profileKey);
-  const lens = LENSES[lensKey];
-
   // What the words mean — shown live, and used to run the search, so the
   // reading on screen is always the reading that executed.
   const presetShown = !!preset && q === ran;
@@ -220,9 +206,11 @@ export function SearchExperience({
   const isMarket = !!preset || (ranIntent !== "lookup" && !!(ranReading.sector || ranReading.place || ranReading.region));
 
   const runSearch = useCallback(
-    async (query: string, advanced: Adv = EMPTY_ADV, kind: "search" | "refine" = "search", p: MarketPreset | null = null) => {
-      const r = p ? presetReading(p) : readQuery(query);
+    async (query: string, advanced: Adv = EMPTY_ADV, kind: "search" | "refine" = "search", p: MarketPreset | null = null, newest?: boolean) => {
+      const r: ReadQuery = p ? presetReading(p) : readQuery(query);
       const sp = p ? presetApiParams(p) : textSearchParams(query);
+      // A list of companies opens newest first; a name look-up keeps best match.
+      if (newest ?? (!!p || classifySearch(query, r) !== "lookup")) sp.set("sort", "new");
       if (advanced.accountsOverdue) sp.set("accountsOverdue", "1");
       if (advanced.confirmationDue) sp.set("confirmationDue", "1");
       if (advanced.hasAccounts) sp.set("hasAccounts", "1");
@@ -244,7 +232,7 @@ export function SearchExperience({
         let data = (await res.json()) as { total: number; results: SearchResult[]; exact?: boolean; about?: boolean; scan?: number; check?: ListCheck };
         // An explicit window from a market link is a promise about the list —
         // don't quietly widen it.
-        if (!p && !data.total && !data.check && sp.get("incorporated") === "30d") {
+        if (!p && !r.incorporated && !data.total && !data.check && sp.get("incorporated") === "30d") {
           sp.set("incorporated", "12m"); // nothing this month — show the last year instead
           res = await fetch(`/api/search?${sp.toString()}`);
           if (res.ok) data = (await res.json()) as typeof data;
@@ -292,11 +280,11 @@ export function SearchExperience({
 
   useEffect(() => {
     if (initialPreset) {
-      if (initialPreset.incorporated) setSort("new");
+      setSort("new");
       void runSearch(initialQuery, EMPTY_ADV, "search", initialPreset);
       return;
     }
-    if (initialQuery.trim() && classifySearch(initialQuery, readQuery(initialQuery)) === "trigger") setSort("new");
+    if (initialQuery.trim() && classifySearch(initialQuery, readQuery(initialQuery)) !== "lookup") setSort("new");
     if (initialQuery.trim()) void runSearch(initialQuery);
     // Only on mount — later runs go through submit().
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -307,7 +295,14 @@ export function SearchExperience({
   function applyAdv(nextAdv: Adv) {
     setAdv(nextAdv);
     setSelected(new Set());
-    if (ran) void runSearch(ran, nextAdv, "refine", preset);
+    if (ran) void runSearch(ran, nextAdv, "refine", preset, sort === "new");
+  }
+
+  function changeSort(next: string) {
+    setSort(next);
+    // The newest companies may not be among the ones loaded, so ask for them.
+    const asked = new URLSearchParams(paramsRef.current).get("sort") === "new";
+    if (next === "new" && !asked && !complete && !deep && ran) void runSearch(ran, adv, "refine", preset, true);
   }
 
   function submit(next?: string) {
@@ -321,8 +316,7 @@ export function SearchExperience({
     router.replace(query ? `/search?q=${encodeURIComponent(query)}` : "/search", { scroll: false });
     setAdv(EMPTY_ADV);
     if (query) {
-      // Asking for new companies means you want the newest at the top.
-      if (classifySearch(query, readQuery(query)) === "trigger") setSort("new");
+      setSort(classifySearch(query, readQuery(query)) === "lookup" ? "match" : "new");
       void runSearch(query, EMPTY_ADV);
     }
     else {
@@ -334,21 +328,14 @@ export function SearchExperience({
     }
   }
 
-  // ---- Scoring + filtering ---------------------------------------------------
+  // ---- Filtering ---------------------------------------------------------------
+  // No score here: the register's search returns a name, a status and a date,
+  // and scoring needs each company's filings and officers. A number worked out
+  // from less would disagree with the report it links to.
 
-  const scored = useMemo(
-    () =>
-      rows.map((r) => {
-        const { score, signal } = scorePeerLite({ status: r.status, incorporated: r.incorporated }, lensKey);
-        return { ...r, score, signal };
-      }),
-    [rows, lensKey]
-  );
-
-  const matches = (r: (typeof scored)[number], f: Filters) => {
+  const matches = (r: (typeof rows)[number], f: Filters) => {
     if (f.status.length && !f.status.includes(r.status.toLowerCase())) return false;
     if (f.region.length && !f.region.includes(r.region ?? "Unknown")) return false;
-    if (f.score.length && !f.score.some((id) => SCORE_BANDS.find((b) => b.id === id)?.test(r.score))) return false;
     if (f.age.length) {
       const d = ageDays(r.incorporated);
       if (d == null) return false;
@@ -364,15 +351,14 @@ export function SearchExperience({
     return true;
   };
 
-  const filtered = useMemo(() => scored.filter((r) => matches(r, filters)), [scored, filters]);
+  const filtered = useMemo(() => rows.filter((r) => matches(r, filters)), [rows, filters]);
 
-  const order = (list: typeof scored) => {
-    const by: Record<string, (a: (typeof scored)[number], b: (typeof scored)[number]) => number> = {
-      score: (a, b) => b.score - a.score,
+  const order = (list: typeof rows) => {
+    const by: Record<string, (a: (typeof rows)[number], b: (typeof rows)[number]) => number> = {
       new: (a, b) => (b.incorporated ?? "").localeCompare(a.incorporated ?? ""),
       name: (a, b) => a.name.localeCompare(b.name),
     };
-    return [...list].sort(by[sort] ?? by.name);
+    return by[sort] ? [...list].sort(by[sort]) : list;
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sorted = useMemo(() => order(filtered), [filtered, sort]);
@@ -383,9 +369,9 @@ export function SearchExperience({
   const facetCount = useCallback(
     (group: keyof Filters, id: string) => {
       const probe: Filters = { ...filters, [group]: [id] };
-      return scored.filter((r) => matches(r, probe)).length;
+      return rows.filter((r) => matches(r, probe)).length;
     },
-    [scored, filters]
+    [rows, filters]
   );
 
   const reportedRefine = useRef<string | null>(null);
@@ -410,12 +396,12 @@ export function SearchExperience({
 
   const regionsInResults = useMemo(() => {
     const by = new Map<string, number>();
-    for (const r of scored) {
+    for (const r of rows) {
       const k = r.region ?? "Unknown";
       by.set(k, (by.get(k) ?? 0) + 1);
     }
     return [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  }, [scored]);
+  }, [rows]);
 
   // ---- Tiering ---------------------------------------------------------------
 
@@ -427,7 +413,7 @@ export function SearchExperience({
   const deep = [adv.accountsOverdue, adv.confirmationDue, adv.hasAccounts, adv.nationality, adv.minTurnover, adv.minNetWorth].some(Boolean);
   const moreOnRegister = tier.pro && !complete && !deep && rows.length > 0 && fetched < scan;
   // An English region is found town by town, so its first page can't know the real total.
-  const canLoadAll = tier.pro && !complete && !deep && rows.length > 0 && (fetched < scan || sampled);
+  const canLoadAll = tier.pro && !complete && !deep && rows.length > 0 && (fetched < scan || sampled || scan < total);
   // Sign-in must return to the SAME list, preset filters included.
   const next = encodeURIComponent(preset ? marketSearchHref(preset) : `/search${ran ? `?q=${encodeURIComponent(ran)}` : ""}`);
 
@@ -467,8 +453,6 @@ export function SearchExperience({
     });
   }
 
-  const score = (r: SearchResult) => ({ ...r, ...scorePeerLite({ status: r.status, incorporated: r.incorporated }, lensKey) });
-
   async function showMore() {
     if (shown < sorted.length || !moreOnRegister) {
       setShown((n) => n + PAGE);
@@ -496,7 +480,7 @@ export function SearchExperience({
     }
   }
 
-  /** Fetch the whole list (once) and return it scored, filtered and in the order on screen. */
+  /** Fetch the whole list (once) and return it filtered and in the order on screen. */
   async function wholeList(): Promise<typeof sorted> {
     if (!canLoadAll) return sorted;
     const run = runRef.current;
@@ -512,7 +496,7 @@ export function SearchExperience({
         { tone: "info", duration: 9000 }
       );
     }
-    return order(full.results.map(score).filter((r) => matches(r, filters)));
+    return order(full.results.filter((r) => matches(r, filters)));
   }
 
   /** From "every company shown" to the whole list, up to what one save can hold. */
@@ -549,7 +533,7 @@ export function SearchExperience({
       const out = selectedRows.length ? selectedRows : await wholeList();
       if (!out.length) return;
       const details = await fetchListDetails(out.map((r) => r.number));
-      downloadCSV(`companiesiq-search-${new Date().toISOString().slice(0, 10)}.csv`, listCsv(out, details, lens.short));
+      downloadCSV(`companiesiq-search-${new Date().toISOString().slice(0, 10)}.csv`, listCsv(out, details));
       toast(exportMessage(out.length, details.directors, selectedRows.length ? null : list.check), { tone: "info", duration: 6000 });
       growthEvent("export", { meta: { rows: out.length, intent: classifySearch(ran, ranReading) } });
     } catch (e) {
@@ -564,7 +548,7 @@ export function SearchExperience({
     name: r.name,
     sector: r.classification?.sector ?? null,
     region: r.region ?? null,
-    score: r.score,
+    score: null,
   });
 
   async function saveSearch(daily = false) {
@@ -698,8 +682,8 @@ export function SearchExperience({
           <div className="app-eyebrow">Search the UK register</div>
           <h1 className="sx-hero__title">Find the companies worth your time</h1>
           <p className="sx-hero__lede">
-            5.5m UK companies from Companies House, scored for {lens.label.toLowerCase()}. Type a name, a sector, a
-            place — or all three.
+            5.5m UK companies from Companies House. Type a name, a sector, a place, or all three. Open any company to see
+            its score for what you sell.
           </p>
           {modes}
           {mode === "companies" ? (
@@ -835,7 +819,7 @@ export function SearchExperience({
 
         <p className="sx-attrib">
           Public business data from Companies House, reused under the Open Government Licence, combined with ONS sector
-          data. Scores are indicative and re-weight with the lens you choose.
+          data.
         </p>
       </div>
     );
@@ -885,13 +869,6 @@ export function SearchExperience({
           onToggle={(id) => toggle("region", id)}
         />
       ) : null}
-      <FacetGroup
-        label={`${lens.short} score`}
-        options={SCORE_BANDS.map((b) => ({ id: b.id, label: b.label }))}
-        selected={filters.score}
-        count={(id) => facetCount("score", id)}
-        onToggle={(id) => toggle("score", id)}
-      />
 
       {!tier.pro ? (
         <div className="sx-refine__gate">
@@ -1012,18 +989,10 @@ export function SearchExperience({
               ) : null}
             </div>
             <div className="sx-head__tools">
-              <LensBar
-                variant="compact"
-                profileKey={profileKey}
-                otherText={otherText}
-                onChoose={choose}
-                savedDefault={savedLens}
-                signedIn={tier.signedIn}
-              />
               <label className="sx-sort">
                 <span className="mono">Sort</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort results">
-                  <option value="score">{lens.short} score</option>
+                <select value={sort} onChange={(e) => changeSort(e.target.value)} aria-label="Sort results">
+                  <option value="match">Best match</option>
                   <option value="new">Newest first</option>
                   <option value="name">Name A–Z</option>
                 </select>
@@ -1125,8 +1094,6 @@ export function SearchExperience({
                   <span className="sx-td">Company</span>
                   <span className="sx-td sx-td--status">Status</span>
                   <span className="sx-td sx-td--inc">Incorporated</span>
-                  <span className="sx-td sx-td--signal">{lens.short} signal</span>
-                  <span className="sx-td sx-td--score">Score</span>
                 </div>
 
                 {visible.map((r) => (
@@ -1171,8 +1138,6 @@ export function SearchExperience({
                       <span className="sx-inc mono">{r.incorporated ? fmtDate(r.incorporated) : "—"}</span>
                       <span className="sx-inc__age">{ageLabel(r.incorporated)}</span>
                     </span>
-                    <span className="sx-td sx-td--signal">{r.signal}</span>
-                    <span className="sx-td sx-td--score mono">{r.score}</span>
                   </Link>
                 ))}
               </div>
@@ -1193,8 +1158,6 @@ export function SearchExperience({
                           <StatusPill status={r.status} />
                         </span>
                         <span className="sx-td sx-td--inc" />
-                        <span className="sx-td sx-td--signal">{r.signal}</span>
-                        <span className="sx-td sx-td--score mono">{r.score}</span>
                       </div>
                     ))}
                   </div>
@@ -1246,7 +1209,7 @@ export function SearchExperience({
                 <span>
                   Showing {num(visible.length)} of {about && moreOnRegister && !filterCount ? "about " : ""}
                   {num(moreOnRegister && !filterCount ? total : sorted.length)}
-                  {filterCount ? ` (refined from ${num(scored.length)})` : ""}
+                  {filterCount ? ` (refined from ${num(rows.length)})` : ""}
                   {list.check
                     ? ""
                     : sampled
@@ -1274,7 +1237,6 @@ export function SearchExperience({
                   : "Select the full list"}
             </Button>
           ) : null}
-          <span className="sx-selbar__lens mono">Scored for {lens.label}</span>
           <div className="sx-selbar__actions">
             <Button variant="ghost" onClick={() => setSelected(new Set())}>
               Clear
@@ -1393,7 +1355,6 @@ const DAILY_ON = "Daily emails on. The first covers the last 7 days.";
 
 function labelFor(group: keyof Filters, id: string): string {
   if (group === "age") return AGE_BANDS.find((b) => b.id === id)?.label ?? id;
-  if (group === "score") return SCORE_BANDS.find((b) => b.id === id)?.label ?? id;
   if (group === "status") return id.charAt(0).toUpperCase() + id.slice(1);
   return id;
 }

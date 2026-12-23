@@ -5,17 +5,8 @@
 // ============================================================
 import "server-only";
 import { search, explore, type EnrichedResult, type ExploreParams } from "@/lib/data";
+import { readWindow } from "@/lib/inc-window";
 import type { Priority } from "@/lib/ch-quota";
-
-function isoFromWindow(win: string | null): string | undefined {
-  if (!win || win === "any") return undefined;
-  const d = new Date();
-  if (win === "12m") d.setMonth(d.getMonth() - 12);
-  else if (win === "5y") d.setFullYear(d.getFullYear() - 5);
-  else if (win === "30d") d.setDate(d.getDate() - 30);
-  else return undefined;
-  return d.toISOString().slice(0, 10);
-}
 
 export interface RegisterQuery {
   q: string;
@@ -30,6 +21,7 @@ export function readRegisterQuery(sp: URLSearchParams): RegisterQuery {
     return v.length ? v : undefined;
   };
   const regions = list("region");
+  const formed = readWindow(sp.get("incorporated"));
   const facets: ExploreParams = {
     status: list("status"),
     sicCodes: list("sic"),
@@ -40,7 +32,8 @@ export function readRegisterQuery(sp: URLSearchParams): RegisterQuery {
     // Registered-office town. Companies House has no region field, so a town
     // search narrows on `location`.
     location: sp.get("location") || undefined,
-    incorporatedFrom: isoFromWindow(sp.get("incorporated")),
+    incorporatedFrom: formed?.from,
+    incorporatedTo: formed?.to,
   };
   return { q: sp.get("q") ?? "", facets, hasFacets: Object.values(facets).some(Boolean) };
 }

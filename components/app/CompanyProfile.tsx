@@ -41,10 +41,10 @@ import {
   LENSES,
   lensForProfile,
   scoreLens,
-  scorePeerLite,
-  bucketIndex,
-  PEER_BUCKETS,
   shortAge,
+  staleFilings,
+  accountsAgeDays,
+  OLD_ACCOUNTS_DAYS,
   type LensInput,
   type Tone,
 } from "@/lib/lens";
@@ -91,6 +91,24 @@ function MiniRows({ rows, tips = false }: { rows: { k: string; v: string }[]; ti
     </div>
   );
 }
+
+// How long companies have been registered, in bands a reader can place.
+const AGE_BUCKETS = [
+  { label: "Under 1 yr", max: 1 },
+  { label: "1–2 yrs", max: 3 },
+  { label: "3–5 yrs", max: 6 },
+  { label: "6–10 yrs", max: 11 },
+  { label: "11–20 yrs", max: 21 },
+  { label: "Over 20 yrs", max: Infinity },
+];
+function ageBucket(iso?: string): number | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const years = (Date.now() - t) / (365.25 * DAY);
+  return AGE_BUCKETS.findIndex((b) => years < b.max);
+}
+const peersAreLocal = (peers: SimilarCompany[], region?: string) =>
+  !!region && region !== "Unknown" && peers.length > 0 && peers.every((p) => p.region === region);
 
 export function CompanyProfile({
   company,
@@ -208,23 +226,22 @@ export function CompanyProfile({
     [c, officers, pscs, charges, enrichment]
   );
 
-  const peers = useMemo(
-    () => similar.map((p) => ({ ...p, ...scorePeerLite(p, lensKey) })),
-    [similar, lensKey]
-  );
+  // Peers arrive with a name, a status and a date, which is not enough to score
+  // them. Age is something we do know about every one, so that is what's drawn.
+  const peers = similar;
+  const local = peersAreLocal(peers, c.geo?.region);
   const distribution = useMemo(() => {
-    const buckets = new Array(PEER_BUCKETS.length).fill(0) as number[];
-    for (const p of peers) buckets[bucketIndex(p.score)] += 1;
+    const buckets = new Array(AGE_BUCKETS.length).fill(0) as number[];
+    for (const p of peers) {
+      const i = ageBucket(p.incorporated);
+      if (i != null) buckets[i] += 1;
+    }
     return buckets;
   }, [peers]);
-  // Peers only carry register status and incorporation date, so they get the
-  // quick score. Plot this company on that same scale — placing its full lens
-  // score among quick peer scores compares two different models.
-  const selfQuick = useMemo(
-    () => scorePeerLite({ status: c.status, incorporated: c.incorporated }, lensKey),
-    [c.status, c.incorporated, lensKey]
-  );
-  const selfBucket = bucketIndex(selfQuick.score);
+  const selfBucket = ageBucket(c.incorporated);
+  const stale = staleFilings(c);
+  const accountsAge = accountsAgeDays(c);
+  const oldAccounts = accountsAge != null && accountsAge > OLD_ACCOUNTS_DAYS;
 
   const incDays = c.incorporated ? Math.floor((Date.now() - Date.parse(c.incorporated)) / DAY) : null;
   const hasFiledAccounts = !!c.accounts?.lastMadeUpTo || filings.some((f) => f.type === "AA");
@@ -243,8 +260,10 @@ export function CompanyProfile({
       ["Lens", lens.label],
       ["Lens score", score.score],
       ["Lens verdict", score.verdict],
+      ...(score.warning ? [["Warning", score.warning]] : []),
       ["Model coverage", `${score.coverage}%`],
-      ...score.ledger.map((r) => [`Signal · ${r.label} (${r.weight}%)`, r.measured ? `${r.state} — ${r.reason}` : "Not checked"]),
+      ...score.ledger.map((r) => [`Signal · ${r.label} (${r.weight ? `${r.weight}%` : "not scored"})`, r.measured ? `${r.state} — ${r.reason}` : "Not checked"]),
+      ["Latest accounts cover the period to", c.accounts?.lastMadeUpTo ?? ""],
       ["Accounts next due", c.accounts?.nextDue ?? ""],
       ["Accounts overdue", c.accounts?.overdue ? "yes" : "no"],
       ["Confirmation statement next due", c.confirmationStatement?.nextDue ?? ""],
@@ -311,10 +330,10 @@ export function CompanyProfile({
     {
       key: "financial",
       label: "Financial",
-      value: hasFiledAccounts ? 62 : 22,
-      trend: hasFiledAccounts ? "up" : "flat",
-      state: hasFiledAccounts ? "Filed" : "No accounts yet",
-      tone: hasFiledAccounts ? "good" : "watch",
+      value: !hasFiledAccounts ? 22 : oldAccounts ? 30 : 62,
+      trend: hasFiledAccounts && !oldAccounts ? "up" : "flat",
+      state: !hasFiledAccounts ? "No accounts yet" : oldAccounts ? "Out of date" : "Filed",
+      tone: hasFiledAccounts && !oldAccounts ? "good" : "watch",
     },
     {
       key: "growth",
@@ -335,9 +354,9 @@ export function CompanyProfile({
     {
       key: "compliance",
       label: "Compliance",
-      value: c.accounts?.overdue || c.confirmationStatement?.overdue ? 30 : 88,
+      value: stale ? 5 : c.accounts?.overdue || c.confirmationStatement?.overdue ? 30 : 88,
       trend: c.accounts?.overdue || c.confirmationStatement?.overdue ? "down" : "up",
-      state: c.accounts?.overdue || c.confirmationStatement?.overdue ? "Overdue" : "Clean",
+      state: stale ? "Over a year late" : c.accounts?.overdue || c.confirmationStatement?.overdue ? "Overdue" : "Clean",
       tone: c.accounts?.overdue || c.confirmationStatement?.overdue ? "risk" : "good",
     },
     {
@@ -408,11 +427,11 @@ export function CompanyProfile({
         <div className="changed__items">
           <div className="changed__item">
             <span className="changed__k mono">
-              Industry growth
+              Businesses in sector
               <InfoTip {...FACT_TIPS.growth(report.local.region)} />
             </span>
             <span className={`changed__v ${report.industry.annualGrowth >= 0 ? "is-good" : "is-risk"}`}>
-              {pc(report.industry.annualGrowth)}
+              {pc(report.industry.annualGrowth)} a year
             </span>
             <span className="changed__note">{factNotes.growth}</span>
           </div>
@@ -552,9 +571,13 @@ export function CompanyProfile({
           {unlocked ? (
             <>
               <WatchButton companyNumber={c.number} initialWatched={watched} />
+              <Button variant="secondary" iconLeft="user" onClick={() => setTab("records")}>
+                Directors &amp; owners
+              </Button>
+              {/* DigitWarehouse's own sales report: partners and admins only. */}
               {partner ? (
-                <Button variant="secondary" iconLeft="user" onClick={() => router.push(`/visibility-review/${c.number}`)}>
-                  Directors &amp; owners
+                <Button variant="secondary" iconLeft="barChart" onClick={() => router.push(`/visibility-review/${c.number}`)}>
+                  DigitWarehouse report
                 </Button>
               ) : null}
               <Button variant="primary" iconLeft="download" onClick={exportReport}>
@@ -760,6 +783,7 @@ export function CompanyProfile({
                     !!c.confirmationStatement?.overdue ||
                     (!!c.accounts?.nextDue && Date.parse(c.accounts.nextDue) < Date.now()),
                   filed: hasFiledAccounts,
+                  warning: score.warning,
                 })}
               />
             </div>
@@ -841,12 +865,14 @@ export function CompanyProfile({
                     <span className="bigstat__v">{num(report.industry.businesses)}</span>
                   </div>
                   <div className="bigstat">
-                    <span className="bigstat__k mono">National growth</span>
+                    <span className="bigstat__k mono">Number of businesses · UK</span>
                     <span className="bigstat__v">{pc(report.regional.nationalGrowth)}</span>
+                    <span className="bigstat__note">change per year · estimate</span>
                   </div>
                   <div className="bigstat">
-                    <span className="bigstat__k mono">{report.local.region}</span>
+                    <span className="bigstat__k mono">Number of businesses · {report.local.region}</span>
                     <span className="bigstat__v">{pc(report.regional.regionalGrowth)}</span>
+                    <span className="bigstat__note">change per year · estimate</span>
                   </div>
                   {/* Live Companies House count from the chart below — the last four
                       completed quarters — rather than the modelled sector figure,
@@ -865,7 +891,10 @@ export function CompanyProfile({
                     <span className="bigstat__v">{report.survival.fiveYear.toFixed(1)}%</span>
                   </div>
                 </div>
-                <p className="icard__note">{report.regional.insight}</p>
+                <p className="icard__note">
+                  {report.regional.insight} New registrations are a separate, live count on the industry page, and can fall
+                  while the total still grows.
+                </p>
                 {trend && trend.points.length ? (
                   <div className="mkt-trend">
                     <div className="mkt-trend__head mono">New companies per quarter</div>
@@ -985,32 +1014,29 @@ export function CompanyProfile({
             {peers.length >= 4 ? (
               <Card>
                 <CardHeader
-                  subtitle={`Where this company sits · quick peer score for ${lens.audience}`}
-                  title="Score distribution"
-                  action={<Badge tone="neutral">{peers.length} closest comparables</Badge>}
+                  subtitle="Where this company sits"
+                  title="Age of similar companies"
+                  action={<Badge tone="neutral">{peers.length} similar companies</Badge>}
                 />
                 <CardBody>
                   {/* Scrolls sideways on a phone, so it must be reachable by keyboard. */}
-                  <div className="hist-scroll" tabIndex={0} role="region" aria-label="Score distribution chart">
-                    <div className="hist" role="img" aria-label={`On the quick peer score ${c.name} scores ${selfQuick.score}, in the ${PEER_BUCKETS[selfBucket]} band of ${peers.length} comparables`}>
-                      {PEER_BUCKETS.map((b, i) => {
+                  <div className="hist-scroll" tabIndex={0} role="region" aria-label="Age of similar companies chart">
+                    <div className="hist" role="img" aria-label={`${peers.length} similar companies by age: ${AGE_BUCKETS.map((b, i) => `${b.label}, ${distribution[i]}`).join("; ")}.${selfBucket != null ? ` ${c.name} is in the ${AGE_BUCKETS[selfBucket].label} group.` : ""}`}>
+                      {AGE_BUCKETS.map((b, i) => {
                         const n = distribution[i];
                         const max = Math.max(...distribution, 1);
                         return (
-                          <div className={`hist__col${i === selfBucket ? " is-self" : ""}`} key={b}>
+                          <div className={`hist__col${i === selfBucket ? " is-self" : ""}`} key={b.label}>
                             <span className="hist__n mono">{i === selfBucket ? (n ? `${n} + this one` : "This one") : n}</span>
                             <span className="hist__bar" style={{ height: `${Math.max((n / max) * 100, 3)}%` }} />
-                            <span className="hist__label mono">{b}</span>
+                            <span className="hist__label mono">{b.label}</span>
                           </div>
                         );
                       })}
                     </div>
                   </div>
                   <p className="icard__note">
-                    A quick score from register status and company age only, because that is all the peer list
-                    carries. To compare like with like, this company is placed on the same quick score (
-                    {selfQuick.score}) — not the full {score.score}/100 at the top of the page. Treat it as a
-                    position, not a ranking.
+                    How long each one has been registered. Open a company to see its own score.
                   </p>
                 </CardBody>
               </Card>
@@ -1018,8 +1044,14 @@ export function CompanyProfile({
 
             <Card>
               <CardHeader
-                subtitle={`Closest comparables · ${num(report.local.inSameIndustry)} in ${report.local.region} · ${num(report.local.newEntrants)} new in 12m`}
-                title="Peer companies"
+                subtitle={
+                  local
+                    ? `Same main activity · ${c.geo?.region}`
+                    : peers.some((p) => p.region === c.geo?.region)
+                      ? `Same main activity · ${c.geo?.region} first, then the rest of the UK`
+                      : "Same main activity · across the UK"
+                }
+                title={local ? "Closest similar companies" : "Similar companies"}
                 action={
                   <Link className="icard__cta" href={sectorHref}>
                     Build a list from these <Icon name="arrowRight" size={13} />
@@ -1034,8 +1066,7 @@ export function CompanyProfile({
                         <th>Company</th>
                         <th>Incorporated</th>
                         <th>Location</th>
-                        <th>{lens.short} signal</th>
-                        <th>Quick score</th>
+                        <th>Age</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1051,14 +1082,13 @@ export function CompanyProfile({
                             </div>
                           </td>
                           <td className="mono">{p.incorporated ? fmtDate(p.incorporated) : "—"}</td>
-                          <td>{p.region ?? "—"}</td>
-                          <td>{p.signal}</td>
-                          <td className="mono">{p.score}</td>
+                          <td>{[p.locality, p.region].filter((x) => x && x !== "Unknown").join(", ") || "—"}</td>
+                          <td className="mono">{p.incorporated ? shortAge(Math.floor((Date.now() - Date.parse(p.incorporated)) / DAY)) : "—"}</td>
                         </tr>
                       ))}
                       {peers.length === 0 ? (
                         <tr className="empty-row">
-                          <td colSpan={5}>No comparable companies found for this SIC code.</td>
+                          <td colSpan={4}>No comparable companies found for this SIC code.</td>
                         </tr>
                       ) : null}
                     </tbody>
@@ -1067,7 +1097,7 @@ export function CompanyProfile({
               </CardBody>
             </Card>
           </div>,
-          "The closest comparable companies on the register and where this one sits in the distribution"
+          "Similar companies on the register, and how this one compares with them on age"
         )}
       </section>
 

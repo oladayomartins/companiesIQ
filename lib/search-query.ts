@@ -3,10 +3,8 @@
 // workspace's Companies page and its top bar) goes through here, so the same
 // words always find the same companies. Client-safe and pure.
 // ============================================================
-import { readQuery, type ReadQuery } from "@/lib/search-parse";
+import { readQuery, RECENCY_WORDS, type ReadQuery } from "@/lib/search-parse";
 import { classifySearch, type SearchIntent } from "@/lib/growth/intent";
-
-const RECENCY_WORDS = /\b(new|newly|recent|recently|latest|just|formed|registered|incorporated|today|this week|this month|start-?ups?)\b/gi;
 
 export interface TextSearch {
   reading: ReadQuery;
@@ -18,13 +16,16 @@ export interface TextSearch {
   region?: string;
   place?: string;
   status: string[];
-  incorporated?: "30d";
+  /** A window (lib/inc-window): the one the words name, or 30 days for "new". */
+  incorporated?: string;
+  /** Set instead of `sector` when the words name a trade. */
+  sic?: string[];
 }
 
 export function readTextSearch(query: string): TextSearch {
   const reading = readQuery(query);
   const intent = classifySearch(query, reading);
-  const scoped = !!(reading.sector || reading.region || reading.place);
+  const scoped = !!(reading.sector || reading.region || reading.place || reading.sic || reading.incorporated);
   // In a market search, time words ("new", "latest", "formed this month")
   // describe recency, not the company name — leaving them in turned "new
   // construction companies in Birmingham" into "names containing 'new'".
@@ -37,11 +38,12 @@ export function readTextSearch(query: string): TextSearch {
     reading,
     intent,
     name: left || (scoped ? "" : query.trim()),
-    sector: reading.sector,
+    sector: reading.sic ? undefined : reading.sector,
+    sic: reading.sic,
     region: reading.place ? undefined : reading.region,
     place: reading.place,
     status: reading.status.length ? reading.status : prospecting ? ["active"] : [],
-    incorporated: prospecting && intent === "trigger" ? "30d" : undefined,
+    incorporated: reading.incorporated ?? (prospecting && intent === "trigger" ? "30d" : undefined),
   };
 }
 
@@ -51,6 +53,7 @@ export function textSearchParams(query: string): URLSearchParams {
   const sp = new URLSearchParams();
   if (t.name) sp.set("q", t.name);
   if (t.sector) sp.set("sector", t.sector);
+  for (const code of t.sic ?? []) sp.append("sic", code);
   if (t.region) sp.set("region", t.region);
   if (t.place) sp.set("location", t.place);
   for (const s of t.status) sp.append("status", s);

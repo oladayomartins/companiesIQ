@@ -24,7 +24,7 @@ export const GLOSS = {
   },
   score: {
     title: "Opportunity score",
-    body: "How good a fit this company is for what you sell, from 0 to 100. It adds up the signals listed beside it, each weighted by how much it matters to your type of business.",
+    body: "How good a fit this company is for what you sell, from 0 to 100. It adds up the signals listed beside it, each weighted by how much it matters to your type of business. A company more than a year behind with its filings is capped at a low score, because it has usually stopped trading.",
     source: "CompaniesIQ lens model",
   },
   confidence: {
@@ -42,9 +42,9 @@ export const GLOSS = {
 
 export const FACT_TIPS = {
   growth: (region: string): GlossEntry => ({
-    title: "Industry growth",
-    body: `Yearly change in the number of companies being formed in this sector across the UK. The ${region} rate is on the Market tab.`,
-    source: "Companies House · ONS",
+    title: "Businesses in the sector",
+    body: `Estimated yearly change in how many businesses exist in this sector across the UK. It is not new registrations: those can fall while the total still grows. The ${region} rate and the live count of new registrations are on the Market tab.`,
+    source: "Reference estimate based on ONS business population data",
   }),
   filing: {
     title: "Annual filing",
@@ -74,8 +74,8 @@ export const DIM_TIPS: Record<DimKey, { tip: GlossEntry; explain: string }> = {
     explain: "Built from filed accounts. With none filed, this stays low until the first accounts land on the register.",
   },
   growth: {
-    tip: { title: "Growth", body: "An index from 0 to 100. Higher means the sector is forming new companies faster." },
-    explain: "Driven by the sector's national formation trend. It describes the market this company trades in, not the company's own headcount or revenue.",
+    tip: { title: "Growth", body: "An index from 0 to 100. Higher means the number of businesses in the sector is growing faster." },
+    explain: "Based on the estimated yearly change in how many businesses the sector has. It describes the market this company trades in, not the company's own headcount or revenue.",
   },
   market: {
     tip: { title: "Market", body: "An index from 0 to 100. Higher means a stronger local market — sector survival rates and regional growth against national." },
@@ -115,7 +115,7 @@ export const ROW_TIPS: Record<string, string> = {
   "Regional density": "How many similar companies are in this area compared with the UK average.",
   Status: "The company's status on the Companies House register.",
   Age: "Time since incorporation.",
-  "Sector growth": "Yearly change in company formations across the sector, UK-wide.",
+  "Businesses in sector": "Estimated yearly change in how many businesses the sector has, UK-wide. Not new registrations.",
   Website: "Checked with a live Google Places lookup on paid plans. Not found never means confirmed absent.",
   "Google Business Profile": "Checked with a Google Places lookup on paid plans.",
   Reviews: "Google reviews found for the business, on paid plans.",

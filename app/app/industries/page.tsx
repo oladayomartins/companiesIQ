@@ -43,7 +43,7 @@ export default async function IndustriesPage() {
                 <th>Sector</th>
                 <th className="num">Active companies</th>
                 <th className="num">New · last 4 quarters</th>
-                <th className="num">Annual growth</th>
+                <th className="num">Businesses, change a year (est.)</th>
                 <th className="num">5-yr survival</th>
                 <th></th>
               </tr>

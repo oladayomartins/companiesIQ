@@ -292,7 +292,7 @@ export default async function SectorCityPage({
               <Stat label="New · last 12 months" value={fmtNumber(market.new12m)} sub="incorporated" />
             </>
           ) : null}
-          <Stat label={`${stat.sector} (UK)`} value={fmtNumber(stat.businesses)} sub="active companies" delta={fmtDelta(stat.annualGrowth)} />
+          <Stat label={`${stat.sector} (UK)`} value={fmtNumber(stat.businesses)} sub={`active companies, ${fmtDelta(stat.annualGrowth)} a year (est.)`} />
           {!market && region ? <Stat label={`${city.region} growth`} value={`${region.growthIndex.toFixed(2)}×`} sub="vs UK average" /> : null}
           {!market && region ? <Stat label="Median weekly pay" value={`£${fmtNumber(region.medianWeeklyPay)}`} sub={`${city.region} (regional)`} /> : null}
         </div>

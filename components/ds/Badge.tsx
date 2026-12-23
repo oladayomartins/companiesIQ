@@ -41,6 +41,9 @@ const STATUS: Record<string, { tone: BadgeTone; label: string }> = {
   "insolvency-proceedings": { tone: "neg", label: "Insolvency" },
   "in-administration": { tone: "neg", label: "Administration" },
   open: { tone: "pos", label: "Active" },
+  // People and owners, not companies: someone who has left is not "dissolved".
+  resigned: { tone: "neutral", label: "Resigned" },
+  former: { tone: "neutral", label: "Former" },
 };
 
 export function StatusPill({ status = "active", className = "" }: { status?: string; className?: string }) {

@@ -44,7 +44,10 @@ export async function GET(req: NextRequest) {
       }
       return NextResponse.json(await checkStep({ ...facets, q: q || undefined }, checks, cursor));
     }
-    if (q && !hasFacets) {
+    // Newest first has to be asked for: Companies House returns matches in no
+    // order, so sorting one page of them only sorts that page.
+    const newest = sp.get("sort") === "new";
+    if (q && !hasFacets && !newest) {
       const r = await search(q, startIndex);
       return NextResponse.json(r);
     }
@@ -53,6 +56,7 @@ export async function GET(req: NextRequest) {
       q: q || undefined,
       size: 40,
       startIndex,
+      newest,
       // On-site search wants the real register total for sector searches.
       sectorBySic: true,
     });

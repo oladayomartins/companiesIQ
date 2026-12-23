@@ -14,7 +14,6 @@ import { getCurrentUser } from "@/lib/supabase/server";
 import { getUserPlan } from "@/lib/access";
 import { planById, type PlanId } from "@/lib/subscription";
 import { isAdmin, isPartner } from "@/lib/admin";
-import { getSavedLens } from "@/lib/profile";
 import { listSavedSearches } from "@/lib/saved-searches";
 import { sectorBreakdown } from "@/lib/analytics";
 import { countCompanies } from "@/lib/companies-house";
@@ -59,12 +58,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
 
   // The landing panels only matter when there's no query to answer, so they're
   // skipped entirely on a results render — no wasted register calls.
-  const [newThisMonth, saved, savedLens] = await Promise.all([
+  const [newThisMonth, saved] = await Promise.all([
     query
       ? Promise.resolve(null)
       : countCompanies({ incorporatedFrom: isoDaysAgo(30), incorporatedTo: isoDaysAgo(0) }).catch(() => null),
     user ? listSavedSearches(user.id).catch(() => []) : Promise.resolve([]),
-    user ? getSavedLens(user.id).catch(() => null) : Promise.resolve(null),
   ]);
 
   return (
@@ -74,7 +72,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           initialQuery={query}
           initialPreset={preset}
           tier={{ signedIn, pro, canSaveSearches: comped || caps.savedSearches, dailyMarkets, alerts: comped || caps.alerts }}
-          savedLens={savedLens}
           initialSaved={saved}
           sectors={sectorBreakdown().slice(0, 6).map((s) => ({ name: s.name, count: s.count, formatted: s.formatted }))}
           newThisMonth={newThisMonth}
