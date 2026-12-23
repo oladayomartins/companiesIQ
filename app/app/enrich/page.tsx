@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/supabase/server";
 import { hasProAccess } from "@/lib/access";
 import { ProGate } from "@/components/app/ProGate";
+import { getSavedLens } from "@/lib/profile";
 import { EnrichScreen } from "@/components/app/EnrichScreen";
 
 export const dynamic = "force-dynamic";
@@ -22,5 +23,5 @@ export default async function EnrichPage() {
       />
     );
   }
-  return <EnrichScreen />;
+  return <EnrichScreen savedLens={user ? await getSavedLens(user.id).catch(() => null) : null} />;
 }

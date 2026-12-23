@@ -54,7 +54,7 @@ export default async function SectorPage({ params }: { params: Promise<{ sector:
           <h1 className="screen-title">{stat.sector}</h1>
         </div>
         <Badge tone={stat.annualGrowth >= 5 ? "pos" : "neutral"} dot>
-          {fmtDelta(stat.annualGrowth)} annual growth
+          {fmtDelta(stat.annualGrowth)} businesses a year · est.
         </Badge>
       </div>
 
@@ -66,7 +66,7 @@ export default async function SectorPage({ params }: { params: Promise<{ sector:
             <Stat
               label={nr.label}
               value={nr.display}
-              delta={nr.live ? (nr.change != null ? `${fmtDelta(nr.change)} vs prior 4` : undefined) : fmtDelta(stat.annualGrowth)}
+              delta={nr.live ? (nr.change != null ? `${fmtDelta(nr.change)} vs prior 4` : undefined) : undefined}
               sub={nr.note}
             />
           );

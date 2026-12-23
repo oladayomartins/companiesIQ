@@ -120,7 +120,7 @@ export function SectorExplorer({ sectors }: { sectors: SectorRow[] }) {
               </span>
               <span className={`dx-pill${s.annualGrowth >= 5 ? " is-pos" : ""}`}>
                 <span className="dx-pill__dot" aria-hidden="true" />
-                <span className="mono">{fmtDelta(s.annualGrowth)} annual growth</span>
+                <span className="mono">{fmtDelta(s.annualGrowth)} businesses a year · est.</span>
               </span>
             </Link>
           ))}
@@ -133,7 +133,7 @@ export function SectorExplorer({ sectors }: { sectors: SectorRow[] }) {
                 <th scope="col">Sector</th>
                 <th scope="col">Active</th>
                 <th scope="col">New · last 4 quarters</th>
-                <th scope="col">Growth</th>
+                <th scope="col">Businesses, change a year (est.)</th>
                 <th scope="col">
                   <span className="sr-only">Open</span>
                 </th>

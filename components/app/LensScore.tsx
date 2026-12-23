@@ -74,7 +74,7 @@ function LedgerItem({
         <span className="ledger__label">
           {row.label}
           <span className="ledger__weight mono">
-            {row.weight}%{row.invert ? " · lower is better" : ""}
+            {row.weight ? `${row.weight}%` : "not scored"}{row.invert ? " · lower is better" : ""}
           </span>
         </span>
         <span className="ledger__bar" aria-hidden="true">
@@ -85,7 +85,7 @@ function LedgerItem({
       </button>
       <div className="ledger__why" id={id} hidden={!open}>
         {row.reason}
-        {!row.measured ? " Left out of the score rather than counted as zero." : ""}
+        {!row.weight ? " Shown for information; it does not change the score." : !row.measured ? " Left out of the score rather than counted as zero." : ""}
         {ask ? <div className="ledger__ask">→ {ask}</div> : null}
       </div>
     </div>
@@ -165,7 +165,12 @@ export function LensScoreCard({
               </div>
             </div>
 
-            {weakest ? (
+            {score.warning ? (
+              <div className="scorecard__weak" role="note">
+                <div className="scorecard__weakk mono">Why the score is low</div>
+                <p className="scorecard__weakr">{score.warning}</p>
+              </div>
+            ) : weakest ? (
               <div className="scorecard__weak">
                 <div className="scorecard__weakk mono">Weakest point · what to do about it</div>
                 <div className="scorecard__weakt">

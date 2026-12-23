@@ -17,7 +17,7 @@ export default async function Image({ params }: { params: Promise<{ sector: stri
   const stat = Object.values(SECTOR_STATS).find((s) => slugify(s.sector) === sector);
   const title = stat?.sector ?? prettify(sector);
   const sub = stat
-    ? `${fmtNumber(stat.businesses)} businesses  ·  +${stat.annualGrowth}% growth  ·  ${stat.survival.fiveYear}% 5yr survival`
+    ? `${fmtNumber(stat.businesses)} businesses  ·  ${stat.annualGrowth >= 0 ? "+" : ""}${stat.annualGrowth}% a year  ·  ${stat.survival.fiveYear}% 5yr survival`
     : "UK sector formation & survival data";
   return renderOg({ eyebrow: "Industry intelligence", title, sub });
 }

@@ -25,14 +25,21 @@ export interface CompanyFinancials {
   checkedAt: string;
 }
 
+/** Accounts for a period that ended longer ago than this say nothing about growth now. */
+const OLD_FIGURES_DAYS = 730;
+
 export type GrowthTier = "Growing" | "Stable" | "Declining" | null;
 
 /**
  * Year-on-year growth from the filed accounts' current vs prior period. A
  * derived SIGNAL from as-filed figures — not a verdict. null when there's no
- * comparable prior year. Turnover leads the tier; net worth is the fallback.
+ * comparable prior year, or when the accounts are over two years old: a rise in
+ * 2015 does not make a company "Growing" today. Turnover leads the tier; net
+ * worth is the fallback.
  */
-export function financialGrowth(f: CompanyFinancials): { netWorthPct: number | null; turnoverPct: number | null; tier: GrowthTier } {
+export function financialGrowth(f: CompanyFinancials): { netWorthPct: number | null; turnoverPct: number | null; tier: GrowthTier; old: boolean } {
+  const end = f.periodEnd ? Date.parse(f.periodEnd) : NaN;
+  if (Number.isFinite(end) && Date.now() - end > OLD_FIGURES_DAYS * 86_400_000) return { netWorthPct: null, turnoverPct: null, tier: null, old: true };
   const pct = (cur: number | null, prev: number | null): number | null => {
     if (cur == null || prev == null || prev === 0) return null;
     if (prev < 0) return cur > prev ? 100 : cur < prev ? -100 : 0; // sign-aware, capped
@@ -42,5 +49,5 @@ export function financialGrowth(f: CompanyFinancials): { netWorthPct: number | n
   const turnoverPct = pct(f.turnover, f.prevTurnover);
   const primary = turnoverPct != null ? turnoverPct : netWorthPct;
   const tier: GrowthTier = primary == null ? null : primary >= 10 ? "Growing" : primary <= -10 ? "Declining" : "Stable";
-  return { netWorthPct, turnoverPct, tier };
+  return { netWorthPct, turnoverPct, tier, old: false };
 }

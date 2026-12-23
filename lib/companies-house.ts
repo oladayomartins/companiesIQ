@@ -409,6 +409,7 @@ interface CHProfile {
   date_of_creation?: string;
   date_of_cessation?: string;
   sic_codes?: string[];
+  has_charges?: boolean;
   registered_office_address?: {
     address_line_1?: string;
     address_line_2?: string;
@@ -471,6 +472,7 @@ async function getCompanyLive(number: string): Promise<Company> {
         }
       : undefined,
     geo,
+    hasCharges: p.has_charges,
     accounts: p.accounts
       ? {
           nextDue: p.accounts.next_accounts?.due_on ?? p.accounts.next_due,

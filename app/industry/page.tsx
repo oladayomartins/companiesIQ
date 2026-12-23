@@ -64,14 +64,14 @@ export default async function IndustriesIndex() {
     { label: "Sectors", value: String(sectors.length), note: "SIC groupings" },
     // The figure slot stays numeric across all four — a long sector name set at
     // 34px breaks the rhythm and wraps unpredictably. The name is the caption.
-    { label: "Fastest growing", value: `+${fastest.annualGrowth.toFixed(1)}%`, note: `${fastest.sector}, a year` },
+    { label: "Fastest growing", value: `+${fastest.annualGrowth.toFixed(1)}%`, note: `${fastest.sector}, businesses a year (est.)` },
   ];
 
   return (
     <PublicShell>
       <DatasetLd
         name="UK company data by sector"
-        description="Active companies, new registrations and annual growth for every major UK industry sector, from the Companies House register with ONS business demography."
+        description="Active companies, new registrations and growth in the number of businesses for every major UK industry sector, from the Companies House register with ONS business demography."
         path="/industry"
         dateModified={asOf ?? new Date().toISOString().slice(0, 10)}
       />

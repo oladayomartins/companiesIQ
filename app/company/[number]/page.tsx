@@ -206,8 +206,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
   const [economicLive, similar, enrichment, network, financials, trend] = await Promise.all([
     getRegionLive(c.geo?.region),
     // 24 peers (not 6) so the Competitors tab has a table AND a score
-    // distribution worth drawing — the underlying query already fetches 60.
-    getSimilarCompanies(c.number, c.sicCodes[0], c.geo?.region, 24),
+    // chart worth drawing — it is one shared request per SIC code either way.
+    getSimilarCompanies(c.number, c.sicCodes[0], c.geo?.region, 24, c.geo?.locality ?? c.address?.locality),
     // Digital-presence enrichment hits the paid Places API — only run it for
     // unlocked users so public crawler traffic never burns the quota.
     unlocked

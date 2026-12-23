@@ -21,10 +21,17 @@
 // measure are marked `measured: false` and EXCLUDED from the score rather than
 // guessed — the missing weight shows up as lower confidence instead. Pure and
 // client-safe (no server-only imports) so the profile UI can call it directly.
+//
+// This is the ONLY score in the product. The report, Enrich and anything saved
+// to a list all call scoreLens(), so one company has one score per lens. What a
+// Google lookup finds (website, phone, reviews) is shown but carries no weight:
+// only paid reports run that lookup, and a score that moved with the reader's
+// plan would be a second answer to the same question.
 // ============================================================
 import type { Company, Filing, Charge, PSC, Officer } from "@/lib/types";
 import type { IntelligenceReport } from "@/lib/analytics";
 import type { CompanyEnrichment } from "@/lib/enrichment/types";
+import { fmtDate } from "@/lib/format";
 
 export type LensKey = "digital" | "banking" | "legal" | "insurance" | "accountancy" | "general";
 export type Tone = "good" | "watch" | "risk" | "muted";
@@ -33,7 +40,7 @@ export type Band = "low" | "moderate" | "strong";
 /** One weighted line of the score. `pct` drives the bar; `invert` marks a drag. */
 export interface LedgerRow {
   label: string;
-  weight: number; // % of the model
+  weight: number; // % of the model; 0 = shown for information, never scored
   pct: number; // 0..100 — what the bar shows
   state: string; // "Strong", "None yet", "Not checked"
   tone: Tone;
@@ -50,6 +57,8 @@ export interface LensScore {
   sub: string;
   ledger: LedgerRow[];
   why: string;
+  /** Set when the company looks inactive, which caps the score. */
+  warning: string | null;
   coverage: number; // % of model weight actually measured
   confidence: "low" | "medium" | "high";
 }
@@ -219,6 +228,37 @@ export function deadlinePhrase(d: Deadline): string {
   return `${d.what} due in ${n} day${d.days === 1 ? "" : "s"}`;
 }
 
+// ---- Companies that look abandoned ------------------------------------------
+
+/** Accounts older than this are history, not a picture of the business. A
+ *  company filing on time is never more than about 21 months behind. */
+export const OLD_ACCOUNTS_DAYS = 730;
+
+export interface Stale {
+  what: Deadline["what"];
+  days: number; // past due
+  level: "late" | "abandoned";
+}
+
+/**
+ * A live company whose statutory filing is over a year late. Companies House
+ * starts striking companies off well before that, so a file this far behind
+ * usually means nobody is running the company. Null for anything less.
+ */
+export function staleFilings(c: Company): Stale | null {
+  const next = soonestDeadline(c);
+  if (!next || next.days >= -365 || isClosed(c.status)) return null;
+  return { what: next.what, days: -next.days, level: next.days < -1095 ? "abandoned" : "late" };
+}
+
+/** Days since the period the latest accounts cover, or null when unknown. */
+export function accountsAgeDays(c: Company): number | null {
+  const d = daysUntil(c.accounts?.lastMadeUpTo);
+  return d == null ? null : -d;
+}
+
+const isClosed = (s?: string) => ["dissolved", "converted-closed", "closed", "removed"].includes((s ?? "").toLowerCase());
+
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 const isActive = (s?: string) => (s ?? "").toLowerCase() === "active";
 const isDistressed = (s?: string) => ["liquidation", "administration", "receivership", "insolvency-proceedings"].includes((s ?? "").toLowerCase());
@@ -285,6 +325,9 @@ function buildSignals(input: LensInput): Signals {
   const activePscs = pscs.filter((p) => p.active).length;
   const csDue = daysUntil(c.confirmationStatement?.nextDue);
   const overdue = !!c.accounts?.overdue || !!c.confirmationStatement?.overdue;
+  const stale = staleFilings(c);
+  const accountsAge = accountsAgeDays(c);
+  const oldAccounts = accountsAge != null && accountsAge > OLD_ACCOUNTS_DAYS;
   const hasFiledAccounts = !!c.accounts?.lastMadeUpTo || filings.some((f) => f.type === "AA");
   const recentFilings = filings.filter((f) => (daysUntil(f.date) ?? -9999) > -365).length;
 
@@ -297,7 +340,7 @@ function buildSignals(input: LensInput): Signals {
     state: growth >= 3 ? "Strong" : growth >= 1 ? "Steady" : growth >= 0 ? "Flat" : "Declining",
     tone: growth >= 1 ? "good" : growth >= 0 ? "watch" : "risk",
     measured: true,
-    reason: `${report.industry.sector} formations ${growth >= 0 ? "up" : "down"} ${Math.abs(growth).toFixed(1)}% a year nationally.`,
+    reason: `The number of UK ${report.industry.sector.toLowerCase()} businesses is estimated to ${growth >= 0 ? "grow" : "shrink"} ${Math.abs(growth).toFixed(1)}% a year. This counts existing businesses, not new registrations.`,
   };
 
   const density = report.local.density;
@@ -393,13 +436,8 @@ function buildSignals(input: LensInput): Signals {
         reason: "Contactability from the registered profile and Google Places.",
       }
     : {
-        label: "Reachability",
-        weight: 0,
-        pct: 30,
+        ...notChecked("Reachability", 0, "A registered office is on file; phone and web are checked on Pro."),
         state: "Address only",
-        tone: "watch",
-        measured: true,
-        reason: "A registered office is on file; phone and web are checked on Pro.",
       };
 
   // --- activity -------------------------------------------------------------
@@ -442,12 +480,15 @@ function buildSignals(input: LensInput): Signals {
   const filedAccounts: LedgerRow = {
     label: "Filed accounts",
     weight: 0,
-    pct: hasFiledAccounts ? 85 : 5,
-    state: hasFiledAccounts ? "On file" : "None yet",
-    tone: hasFiledAccounts ? "good" : "watch",
+    pct: !hasFiledAccounts ? 5 : oldAccounts ? 25 : 85,
+    state: !hasFiledAccounts ? "None yet" : oldAccounts ? "Out of date" : "On file",
+    tone: !hasFiledAccounts || oldAccounts ? "watch" : "good",
     measured: true,
     reason: hasFiledAccounts
-      ? `Accounts made up to ${c.accounts?.lastMadeUpTo ?? "a filed period"} are on the register.`
+      ? c.accounts?.lastMadeUpTo
+        ? `The latest accounts cover the period to ${fmtDate(c.accounts.lastMadeUpTo)}${oldAccounts ? `, ${shortAge(accountsAge)} ago, so they say little about the business today` : ""}.`
+        : "Accounts are on the register."
+
       : "No accounts filed yet — normal for a company under 21 months old.",
   };
 
@@ -521,12 +562,14 @@ function buildSignals(input: LensInput): Signals {
   const assetDisclosure: LedgerRow = {
     label: "Asset disclosure",
     weight: 0,
-    pct: hasFiledAccounts ? 60 : charges.length ? 35 : 10,
-    state: hasFiledAccounts ? "In accounts" : charges.length ? "Charges only" : "None",
-    tone: hasFiledAccounts ? "good" : "risk",
+    pct: hasFiledAccounts ? (oldAccounts ? 25 : 60) : charges.length ? 35 : 10,
+    state: hasFiledAccounts ? (oldAccounts ? "Out of date" : "In accounts") : charges.length ? "Charges only" : "None",
+    tone: hasFiledAccounts ? (oldAccounts ? "watch" : "good") : "risk",
     measured: true,
     reason: hasFiledAccounts
-      ? "Filed accounts disclose a balance sheet to size exposure against."
+      ? oldAccounts
+        ? `The latest balance sheet is ${shortAge(accountsAge)} old, too old to size exposure against.`
+        : "Filed accounts disclose a balance sheet to size exposure against."
       : "Nothing public discloses assets — exposure cannot be sized from the register.",
   };
 
@@ -534,7 +577,8 @@ function buildSignals(input: LensInput): Signals {
   const next = soonestDeadline(c);
   const soonest = next?.days ?? null;
   const passed = soonest != null && soonest < 0;
-  const needPct = overdue ? 95 : soonest == null ? 40 : soonest <= 60 ? 88 : soonest <= 180 ? 62 : 45;
+  // Late work is a lead; years of it is an empty company.
+  const needPct = stale ? (stale.level === "abandoned" ? 5 : 35) : overdue ? 95 : soonest == null ? 40 : soonest <= 60 ? 88 : soonest <= 180 ? 62 : 45;
   const filingNeed: LedgerRow = {
     label: "Filing need",
     weight: 0,
@@ -542,8 +586,10 @@ function buildSignals(input: LensInput): Signals {
     state: overdue || passed ? "Overdue" : soonest != null && soonest <= 60 ? "Immediate" : soonest != null ? "Scheduled" : "Unknown",
     tone: needPct >= 80 ? "good" : "watch",
     measured: true,
-    reason: overdue
-      ? "A statutory filing is already overdue — the strongest possible service signal."
+    reason: stale
+      ? `${deadlinePhrase(next!)}. A company this far behind has usually stopped trading.`
+      : overdue
+      ? "A statutory filing is already overdue, so there is work to do now."
       : next
         ? `${deadlinePhrase(next)}.`
         : "No filing dates published yet.",
@@ -556,7 +602,7 @@ function buildSignals(input: LensInput): Signals {
   const deadline: LedgerRow = {
     label: "Deadline proximity",
     weight: 0,
-    pct: soonest == null ? 30 : clamp(100 - Math.min(soonest, 365) / 3.65),
+    pct: soonest == null ? 30 : stale ? needPct : clamp(100 - Math.min(soonest, 365) / 3.65),
     state: soonest == null ? "Unknown" : passed ? "Overdue" : `${soonest.toLocaleString("en-GB")} days`,
     tone: soonest != null && soonest <= 60 ? "good" : "watch",
     measured: soonest != null,
@@ -609,13 +655,13 @@ type Weighted = [keyof Signals, number];
 const MODELS: Record<LensKey, { rows: Weighted[]; why: string }> = {
   digital: {
     rows: [
-      ["marketGrowth", 30],
-      ["registerStanding", 25],
-      ["competitiveIntensity", 20],
-      ["companyMaturity", 15],
-      ["digitalPresence", 10],
+      ["marketGrowth", 33],
+      ["registerStanding", 28],
+      ["competitiveIntensity", 22],
+      ["companyMaturity", 17],
+      ["digitalPresence", 0],
     ],
-    why: "Market growth (30%) and register standing (25%) lift the score; competitive intensity (20%) and maturity (15%) suppress it. Digital presence (10%) is scored on absence of evidence, not confirmed absence.",
+    why: "Market growth (33%), register standing (28%) and maturity (17%) lift the score; competitive intensity (22%) holds it down. Digital presence is shown beside the score but not counted in it.",
   },
   banking: {
     rows: [
@@ -659,19 +705,19 @@ const MODELS: Record<LensKey, { rows: Weighted[]; why: string }> = {
   },
   general: {
     rows: [
-      ["marketGrowth", 25],
-      ["companyActivity", 25],
-      ["reachability", 20],
-      ["competitiveIntensity", 15],
-      ["companyMaturity", 15],
+      ["marketGrowth", 31],
+      ["companyActivity", 31],
+      ["competitiveIntensity", 19],
+      ["companyMaturity", 19],
+      ["reachability", 0],
     ],
-    why: "A balanced model: market growth (25%), company activity (25%), reachability (20%), competition (15%) and maturity (15%). Nothing is weighted toward a specific service, so the score reads as general commercial fit.",
+    why: "A balanced model: market growth (31%), company activity (31%), competition (19%) and maturity (19%). Nothing is weighted toward a specific service. How easy the company is to reach is shown beside the score but not counted in it.",
   },
 };
 
 /** What each scored signal means, in words a visitor who has never seen a report
  *  can follow. Signals missing from this map are the ones no source feeds yet
- *  (agent on record, VAT, litigation, claims): they are left out of every score,
+ *  (agent on record, VAT, litigation, claims) or that carry no weight: they are left out of every score,
  *  so they are left out of anything that explains the score too. */
 const PLAIN_SIGNAL: Partial<Record<keyof Signals, string>> = {
   marketGrowth: "How fast its market is growing",
@@ -679,8 +725,6 @@ const PLAIN_SIGNAL: Partial<Record<keyof Signals, string>> = {
   competitiveIntensity: "How few rivals are nearby",
   companyMaturity: "How long it has existed",
   tradingHistory: "Years of trading history",
-  digitalPresence: "Website, reviews and phone",
-  reachability: "How easily you can reach it",
   companyActivity: "Recent filings",
   charges: "Loans secured against it",
   insolvency: "No insolvency on record",
@@ -699,7 +743,7 @@ const PLAIN_SIGNAL: Partial<Record<keyof Signals, string>> = {
 /** The model for a lens as shares of the score that is actually computed:
  *  scoreLens divides by measured weight only, so these are rescaled the same way. */
 export function lensWeights(lens: LensKey): { label: string; share: number }[] {
-  const rows = MODELS[lens].rows.filter(([key]) => PLAIN_SIGNAL[key]);
+  const rows = MODELS[lens].rows.filter(([key, w]) => w > 0 && PLAIN_SIGNAL[key]);
   const total = rows.reduce((n, [, w]) => n + w, 0);
   return rows
     .map(([key, w]) => ({ label: PLAIN_SIGNAL[key]!, share: Math.round((w / total) * 100) }))
@@ -735,14 +779,36 @@ const VERDICTS: Record<LensKey, Record<Band, [string, string]>> = {
     strong: ["High service need", "Statutory work is due and no agent is evident"],
   },
   general: {
-    low: ["Limited commercial fit", "Quiet on the register and hard to reach"],
+    low: ["Limited commercial fit", "Quiet on the register or in a weak market"],
     moderate: ["Early but active", "A live business, still light on evidence"],
-    strong: ["Strong commercial fit", "Active, reachable and in a growing market"],
+    strong: ["Strong commercial fit", "Active, established and in a growing market"],
   },
 };
 
 function bandOf(score: number): Band {
   return score >= 67 ? "strong" : score >= 34 ? "moderate" : "low";
+}
+
+// The most a company can score, whatever it sells to, once it looks inactive.
+const CAPS = { late: 33, abandoned: 15, closed: 5 };
+
+function inactive(c: Company): { cap: number; verdict: [string, string]; warning: string } | null {
+  if (isClosed(c.status)) {
+    return {
+      cap: CAPS.closed,
+      verdict: ["No longer on the register", "This company has been closed"],
+      warning: `This company has been closed, so its score is held at ${CAPS.closed} or below.`,
+    };
+  }
+  const stale = staleFilings(c);
+  if (!stale) return null;
+  const cap = CAPS[stale.level];
+  const late = deadlinePhrase({ what: stale.what, days: -stale.days });
+  return {
+    cap,
+    verdict: [stale.level === "abandoned" ? "Probably not trading" : "May not be trading", late],
+    warning: `${late}. A company this far behind has usually stopped trading, so its score is held at ${cap} or below.`,
+  };
 }
 
 /** Score one company through one lens. */
@@ -759,10 +825,11 @@ export function scoreLens(input: LensInput, lens: LensKey): LensScore {
     measuredWeight += row.weight;
     weighted += (row.invert ? 100 - row.pct : row.pct) * row.weight;
   }
-  const score = measuredWeight === 0 ? 0 : clamp(weighted / measuredWeight);
+  const quiet = inactive(input.company);
+  const score = Math.min(measuredWeight === 0 ? 0 : clamp(weighted / measuredWeight), quiet?.cap ?? 100);
   const coverage = Math.round(measuredWeight);
   const band = bandOf(score);
-  const [verdict, sub] = VERDICTS[lens][band];
+  const [verdict, sub] = quiet?.verdict ?? VERDICTS[lens][band];
 
   return {
     lens,
@@ -772,68 +839,8 @@ export function scoreLens(input: LensInput, lens: LensKey): LensScore {
     sub,
     ledger,
     why: model.why,
+    warning: quiet?.warning ?? null,
     coverage,
     confidence: coverage >= 85 ? "high" : coverage >= 60 ? "medium" : "low",
   };
-}
-
-
-// ---- Peers ------------------------------------------------------------------
-
-/**
- * A coarse score for a peer company. Deliberately NOT the full model: the peer
- * list carries register basics only (status + incorporation), so anything more
- * would be invented. Used for the comparables table and the distribution strip,
- * both of which say so on the page.
- */
-export function scorePeerLite(peer: { status: string; incorporated?: string }, lens: LensKey): { score: number; signal: string } {
-  const days = peer.incorporated ? Math.floor((Date.now() - Date.parse(peer.incorporated)) / DAY) : null;
-  const years = days == null ? null : days / 365.25;
-  const active = isActive(peer.status);
-  const maturity = years == null ? 0 : clamp((years / 8) * 100);
-
-  // Each lens reads the same two facts differently: an accountant wants the
-  // young ones, a lender wants the seasoned ones.
-  let score: number;
-  let signal: string;
-  switch (lens) {
-    case "accountancy":
-      score = clamp((active ? 55 : 10) + (100 - maturity) * 0.45);
-      signal = years != null && years < 2 ? "Early filings due" : "Established ledger";
-      break;
-    case "banking":
-      score = clamp((active ? 45 : 5) + maturity * 0.55);
-      signal = years != null && years >= 3 ? "Trading history" : "Thin file";
-      break;
-    case "digital":
-      score = clamp((active ? 50 : 10) + (100 - maturity) * 0.4);
-      signal = years != null && years < 3 ? "Likely unclaimed" : "Likely established";
-      break;
-    case "insurance":
-      score = clamp((active ? 55 : 10) + maturity * 0.45);
-      signal = active ? "Classifiable" : "Inactive";
-      break;
-    case "legal":
-      score = clamp((active ? 65 : 10) + maturity * 0.35);
-      signal = active ? "On the register" : peer.status;
-      break;
-    default:
-      score = clamp((active ? 55 : 10) + maturity * 0.45);
-      signal = active ? "Active" : peer.status;
-  }
-  return { score, signal };
-}
-
-/** Bucket peer scores into the 8 bands the distribution strip draws. */
-export const PEER_BUCKETS = ["0–20", "21–30", "31–40", "41–50", "51–60", "61–70", "71–80", "81+"];
-
-export function bucketIndex(score: number): number {
-  if (score <= 20) return 0;
-  if (score <= 30) return 1;
-  if (score <= 40) return 2;
-  if (score <= 50) return 3;
-  if (score <= 60) return 4;
-  if (score <= 70) return 5;
-  if (score <= 80) return 6;
-  return 7;
 }

@@ -37,6 +37,7 @@ export function FinancialsCard({ financials, company, filings }: { financials: C
         action={
           <span style={{ display: "inline-flex", gap: 8 }}>
             {g.tier ? <Badge tone={tierTone(g.tier)} dot>{g.tier}</Badge> : null}
+            {g.old && f.periodEnd ? <Badge tone="warn">Figures from {f.periodEnd.slice(0, 4)}</Badge> : null}
             {label ? <Badge tone="neutral">{label}</Badge> : null}
           </span>
         }
@@ -50,6 +51,12 @@ export function FinancialsCard({ financials, company, filings }: { financials: C
               <Stat label="Cash" value={gbp(f.cash)} />
               <Stat label="Employees" value={f.employees != null ? f.employees.toLocaleString("en-GB") : "—"} />
             </div>
+            {g.old && f.periodEnd ? (
+              <p className="fin-none">
+                These figures cover the period to {fmtDate(f.periodEnd)}, over two years ago. The company may look very
+                different now.
+              </p>
+            ) : null}
             <p className="fin-src mono">
               From {company}&apos;s filed accounts at Companies House
               {f.periodEnd ? `, period ending ${f.periodEnd}` : ""}

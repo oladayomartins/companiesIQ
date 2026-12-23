@@ -42,6 +42,8 @@ export interface ExploreParams extends ch.AdvancedSearchParams {
   /** Fail the search if any part of a region sweep fails, instead of returning
    *  what was found. An export must not hand over a quietly shorter list. */
   strict?: boolean;
+  /** Newest companies first across the whole match, not just one page of it. */
+  newest?: boolean;
 }
 
 // Region (ONS) isn't a Companies House search field, so we approximate it with
@@ -116,6 +118,31 @@ async function sweepRegions(
     .sort((a, b) => (b.incorporated ?? "").localeCompare(a.incorporated ?? ""));
 }
 
+/**
+ * A region sweep, newest companies first when asked. Each place name returns
+ * its matches in no order, so the last three months are read first. A quieter
+ * market gets one more sweep: three years if the first found a fair few, or
+ * everything. What the first found stays on top either way.
+ */
+async function sweepNewest(
+  params: ExploreParams,
+  regions: string[],
+  run: (location: string, p: Partial<ch.AdvancedSearchParams>) => Promise<{ results: EnrichedResult[] }>
+): Promise<EnrichedResult[]> {
+  if (params.newest) {
+    const wide = { size: NEWEST_READ, cacheSeconds: NEWEST_CACHE };
+    const end = params.incorporatedTo ? Date.parse(params.incorporatedTo) : Date.now();
+    const min = params.incorporatedFrom ?? "";
+    const since = (days: number) => sweepRegions(regions, (l) => run(l, { ...wide, incorporatedFrom: isoDay(days, end) > min ? isoDay(days, end) : min || undefined }), params.strict);
+    const recent = await since(90);
+    if (recent.length >= NEWEST_ENOUGH || isoDay(90, end) <= min) return recent;
+    const have = new Set(recent.map((r) => r.number));
+    const more = await (recent.length >= 20 ? since(3 * 365) : sweepRegions(regions, (l) => run(l, wide), params.strict));
+    return [...recent, ...more.filter((r) => !have.has(r.number))].sort(byNewest);
+  }
+  return sweepRegions(regions, (l) => run(l, {}), params.strict);
+}
+
 export async function search(
   q: string,
   startIndex = 0,
@@ -126,6 +153,68 @@ export async function search(
   return { total: r.total, results: r.results, live: true };
 }
 
+/** Rows read to put a list in order, in one request. */
+const NEWEST_READ = 1000;
+/** Newest companies a window should hold: many pages, and still one request. */
+const NEWEST_TARGET = 600;
+const NEWEST_ENOUGH = 200;
+const NEWEST_CACHE = 15 * 60;
+const DAY_MS = 86_400_000;
+const isoDay = (daysBefore: number, end: number) => new Date(end - daysBefore * DAY_MS).toISOString().slice(0, 10);
+const byNewest = (a: EnrichedResult, b: EnrichedResult) =>
+  (b.incorporated ?? "").localeCompare(a.incorporated ?? "") || b.number.localeCompare(a.number);
+
+type Run = (p: Pick<ch.AdvancedSearchParams, "incorporatedFrom" | "incorporatedTo" | "startIndex" | "size" | "cacheSeconds">) => Promise<{ total: number; results: EnrichedResult[] }>;
+
+/**
+ * The newest companies matching a search, newest first. Companies House can't
+ * sort: it returns matches in no order at all. It can filter by date, so this
+ * looks for a recent stretch of days holding a few hundred matches and sorts
+ * those. The stretch doesn't depend on the page asked for, so pages line up.
+ * `total` is every match, not just the ones read. Usually two or three requests.
+ */
+async function newestMatching(run: Run, params: ExploreParams): Promise<{ total: number; rows: EnrichedResult[] }> {
+  const { incorporatedFrom: min, incorporatedTo: max } = params;
+  const read = (from?: string, to?: string) => run({ incorporatedFrom: from, incorporatedTo: to, startIndex: 0, size: NEWEST_READ, cacheSeconds: NEWEST_CACHE });
+  const first = await read(min, max);
+  if (first.total <= NEWEST_READ) return { total: first.total, rows: [...first.results].sort(byNewest) };
+
+  const end = max ? Date.parse(max) : Date.now();
+  // About 5.4m live companies and 3,000 new ones a day: a first guess only.
+  let days = Math.max(1, Math.round((NEWEST_TARGET * 1800) / first.total));
+  let low = 0; // longest stretch known to fit
+  let high = Infinity; // shortest known not to
+  let best: EnrichedResult[] = [];
+  for (let i = 0; i < 5 && days > low && days < high; i++) {
+    const from = isoDay(days, end);
+    const whole = !!min && from <= min;
+    const r = await read(whole ? min : from, max);
+    if (r.total > NEWEST_READ) {
+      high = days;
+      days = Math.max(low + 1, Math.min(days - 1, Math.floor((days * NEWEST_TARGET) / r.total)));
+    } else {
+      low = days;
+      best = r.results;
+      if (r.total >= NEWEST_ENOUGH || whole) break;
+      days = Math.min(high - 1, Math.ceil(days * Math.min(12, NEWEST_TARGET / Math.max(1, r.total))));
+    }
+  }
+  // A single day can hold more than one read (the whole UK), so go day by day.
+  for (let d = 0; !best.length && d < 7; d++) {
+    const day = isoDay(d, end);
+    if (min && day < min) break;
+    best = (await read(day, day)).results;
+  }
+  return { total: first.total, rows: [...(best.length ? best : first.results)].sort(byNewest) };
+}
+
+/** One page of a newest-first list. `scan` stops paging where the ordered rows end. */
+function newestPage(params: ExploreParams, n: { total: number; rows: EnrichedResult[] }, keep: (x: EnrichedResult) => boolean = () => true): ExploreResult {
+  const start = params.startIndex ?? 0;
+  const rows = n.rows.filter(keep);
+  return { total: n.total, results: rows.slice(start, start + (params.size ?? 40)), live: true, exact: true, scan: rows.length };
+}
+
 export interface ExploreResult {
   total: number;
   results: EnrichedResult[];
@@ -134,7 +223,8 @@ export interface ExploreResult {
   exact?: boolean;
   /** Big towns: the total is scaled from the first 1,000 matches. */
   about?: boolean;
-  /** Offsets run to here when paging; differs from `total` when `about`. */
+  /** Offsets run to here when paging. Differs from `total` when `about`, and in a
+   *  newest-first list, which stops at the newest few hundred. */
   scan?: number;
 }
 
@@ -154,10 +244,15 @@ async function searchTown(params: ExploreParams, location: string): Promise<Expl
   const read = Math.max(TOWN_READ, size);
   const first = await ch.advancedSearchAcross({ ...params, location, startIndex: 0, size: read });
   const kept = first.results.filter(keep);
+  if (params.newest) kept.sort(byNewest);
   if (first.total <= read) return { total: kept.length, results: kept.slice(start, start + size), live: true, exact: true };
   // An estimate, so to the nearest ten: "about 1,130", not "about 1,129".
   const share = kept.length / Math.max(1, first.results.length);
   const total = share === 1 ? first.total : Math.round((first.total * share) / 10) * 10;
+  if (params.newest) {
+    const n = await newestMatching((p) => ch.advancedSearchAcross({ ...params, location, ...p }), params);
+    return { ...newestPage(params, { ...n, total }, keep), about: true };
+  }
   const rows =
     start + size <= read
       ? first.results.slice(start, start + size)
@@ -201,14 +296,17 @@ export async function explore(params: ExploreParams): Promise<ExploreResult> {
       const regionText = regions.length === 1 ? REGION_TO_LOCATION[regions[0]] : undefined;
       const needsRegionFilter = regions.length > 0 && !params.location && !regionText;
       if (!needsRegionFilter) {
+        if (params.newest) {
+          const n = await newestMatching((p) => ch.advancedSearchAcross({ ...params, sicCodes, location: params.location ?? regionText, ...p }), params);
+          return newestPage(params, n, regionText && !params.location ? inNamedRegion(regions[0]) : undefined);
+        }
         // One London/nation region, or an explicit town: Companies House counts it exactly.
         const r = await ch.advancedSearchAcross({ ...params, sicCodes, location: params.location ?? regionText, size: params.size ?? 40 });
         const results = regionText && !params.location ? r.results.filter(inNamedRegion(regions[0])) : r.results;
         return { total: r.total, results, live: true, exact: true };
       }
-      const inRegion = await sweepRegions(regions, (location) =>
-        ch.advancedSearchAcross({ ...params, sicCodes, location, startIndex: 0, size: params.regionTermSize ?? REGION_TERM_SIZE }),
-        params.strict
+      const inRegion = await sweepNewest(params, regions, (location, p) =>
+        ch.advancedSearchAcross({ ...params, sicCodes, location, startIndex: 0, size: params.regionTermSize ?? REGION_TERM_SIZE, ...p })
       );
       const start = params.startIndex ?? 0;
       return { total: inRegion.length, results: inRegion.slice(start, start + (params.size ?? 40)), live: true, exact: false };
@@ -219,8 +317,9 @@ export async function explore(params: ExploreParams): Promise<ExploreResult> {
 
   // No region/sector refine → one query, keep Companies House's true total.
   if (!filtering) {
+    if (params.newest) return newestPage(params, await newestMatching((p) => ch.advancedSearch({ ...params, ...p }), params));
     const r = await ch.advancedSearch({ ...params, size: params.size ?? 40 });
-    return { total: r.total, results: r.results, live: true };
+    return { total: r.total, results: r.results, live: true, exact: true };
   }
 
   // Region (ONS) isn't a Companies House field — we narrow with a `location`
@@ -230,6 +329,10 @@ export async function explore(params: ExploreParams): Promise<ExploreResult> {
   // One London/nation region with no sector refine: the region's name IS in its
   // addresses, so Companies House filters and counts it exactly — no sweep.
   if (regions.length === 1 && !params.sector && !params.location && REGION_TO_LOCATION[regions[0]]) {
+    if (params.newest) {
+      const location = REGION_TO_LOCATION[regions[0]];
+      return newestPage(params, await newestMatching((p) => ch.advancedSearch({ ...params, location, ...p }), params), inNamedRegion(regions[0]));
+    }
     const r = await ch.advancedSearch({ ...params, location: REGION_TO_LOCATION[regions[0]], size: params.size ?? 40 });
     return { total: r.total, results: r.results.filter(inNamedRegion(regions[0])), live: true, exact: true };
   }
@@ -237,7 +340,7 @@ export async function explore(params: ExploreParams): Promise<ExploreResult> {
   const base: ch.AdvancedSearchParams = { ...params, startIndex: 0, size: params.regionTermSize ?? REGION_TERM_SIZE };
   let results: EnrichedResult[];
   if (regions.length && !base.location) {
-    results = await sweepRegions(regions, (location) => ch.advancedSearch({ ...base, location }), params.strict);
+    results = await sweepNewest(params, regions, (location, p) => ch.advancedSearch({ ...base, location, ...p }));
   } else {
     results = (await ch.advancedSearch(base)).results;
     if (regions.length) results = results.filter((x) => x.region && regions.includes(x.region));

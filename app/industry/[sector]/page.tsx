@@ -74,7 +74,7 @@ export default async function IndustryPage({ params }: { params: Promise<{ secto
     <PublicShell>
       <DatasetLd
         name={`${stat.sector} — UK company data`}
-        description={`Active companies, new registrations, annual growth and five-year survival for ${stat.sector} in the UK, from the Companies House register with ONS context.`}
+        description={`Active companies, new registrations, growth in the number of businesses and five-year survival for ${stat.sector} in the UK, from the Companies House register with ONS context.`}
         path={`/industry/${slug}`}
         dateModified={new Date().toISOString().slice(0, 10)}
       />
@@ -88,7 +88,7 @@ export default async function IndustryPage({ params }: { params: Promise<{ secto
           </div>
           <div className="dx-head__actions">
             <Badge tone={stat.annualGrowth >= 5 ? "pos" : "neutral"} dot>
-              {fmtDelta(stat.annualGrowth)} annual growth
+              {fmtDelta(stat.annualGrowth)} businesses a year · est.
             </Badge>
             <Link className="dx-action" href={`/search?q=${encodeURIComponent(stat.sector)}`}>
               Search {stat.sector} companies <span aria-hidden="true">→</span>
@@ -106,7 +106,7 @@ export default async function IndustryPage({ params }: { params: Promise<{ secto
               <Stat
                 label={nr.label}
                 value={nr.display}
-                delta={nr.live ? (nr.change != null ? `${fmtDelta(nr.change)} vs prior 4` : undefined) : fmtDelta(stat.annualGrowth)}
+                delta={nr.live ? (nr.change != null ? `${fmtDelta(nr.change)} vs prior 4` : undefined) : undefined}
                 sub={nr.note}
               />
             );

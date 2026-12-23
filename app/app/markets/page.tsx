@@ -179,13 +179,13 @@ export default async function MarketsPage() {
 
       <div style={{ marginTop: 18 }}>
         <Card>
-          <CardHeader subtitle="Trailing 12 months" title="Fastest-growing sectors" action={<span className="app-eyebrow">Source · ONS</span>} />
+          <CardHeader subtitle="Change in the number of businesses, not in new registrations" title="Fastest-growing sectors" action={<span className="app-eyebrow">Source · ONS</span>} />
           <CardBody flush>
             <div className="table-scroll"><table className="data-table data-table--full">
               <thead>
                 <tr>
                   <th>Sector</th>
-                  <th className="num">Annual growth</th>
+                  <th className="num">Businesses, change a year (est.)</th>
                 </tr>
               </thead>
               <tbody>

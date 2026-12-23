@@ -35,6 +35,10 @@ jobs:
       - name: Unit tests (full lists and exports)
         run: npm run test:lists
 
+      # No network: one score everywhere, low for companies that stopped filing.
+      - name: Unit tests (scores and labels)
+        run: npm run test:trust
+
       # No network: plan promises (filing history, alert timing) match the code.
       - name: Unit tests (promises match the product)
         run: npm run test:promises

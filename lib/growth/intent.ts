@@ -28,11 +28,13 @@ export interface SearchReadingLike {
   sector?: string | null;
   region?: string | null;
   place?: string | null;
+  sic?: string[] | null;
+  incorporated?: string | null;
 }
 
 export function classifySearch(query: string, reading: SearchReadingLike): SearchIntent {
   const q = query.trim();
-  const scoped = !!(reading.sector || reading.region || reading.place);
+  const scoped = !!(reading.sector || reading.region || reading.place || reading.sic || reading.incorporated);
   if (LEADGEN.test(q)) return "leadgen";
   // A legal suffix means a specific company ("Monzo Bank Limited"), even when a
   // word in it ("bank") also reads as a sector.
@@ -40,7 +42,7 @@ export function classifySearch(query: string, reading: SearchReadingLike): Searc
   // A market search names a population: a plural ("tech companies", "agencies")
   // or a place. A sector word alone ("monzo bank") is still a company look-up.
   const plural = /\b(companies|businesses|firms|agencies|startups?|start-ups|practices|contractors|retailers|suppliers|brands)\b/i.test(q);
-  if (reading.sector && !reading.place && !reading.region && !plural && !TRIGGER.test(q)) return "lookup";
+  if (reading.sector && !reading.sic && !reading.incorporated && !reading.place && !reading.region && !plural && !TRIGGER.test(q)) return "lookup";
   if (TRIGGER.test(q) && (scoped || /\bcompan(y|ies)|business(es)?\b/i.test(q))) return "trigger";
   if (scoped) return "market";
   return "lookup";

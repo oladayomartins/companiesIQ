@@ -15,6 +15,7 @@ import { downloadCSV } from "@/lib/csv";
 import { exportMessage, fetchFullList, fetchListDetails, listCsv } from "@/lib/list-export";
 import { readTextSearch } from "@/lib/search-query";
 import { CHIP_LABEL } from "@/lib/search-parse";
+import { windowLabel } from "@/lib/inc-window";
 
 type StatusKey = "active" | "dormant" | "liquidation" | "dissolved";
 const REGIONS = ["London", "South East", "South West", "East of England", "West Midlands", "East Midlands", "Yorkshire & the Humber", "North West", "North East", "Scotland", "Wales", "Northern Ireland"];
@@ -65,6 +66,8 @@ function filtersFor(query: string) {
     name: t.name,
     place: t.place ?? "",
     sector: t.sector ?? "",
+    sic: t.sic?.join(", ") ?? "",
+    sort: query.trim() && t.intent === "lookup" ? "match" : "inc",
     regions: (t.region ? { [t.region]: true } : {}) as Record<string, boolean>,
     incWindow: t.incorporated ?? "any",
     status: { active: has("active"), dormant: has("dormant"), dissolved: has("dissolved"), liquidation: has("liquidation") } as Record<StatusKey, boolean>,
@@ -95,9 +98,9 @@ export function SearchScreen() {
   const [regions, setRegions] = useState(initial.regions);
   const [incWindow, setIncWindow] = useState<string>(initial.incWindow);
   const [sector, setSector] = useState(initial.sector);
-  const [sic, setSic] = useState("");
+  const [sic, setSic] = useState(initial.sic);
   const [ctype, setCtype] = useState("");
-  const [sort, setSort] = useState("inc");
+  const [sort, setSort] = useState(initial.sort);
   const [view, setView] = useState("table");
   // Filing-status filters (the accountant queries).
   const [accountsOverdue, setAccountsOverdue] = useState(false);
@@ -139,7 +142,8 @@ export function SearchScreen() {
     setRegions(f.regions);
     setIncWindow(f.incWindow);
     setStatus(f.status);
-    setSic("");
+    setSic(f.sic);
+    setSort(f.sort);
     setCtype("");
   }
   // Applied while rendering, not in an effect, so a new query never first runs
@@ -164,6 +168,8 @@ export function SearchScreen() {
   const [page, setPage] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
 
+  // Asked of the server: the newest companies may not be on the page we'd sort.
+  const newest = sort !== "match";
   // The query string for the current filters (shared by the search + load-more).
   const buildParams = useCallback(() => {
     const sp = new URLSearchParams();
@@ -171,7 +177,7 @@ export function SearchScreen() {
     if (place) sp.set("location", place);
     activeStatuses.forEach((s) => sp.append("status", s));
     if (incWindow !== "any") sp.set("incorporated", incWindow);
-    if (sicKey) sp.append("sic", sicKey);
+    for (const code of sicKey.split(/[\s,]+/).filter(Boolean)) sp.append("sic", code);
     if (ctype) sp.append("type", ctype);
     if (sector) sp.set("sector", sector);
     activeRegions.forEach((rg) => sp.append("region", rg));
@@ -182,8 +188,9 @@ export function SearchScreen() {
     if (minNetWorth !== "0") sp.set("minNetWorth", minNetWorth);
     if (minTurnover !== "0") sp.set("minTurnover", minTurnover);
     if (hasAccounts) sp.set("hasAccounts", "1");
+    if (newest) sp.set("sort", "new");
     return sp;
-  }, [name, place, activeStatuses, incWindow, sicKey, ctype, sector, activeRegions, accountsOverdue, accountsDueSoon, confirmationDue, ownerNationality, minNetWorth, minTurnover, hasAccounts]);
+  }, [newest, name, place, activeStatuses, incWindow, sicKey, ctype, sector, activeRegions, accountsOverdue, accountsDueSoon, confirmationDue, ownerNationality, minNetWorth, minTurnover, hasAccounts]);
 
   useEffect(() => {
     let cancelled = false;
@@ -270,7 +277,7 @@ export function SearchScreen() {
   // An English region's first answer is a sample, so it is never the whole list.
   // A big town's total is an estimate, so paging runs on the offsets instead.
   const morePages = data.scan ? (page + 1) * PAGE_SIZE < data.scan : data.results.length < data.total;
-  const partial = !deepMode && (data.sampled || morePages);
+  const partial = !deepMode && (data.sampled || morePages || data.results.length < data.total);
   async function exportCsv() {
     if (exporting || loading || !rows.length) return;
     setExporting(true);
@@ -348,7 +355,7 @@ export function SearchScreen() {
           ))}
         </FilterGroup>
         <FilterGroup title="Incorporated">
-          <Select size="sm" value={incWindow} onChange={(e) => setIncWindow(e.target.value)} options={INC_WINDOWS} />
+          <Select size="sm" value={incWindow} onChange={(e) => setIncWindow(e.target.value)} options={INC_WINDOWS.some((w) => w.value === incWindow) ? INC_WINDOWS : [...INC_WINDOWS, { value: incWindow, label: `Formed ${windowLabel(incWindow)}` }]} />
         </FilterGroup>
         <FilterGroup title="Filing signals">
           <Checkbox label="Accounts overdue" checked={accountsOverdue} onChange={(e) => setAccountsOverdue(e.target.checked)} />
@@ -418,6 +425,7 @@ export function SearchScreen() {
               onChange={(e) => setSort(e.target.value)}
               options={[
                 { value: "inc", label: "Newest" },
+                { value: "match", label: "Best match" },
                 { value: "name", label: "Name A–Z" },
               ]}
             />

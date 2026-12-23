@@ -48,7 +48,7 @@ function OfficerRow({ p, unlocked }: { p: Officer; unlocked: boolean }) {
         <div className="officer__role">{p.role}</div>
       </div>
       <div className="officer__date mono">{fmtDate(p.appointed)}</div>
-      <StatusPill status={p.status === "resigned" ? "dissolved" : "active"} />
+      <StatusPill status={p.status === "resigned" ? "resigned" : "active"} />
       {p.officerId && unlocked ? <Icon name="chevronRight" size={15} className="officer__chev" /> : null}
     </>
   );
@@ -338,7 +338,7 @@ export function RecordsPanel({
                       )}
                     </div>
                   </div>
-                  <StatusPill status={p.active ? "active" : "dissolved"} />
+                  <StatusPill status={p.active ? "active" : "former"} />
                 </div>
               ))
             ) : (

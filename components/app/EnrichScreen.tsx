@@ -5,6 +5,8 @@ import { BulkAddToProspect } from "@/components/app/BulkAddToProspect";
 import { toCSV, downloadCSV } from "@/lib/csv";
 import { toast } from "@/lib/toast";
 import { fmtDate } from "@/lib/format";
+import { LensBar, useLensProfile } from "@/components/app/LensBar";
+import { LENSES, lensForProfile } from "@/lib/lens";
 
 const MAX = 50;
 
@@ -23,6 +25,7 @@ interface Row {
   confirmationOverdue: boolean | null;
   ownerNationalities: string[];
   score: number | null;
+  verdict: string | null;
 }
 
 // Pull UK company numbers out of pasted text or CSV content.
@@ -31,7 +34,10 @@ function extractNumbers(text: string): string[] {
   return Array.from(new Set(m));
 }
 
-export function EnrichScreen() {
+export function EnrichScreen({ savedLens }: { savedLens: string | null }) {
+  const { profileKey, otherText, choose } = useLensProfile(savedLens);
+  const lens = LENSES[lensForProfile(profileKey)];
+  const [scoredFor, setScoredFor] = useState(lens);
   const [text, setText] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
@@ -58,7 +64,7 @@ export function EnrichScreen() {
       const r = await fetch("/api/enrich", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ numbers: numbers.slice(0, MAX) }),
+        body: JSON.stringify({ numbers: numbers.slice(0, MAX), profile: profileKey }),
       });
       const d = (await r.json().catch(() => ({}))) as { rows?: Row[]; error?: string; capped?: boolean };
       if (!r.ok || !d.rows) {
@@ -67,6 +73,7 @@ export function EnrichScreen() {
         return;
       }
       setRows(d.rows);
+      setScoredFor(lens);
       const found = d.rows.filter((x) => x.found).length;
       toast(`Enriched ${found} of ${d.rows.length} compan${d.rows.length === 1 ? "y" : "ies"}`);
     } catch {
@@ -79,7 +86,7 @@ export function EnrichScreen() {
 
   function exportCsv() {
     const csv = toCSV(
-      ["Company", "Number", "Status", "Incorporated", "Sector", "Region", "Accounts due", "Accounts overdue", "Confirmation due", "Confirmation overdue", "Owner nationalities", "Opportunity score"],
+      ["Company", "Number", "Status", "Incorporated", "Sector", "Region", "Accounts due", "Accounts overdue", "Confirmation due", "Confirmation overdue", "Owner nationalities", `Opportunity score (${scoredFor.label})`, "What the score means"],
       rows.map((r) => [
         r.name ?? "(not found)",
         r.number,
@@ -93,6 +100,7 @@ export function EnrichScreen() {
         r.confirmationOverdue == null ? "" : r.confirmationOverdue ? "yes" : "no",
         r.ownerNationalities.join("; "),
         r.score ?? "",
+        r.verdict ?? "",
       ])
     );
     downloadCSV(`companiesiq-enriched-${new Date().toISOString().slice(0, 10)}.csv`, csv);
@@ -114,8 +122,18 @@ export function EnrichScreen() {
         <CardBody>
           <p className="rsec__note">
             Paste up to {MAX} company numbers (one per line) or upload a CSV — we&apos;ll return each company&apos;s status,
-            filing signals, owner nationality and an opportunity score.
+            filing signals, owner nationality and an opportunity score. It is the same score each company&apos;s report shows.
           </p>
+          <div style={{ margin: "0 0 12px" }}>
+            <LensBar
+              variant="compact"
+              profileKey={profileKey}
+              otherText={otherText}
+              onChoose={choose}
+              savedDefault={savedLens}
+              signedIn
+            />
+          </div>
           <textarea
             className="enrich-input"
             rows={6}
@@ -146,7 +164,10 @@ export function EnrichScreen() {
           <div className="enrich-toolbar">
             <span className="results__count">
               <span className="results__num mono">{rows.filter((r) => r.found).length}</span> enriched ·{" "}
-              {rows.filter((r) => !r.found).length} not found
+              {rows.filter((r) => !r.found).length} not found · scored for {scoredFor.label}
+              {rows.some((r) => r.found && r.score == null)
+                ? " · some scores are missing because the register was busy; run those again in a few minutes"
+                : ""}
             </span>
             <div className="enrich-toolbar__actions">
               <BulkAddToProspect companies={prospects} />
@@ -200,7 +221,7 @@ export function EnrichScreen() {
                           </div>
                         </td>
                         <td className="muted">{r.ownerNationalities.length ? r.ownerNationalities.join(", ") : "—"}</td>
-                        <td className="num">{r.score != null ? <Badge tone="accent">{r.score}</Badge> : "—"}</td>
+                        <td className="num" title={r.verdict ?? undefined}>{r.score != null ? <Badge tone="accent">{r.score}</Badge> : "—"}</td>
                       </tr>
                     ))}
                   </tbody>
