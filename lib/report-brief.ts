@@ -100,7 +100,7 @@ export function decisionMakers(officers: Officer[], pscs: PSC[]): Contactable[] 
 // ---- Why now ----------------------------------------------------------------
 
 export type ReasonId =
-  | "closed" | "insolvent" | "strike-off" | "restored" | "woke" | "new-owner" | "owner-change" | "first-charge" | "new-charge"
+  | "closed" | "insolvent" | "strike-off" | "restored" | "woke" | "new-owner" | "director-owner" | "owner-change" | "first-charge" | "new-charge"
   | "stepped-up" | "worth-up" | "worth-down" | "overdue" | "due" | "new-company" | "new-director" | "director-left" | "new-name" | "new-office";
 
 export interface Reason {
@@ -108,6 +108,8 @@ export interface Reason {
   date: string | null;
   title: string;
   detail: string;
+  /** The same detail with nobody named, for readers without a paid plan. */
+  unnamed?: string;
   /** Follows the company's name: "has a new owner". */
   clause: string;
   /** Something a seller should know, not a reason to pitch. */
@@ -117,14 +119,14 @@ export interface Reason {
 }
 
 const BASE: Record<ReasonId, number> = {
-  closed: 200, insolvent: 190, "strike-off": 150, restored: 66, woke: 80, "new-owner": 78, "owner-change": 52, "first-charge": 74, "new-charge": 56,
+  closed: 200, insolvent: 190, "strike-off": 150, restored: 66, woke: 80, "new-owner": 78, "director-owner": 66, "owner-change": 52, "first-charge": 74, "new-charge": 56,
   "stepped-up": 70, "worth-up": 60, "worth-down": 50, overdue: 72, due: 48, "new-company": 64, "new-director": 50, "director-left": 42, "new-name": 46, "new-office": 44,
 };
 // What matters more to each kind of seller.
 const BOOST: Record<LensKey, ReasonId[]> = {
   accountancy: ["woke", "overdue", "due", "stepped-up", "new-company"],
   banking: ["first-charge", "new-charge", "woke", "worth-up", "worth-down"],
-  legal: ["new-owner", "owner-change", "overdue", "director-left", "new-charge", "first-charge"],
+  legal: ["new-owner", "director-owner", "owner-change", "overdue", "director-left", "new-charge", "first-charge"],
   insurance: ["new-office", "stepped-up", "new-owner", "first-charge"],
   digital: ["new-name", "new-company", "woke", "new-owner"],
   general: ["new-owner", "worth-up", "new-office"],
@@ -199,15 +201,31 @@ export function buildReasons(input: Pick<LensInput, "company" | "officers" | "fi
   const joined = real.filter((p) => p.active && isRecent(p) && afterStart(p.notifiedOn)).sort((a, b) => b.notifiedOn!.localeCompare(a.notifiedOn!));
   const known = (p: PSC) => real.some((q) => q !== p && (q.notifiedOn ?? "") < (p.notifiedOn ?? "") && (p.kind === "individual" ? samePerson(p.name, q.name) : p.name === q.name));
   const fresh = joined.filter((p) => !known(p));
-  const stake = (p: PSC) => `${p.kind === "individual" ? personName(p.name).full : p.name}: ${(p.naturesOfControl[0] ?? "registered as an owner").replace(/^./, (x) => x.toLowerCase())}.`;
+  // Someone who already ran the company is not a new face, however new their shares are.
+  const wasDirector = (p: PSC) =>
+    p.kind === "individual" &&
+    officers.some((o) => isDirector(o) && o.kind !== "company" && samePerson(o.name, p.name) && (!o.appointed || Date.parse(p.notifiedOn!) - Date.parse(o.appointed) > 30 * DAY) && (!o.resigned || o.resigned >= p.notifiedOn!));
+  const outsiders = fresh.filter((p) => !wasDirector(p));
+  const insiders = fresh.filter(wasDirector);
+  const nature = (p: PSC) => p.naturesOfControl[0] ?? "Registered as an owner";
+  const ownerName = (p: PSC) => (p.kind === "individual" ? personName(p.name).full : p.name);
+  const stake = (p: PSC) => `${ownerName(p)}${outsiders.length && insiders.includes(p) ? ", already a director" : ""}: ${nature(p).replace(/^./, (x) => x.toLowerCase())}.`;
+  const stakeOnly = (p: PSC) => (p.kind === "individual" ? `${nature(p)}.` : stake(p));
   const filedLater = (p: PSC) => !!filed && filed > p.notifiedOn!;
   const dates = (p: PSC) => (filedLater(p) ? ` From ${fmtDate(p.notifiedOn)}, filed ${fmtDate(filed)}.` : "");
   const newsDate = (p: PSC) => (filedLater(p) ? filed : p.notifiedOn);
-  if (fresh[0]) add("new-owner", newsDate(fresh[0]), fresh.length > 1 ? `${fresh.length} new owners` : "New owner on the register", fresh.slice(0, 2).map(stake).join(" ") + dates(fresh[0]), fresh.length > 1 ? "has new owners" : "has a new owner");
-  else if (joined[0]) add("owner-change", newsDate(joined[0]), "Ownership shares changed", stake(joined[0]) + dates(joined[0]), "has changed how its shares are held");
+  const owners = (id: ReasonId, who: PSC[], title: string, clause: string) =>
+    add(id, newsDate(who[0]), title, who.slice(0, 2).map(stake).join(" ") + dates(who[0]), clause, { unnamed: who.slice(0, 2).map(stakeOnly).join(" ") + dates(who[0]) });
+  if (outsiders[0]) owners("new-owner", [...outsiders, ...insiders], outsiders.length > 1 ? `${outsiders.length} new owners` : "New owner on the register", outsiders.length > 1 ? "has new owners" : "has a new owner");
+  else if (insiders.length > 1) owners("director-owner", insiders, "Existing directors became owners", "has had existing directors become owners");
+  else if (insiders[0]) {
+    // Only more than half is control; 25% to 50% makes them an owner.
+    const control = insiders[0].naturesOfControl.some((n) => /\b(50|75)–\d+% of (shares|voting)/.test(n));
+    owners("director-owner", insiders, control ? "Existing director took control" : "Existing director became an owner", control ? "has had an existing director take control" : "has had an existing director become an owner");
+  } else if (joined[0]) owners("owner-change", joined.slice(0, 1), "Ownership shares changed", "has changed how its shares are held");
   else {
     const left = real.filter((p) => within(p.ceasedOn, RECENT_DAYS)).sort((a, b) => b.ceasedOn!.localeCompare(a.ceasedOn!))[0];
-    if (left) add("owner-change", left.ceasedOn, "An owner has left", `${left.kind === "individual" ? personName(left.name).full : left.name} is no longer registered as an owner.`, "has had an owner leave");
+    if (left) add("owner-change", left.ceasedOn, "An owner has left", `${ownerName(left)} is no longer registered as an owner.`, "has had an owner leave", { unnamed: "One owner is no longer registered." });
   }
 
   // Borrowing.
@@ -220,9 +238,9 @@ export function buildReasons(input: Pick<LensInput, "company" | "officers" | "fi
 
   // People running it.
   const newDirectors = officers.filter((o) => o.status !== "resigned" && isDirector(o) && within(o.appointed, RECENT_DAYS) && afterStart(o.appointed));
-  if (newDirectors[0]) add("new-director", newDirectors.map((o) => o.appointed!).sort().pop(), newDirectors.length > 1 ? `${newDirectors.length} new directors` : "New director", `${joinAnd(newDirectors.slice(0, 3).map((o) => (o.kind === "company" ? o.name : personName(o.name).full)))} joined the board.`, newDirectors.length > 1 ? "has new directors" : "has a new director");
+  if (newDirectors[0]) add("new-director", newDirectors.map((o) => o.appointed!).sort().pop(), newDirectors.length > 1 ? `${newDirectors.length} new directors` : "New director", `${joinAnd(newDirectors.slice(0, 3).map((o) => (o.kind === "company" ? o.name : personName(o.name).full)))} joined the board.`, newDirectors.length > 1 ? "has new directors" : "has a new director", { unnamed: `${plural(newDirectors.length, "director")} joined the board.` });
   const gone = officers.filter((o) => isDirector(o) && within(o.resigned, RECENT_DAYS));
-  if (gone[0]) add("director-left", gone.map((o) => o.resigned!).sort().pop(), gone.length > 1 ? `${gone.length} directors have left` : "A director has left", `${joinAnd(gone.slice(0, 3).map((o) => (o.kind === "company" ? o.name : personName(o.name).full)))} resigned.`, gone.length > 1 ? "has lost directors" : "has lost a director");
+  if (gone[0]) add("director-left", gone.map((o) => o.resigned!).sort().pop(), gone.length > 1 ? `${gone.length} directors have left` : "A director has left", `${joinAnd(gone.slice(0, 3).map((o) => (o.kind === "company" ? o.name : personName(o.name).full)))} resigned.`, gone.length > 1 ? "has lost directors" : "has lost a director", { unnamed: `${plural(gone.length, "director")} resigned.` });
 
   const renamed = events.find((e) => e.label === "Company name changed");
   if (renamed && within(renamed.date, RECENT_DAYS)) add("new-name", renamed.date, "Changed its name", `Now registered as ${c.name}.`, "has changed its name");
@@ -471,7 +489,7 @@ function timeline(filings: Filing[]): { date: string; label: string }[] {
   const dated = filings.filter((f) => f.date);
   toTimeline(dated, null).forEach((e, i) => {
     const type = dated[i].accounts?.type;
-    const owner = /PSC07|cessation/i.test(`${dated[i].type} ${dated[i].label}`) ? "An owner left the register" : "New owner registered";
+    const owner = /PSC07|cessation/i.test(`${dated[i].type} ${dated[i].label}`) ? "An owner left the register" : "Owner added to the register"; // the filing does not say whether they were already a director
     const label = type ? `${e.label}: ${accountsWords(type)}` : e.label === "Ownership changed" ? owner : e.label;
     const last = out[out.length - 1];
     if (last?.date === e.date && last.label === label) last.n++;
@@ -501,7 +519,7 @@ function buildNeeds(input: ReportInput, reasons: Reason[], lens: LensKey): Need[
       from("More detailed year-end accounts", "stepped-up");
       from("Setting up its first-year records", "new-company");
       if (!by("overdue") && c.accounts?.nextDue && (ago(c.accounts.nextDue) ?? -999) >= -180) out.push({ need: "Year-end accounts", evidence: `Next accounts are due by ${fmtDate(c.accounts.nextDue)}.` });
-      from("Paperwork for the change of ownership", "new-owner", "owner-change");
+      from("Paperwork for the change of ownership", "new-owner", "director-owner", "owner-change");
       if (staff) out.push({ need: "Payroll", evidence: `${plural(staff, "employee")} in its latest accounts.` });
       break;
     case "banking":
@@ -511,7 +529,7 @@ function buildNeeds(input: ReportInput, reasons: Reason[], lens: LensKey): Need[
       from("New account signatories", "new-owner", "new-director");
       break;
     case "legal":
-      from("A shareholder agreement and updated company records", "new-owner", "owner-change");
+      from("A shareholder agreement and updated company records", "new-owner", "director-owner", "owner-change");
       from("Help to bring filings up to date", "overdue");
       from("Reviewing security given to a lender", "first-charge", "new-charge");
       from("Director service agreements", "new-director", "director-left");
@@ -567,6 +585,7 @@ const monthOf = (r: Reason) => (r.date ? ` in ${new Date(r.date).toLocaleDateStr
 const OPENERS: Partial<Record<ReasonId, (c: Company, r: Reason) => string>> = {
   woke: (c) => `I saw on Companies House that ${c.name} is now filing active accounts.`,
   "new-owner": (c, r) => `I saw on Companies House that ${c.name} registered a new owner${monthOf(r)}.`,
+  "director-owner": (c, r) => `I saw on Companies House that the ownership of ${c.name} changed${monthOf(r)}.`,
   "stepped-up": (c) => `I saw from its latest accounts at Companies House that ${c.name} is growing up from micro-entity size.`,
   "new-company": (c, r) => `Congratulations on setting up ${c.name}${monthOf(r)}.`,
   "new-director": (c, r) => `I saw on Companies House that ${c.name} added to its board${monthOf(r)}.`,

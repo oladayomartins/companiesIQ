@@ -34,9 +34,9 @@ const make = (over = {}) => {
 
 test("the review's example leads with its three real reasons", () => {
   const r = make();
-  assert.deepEqual(r.reasons.map((x) => x.id).sort(), ["new-owner", "woke", "worth-up"]);
+  assert.deepEqual(r.reasons.map((x) => x.id).sort(), ["director-owner", "woke", "worth-up"]);
   assert.match(r.headline, /moved out of dormant accounts/);
-  assert.match(r.headline, /has a new owner/);
+  assert.match(r.headline, /has had an existing director take control/);
   assert.match(r.headline, /49% in a year/);
   assert.equal(r.people[0].name, "Amina Bibi Khan");
   assert.equal(r.people[0].role, "Director and owner");
@@ -96,7 +96,7 @@ test("ordinary things are not dressed up as events", () => {
   const first = ids({ company: young, financials: null, filings: [], officers: [{ ...director, appointed: iso(200) }], pscs: [{ ...owner, notifiedOn: iso(200) }] });
   assert.deepEqual(first, ["new-company"], "the first owner and director are not new");
   const again = ids({ pscs: [owner, { ...owner, active: false, notifiedOn: iso(1700), ceasedOn: iso(300) }] });
-  assert.ok(again.includes("owner-change") && !again.includes("new-owner"), "same person, different stake");
+  assert.ok(again.includes("owner-change") && !again.includes("new-owner") && !again.includes("director-owner"), "same person, different stake");
   assert.ok(!ids({ financials: fin({ periodEnd: iso(1200) }) }).includes("worth-up"), "old figures are not news");
   const quiet = make({ filings: [], pscs: [{ ...owner, notifiedOn: iso(1700) }], financials: null });
   assert.equal(quiet.reasons.length, 0);
@@ -107,10 +107,35 @@ test("a change of owner filed late still counts, with both dates", () => {
   const late = { ...owner, notifiedOn: iso(541) };
   const before = { ...owner, name: "Mr Bilal Khan", active: false, notifiedOn: iso(1700), ceasedOn: iso(541) };
   const r = make({ pscs: [late, before], filings: [{ id: "p", date: iso(300), type: "PSC01", label: "Notification of a person with significant control" }] });
-  const x = r.reasons.find((y) => y.id === "new-owner");
+  const x = r.reasons.find((y) => y.id === "director-owner");
   assert.equal(x.date, iso(300));
   assert.match(x.detail, /From .*, filed /);
-  assert.ok(!make({ pscs: [late, before], filings: [] }).reasons.some((y) => y.id === "new-owner"));
+  assert.ok(!make({ pscs: [late, before], filings: [] }).reasons.some((y) => /owner/.test(y.id)));
+});
+
+test("only someone new to the company is a new owner", () => {
+  const all = (over) => { const r = make({ filings: [], financials: null, ...over }); return { r, x: r.reasons.concat(r.others).find((y) => /owner/.test(y.id)) }; };
+  const { r, x } = all({ profileKey: "insurance" });
+  assert.equal(x.title, "Existing director took control");
+  assert.doesNotMatch(JSON.stringify([r.headline, r.reasons, r.needs, r.opening, r.timeline]), /new owner/i, "nowhere in the report");
+  assert.equal(all({ pscs: [{ ...owner, naturesOfControl: ["Owns 25–50% of shares"] }] }).x.title, "Existing director became an owner", "a minority share is not control");
+  assert.match(all({}).r.opening.message, /the ownership of .* changed/);
+  // Joined the board with the shares, left it before them, or never on it.
+  for (const officers of [[{ ...director, appointed: iso(305) }], [{ ...director, status: "resigned", resigned: iso(900) }], []])
+    assert.equal(all({ officers }).x.id, "new-owner");
+  const both = all({ pscs: [owner, { ...owner, name: "Mr Bilal Khan" }] }).x;
+  assert.equal(both.title, "New owner on the register");
+  assert.match(both.detail, /^Bilal Khan: .* Amina Bibi Khan, already a director: /);
+});
+
+test("reasons can be shown without naming anyone", () => {
+  const joiner = { ...director, name: "Shah, Omar", appointed: iso(40) };
+  const leaver = { ...director, name: "Reid, Tom", status: "resigned", resigned: iso(30) };
+  for (const pscs of [[owner], [{ ...owner, name: "Mr Bilal Khan" }], [owner, { ...owner, active: false, notifiedOn: iso(1700) }], [{ ...owner, active: false, notifiedOn: iso(1700), ceasedOn: iso(60) }]]) {
+    const r = make({ pscs, officers: [director, joiner, leaver] });
+    for (const x of r.reasons.concat(r.others)) assert.doesNotMatch(x.unnamed ?? x.detail, /Khan|Shah|Reid/, x.id);
+    assert.doesNotMatch(r.headline, /Khan|Shah|Reid/);
+  }
 });
 
 test("a withdrawn strike-off is recognised however the register words it", async () => {

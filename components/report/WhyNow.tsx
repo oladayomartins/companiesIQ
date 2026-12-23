@@ -1,10 +1,12 @@
 // The top of the Intelligence tab: what has happened, and who to speak to. Same
-// facts as page one of the PDF (lib/report-brief.ts).
+// facts as page one of the PDF (lib/report-brief.ts). Without a paid plan the
+// reasons stay and the names go.
+import Link from "next/link";
 import { Card, CardHeader, CardBody } from "@/components/ds";
 import type { Contactable, Reason } from "@/lib/report-brief";
 import { fmtDate } from "@/lib/format";
 
-export function WhyNow({ headline, reasons, people }: { headline: string; reasons: Reason[]; people: Contactable[] }) {
+export function WhyNow({ headline, reasons, people, named, plansHref }: { headline: string; reasons: Reason[]; people: Contactable[]; /** On a paid plan. */ named: boolean; plansHref: string }) {
   return (
     <Card>
       <CardHeader title="Why now" />
@@ -18,7 +20,7 @@ export function WhyNow({ headline, reasons, people }: { headline: string; reason
                   <span className="whynow__date mono">{r.date ? fmtDate(r.date) : "Current"}</span>
                   <span>
                     <strong>{r.title}</strong>
-                    <span>{r.detail}</span>
+                    <span>{named ? r.detail : r.unnamed ?? r.detail}</span>
                   </span>
                 </li>
               ))}
@@ -27,14 +29,18 @@ export function WhyNow({ headline, reasons, people }: { headline: string; reason
           {people[0] ? (
             <div className="whynow__who">
               <span className="whynow__label">Who to contact</span>
-              {people.slice(0, 2).map((p) => (
+              {named ? people.slice(0, 2).map((p) => (
                 <p key={p.name}>
                   <strong>{p.name}</strong>
                   <span>
                     {p.role}. {p.why}.
                   </span>
                 </p>
-              ))}
+              )) : (
+                <p>
+                  <span>Paid plans pick out who to speak to, and why.</span> <Link href={plansHref}>See plans</Link>
+                </p>
+              )}
             </div>
           ) : null}
         </div>
