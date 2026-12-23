@@ -724,3 +724,20 @@
 .mkt__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .mkt__alert { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-hair); }
 .mkt__note svg { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+
+/* Territory, similar companies and what works */
+.territory-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.territory-pick label { display: grid; gap: 6px; font-size: var(--text-sm); color: var(--text-strong); font-weight: 600; }
+.data-table--still tbody tr { cursor: default; }
+.stat-line { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0 0 16px; }
+.stat-line dt { font-size: var(--text-sm); color: var(--text-muted); }
+.stat-line dd { margin: 2px 0 0; font-size: var(--text-lg); font-weight: 600; color: var(--text-strong); }
+.territory-note { margin-top: 14px; font-size: var(--text-sm); }
+.lookalike-make { margin-bottom: 18px; }
+.lookalike-make .client-add__bar { margin-top: 10px; }
+.prospects__main { min-width: 0; }
+@media (max-width: 600px) {
+  .table-scroll .data-table--still { min-width: 0; }
+  .data-table--still th, .data-table--still td { padding: 10px 8px; }
+  .data-table--still th { letter-spacing: 0; white-space: normal; }
+}

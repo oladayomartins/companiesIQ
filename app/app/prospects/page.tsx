@@ -1,6 +1,8 @@
-import { getCurrentUser } from "@/lib/supabase/server";
+import { getCurrentUser, getSupabaseAdmin } from "@/lib/supabase/server";
 import { hasProAccess } from "@/lib/access";
 import { getDueProspects, getProspectLists, getProspectList } from "@/lib/prospects";
+import { learnFrom } from "@/lib/outcome-rules";
+import { outcomesOf } from "@/lib/outcomes";
 import { ukToday } from "@/lib/lead-status";
 import { ProGate } from "@/components/app/ProGate";
 import { ProspectsScreen } from "@/components/app/ProspectsScreen";
@@ -29,8 +31,16 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
   const today = ukToday();
   const lists = await getProspectLists();
   const showDue = view === "due";
-  const selId = showDue ? undefined : (list ?? lists[0]?.id);
-  const [due, selected] = await Promise.all([getDueProspects(lists, today), selId ? getProspectList(selId) : null]);
+  const showResults = view === "results";
+  const selId = showDue || showResults ? undefined : (list ?? lists[0]?.id);
+  const db = getSupabaseAdmin();
+  const [due, selected, results] = await Promise.all([
+    getDueProspects(lists, today),
+    selId ? getProspectList(selId) : null,
+    showResults && user && db
+      ? outcomesOf(db, user.id).then((o) => learnFrom(o)).catch((e) => (console.error("[outcomes] not read", e instanceof Error ? e.message : e), null))
+      : null,
+  ]);
 
-  return <ProspectsScreen key={showDue ? "due" : selId} lists={lists} selected={selected} due={due} showDue={showDue} today={today} />;
+  return <ProspectsScreen key={showDue || showResults ? view : selId} lists={lists} selected={selected} due={due} showDue={showDue} showResults={showResults} results={results} today={today} />;
 }

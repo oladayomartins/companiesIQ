@@ -50,6 +50,10 @@ jobs:
       - name: Unit tests (daily use)
         run: npm run test:daily
 
+      # No network: learning from results, similar companies, territory counts.
+      - name: Unit tests (advantage)
+        run: npm run test:advantage
+
       # No network: plan promises (filing history, alert timing) match the code.
       - name: Unit tests (promises match the product)
         run: npm run test:promises

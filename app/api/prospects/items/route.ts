@@ -1,11 +1,13 @@
 // Prospect list items — add (POST), track (PATCH) and remove (DELETE).
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { hasProAccess } from "@/lib/access";
 import { isFollowUpDate, isLeadStatus, NOTE_LIMIT } from "@/lib/lead-status";
+import { fillOutcomes, recordOutcome } from "@/lib/outcomes";
 import { addProspect, removeProspect, updateProspect } from "@/lib/prospects";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // a status change reads the company after replying
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -49,7 +51,12 @@ export async function PATCH(req: NextRequest) {
     followUpOn: b.followUpOn as string | null | undefined,
     note: typeof b.note === "string" ? b.note.trim() || null : (b.note as null | undefined),
   });
-  return ok ? NextResponse.json({ ok }) : NextResponse.json({ error: "That change could not be saved." }, { status: 400 });
+  if (!ok) return NextResponse.json({ error: "That change could not be saved." }, { status: 400 });
+  if (b.status) {
+    await recordOutcome(user.id, b.companyNumber, b.status);
+    after(() => fillOutcomes(user.id).catch((e) => console.error("[outcomes] details not read", e instanceof Error ? e.message : e)));
+  }
+  return NextResponse.json({ ok });
 }
 
 export async function DELETE(req: NextRequest) {

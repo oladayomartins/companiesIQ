@@ -246,6 +246,26 @@ test("daily: ten leads with a dated reason, best first, and none repeated next d
   assert.equal(asked.filter((p) => p.startsWith("/company/")).length, 0, "yesterday's checks are reused");
 });
 
+test("daily: the customer's own results reorder the list, and it says so; a failed read changes nothing", async () => {
+  total = 40;
+  kinds = { 1: "woke", 2: "borrower" };
+  const order = async (outcomes, opts) => {
+    Object.assign(tables, { saved_searches: [saved("ana", LEEDS)], profiles: [], daily_leads: [], lead_outcomes: outcomes });
+    return (await (await daily(opts)).buildNow("ana")).leads;
+  };
+  const before = await order([]);
+  assert.equal(before.length, 2);
+  const [first, last] = before.map((l) => l.reason);
+  const said = (status, reason, i) => ({ user_id: "ana", company_number: `${status}${i}`, status, changed_at: iso(1), traits: { trade: null, region: null, age: null, reason: { id: reason.id, title: reason.title } } });
+  const results = Array.from({ length: 7 }, (_, i) => [said("won", last, i), said("bad_fit", first, i)]).flat();
+  const after = await order(results);
+  assert.deepEqual(after.map((l) => l.reason.id), [last.id, first.id]);
+  assert.match(after[0].learned, /^7 of your 7 leads/);
+  assert.equal(after[1].learned, undefined);
+  assert.deepEqual((await order(results, { fail: new Set(["lead_outcomes.select"]) })).map((l) => l.reason.id), [first.id, last.id]);
+  tables.lead_outcomes = [];
+});
+
 test("daily: one market shared by two customers is read once; no plan, no list", async () => {
   kinds = { 1: "woke" };
   tables.saved_searches = [saved("ana", LEEDS), saved("ben", LEEDS), saved("free", LEEDS)];

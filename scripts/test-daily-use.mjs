@@ -6,7 +6,7 @@ import { load, fakeDb } from "./lib-loader.mjs";
 
 const DAY = 86_400_000;
 const iso = (ago) => new Date(Date.now() - ago * DAY).toISOString().slice(0, 10);
-const { NextRequest } = await import("next/server.js");
+const { NextRequest, NextResponse } = await import("next/server.js");
 const req = (path, method, body) => new NextRequest(`https://x.test${path}`, { method, body: JSON.stringify(body) });
 const supabase = (db, user = { id: "u", email: "u@example.com" }) => ({
   getSupabaseAdmin: () => db, getSupabaseServer: async () => db, getCurrentUser: async () => user, isSupabaseConfigured: () => true,
@@ -18,12 +18,14 @@ const lead = (over = {}) => ({ list_id: "l1", company_number: "01234567", compan
 
 test("a lead's status, date and note are each saved on their own", async () => {
   const db = { prospect_list_items: [lead({ note: "keep me" })] };
-  const { PATCH } = await load("app/api/prospects/items/route.ts", { "lib/supabase/server": supabase(fakeDb(db)), "lib/access": access() });
+  const later = [];
+  const { PATCH } = await load("app/api/prospects/items/route.ts", { "next/server": { NextRequest, NextResponse, after: (fn) => later.push(fn) }, "lib/supabase/server": supabase(fakeDb(db)), "lib/access": access() });
   const patch = async (b) => (await PATCH(req("/x", "PATCH", { listId: "l1", companyNumber: "01234567", ...b }))).status;
   assert.equal(await patch({ status: "contacted" }), 200);
   const row = db.prospect_list_items[0];
   assert.deepEqual([row.status, row.note, row.follow_up_on], ["contacted", "keep me", null]);
   assert.ok(row.status_at, "when it changed is kept, for learning what worked");
+  assert.deepEqual(db.lead_outcomes.map((o) => [o.user_id, o.company_number, o.status]), [["u", "01234567", "contacted"]]);
   assert.equal(await patch({ followUpOn: "2027-01-05" }), 200);
   assert.equal(await patch({ note: "  Ask for Sam " }), 200);
   assert.deepEqual([row.status, row.note, row.follow_up_on], ["contacted", "Ask for Sam", "2027-01-05"]);
@@ -31,6 +33,7 @@ test("a lead's status, date and note are each saved on their own", async () => {
   assert.deepEqual([row.note, row.follow_up_on], [null, null]);
   for (const bad of [{ status: "maybe" }, { followUpOn: "0202-01-05" }, { followUpOn: "2027-02-30" }, { note: "x".repeat(2001) }, {}]) assert.equal(await patch(bad), 400, JSON.stringify(bad).slice(0, 40));
   assert.equal(await patch({ companyNumber: "99999999", status: "won" }), 400, "nothing saved is not reported as saved");
+  assert.deepEqual([later.length, db.lead_outcomes.length], [1, 1], "only a saved status change is learned from");
 });
 
 test("tracking needs a paid plan and a sign-in", async () => {
