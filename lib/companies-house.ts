@@ -19,6 +19,7 @@ import { titleCaseName } from "./format";
 import { quota, type Priority } from "./ch-quota";
 import { cacheSecondsFor } from "./ch-cache-policy";
 import { FIRST_FILINGS, type FilingPage } from "./filings";
+import { accountsTypeOf, isOwnAccounts, madeUpDate } from "./enrichment/accounts-filing";
 import { telemetry, callerFromStack, captureStack, endpointShape, type Outcome } from "./ch-telemetry";
 
 const BASE = "https://api.company-information.service.gov.uk";
@@ -662,6 +663,7 @@ export async function getFilingPage(
     date: f.date || "",
     type: (f.type || f.category || "").toUpperCase().slice(0, 6) || "FILING",
     label: f.description ? FILING_DESCRIPTIONS[f.description] || prettyDescription(f.description) : f.category || "Filing",
+    ...(isOwnAccounts(f) ? { accounts: { type: accountsTypeOf(f.description) ?? "accounts", madeUpTo: madeUpDate(f) } } : {}),
   }));
   return { filings, total, next: items.length && end < total ? end : null };
 }

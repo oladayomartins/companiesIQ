@@ -9,7 +9,7 @@
 export interface CompanyFinancials {
   companyNumber: string;
   assessed: boolean; // true when machine-readable accounts were found + parsed
-  accountsType: string | null; // full | small | micro-entity | dormant | ...
+  accountsType: string | null; // see accountsTypeOf in accounts-filing.ts
   periodEnd: string | null; // the accounts' made-up-to / period-end date
   filedOn: string | null; // filing date at Companies House
   turnover: number | null;

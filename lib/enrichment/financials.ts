@@ -13,7 +13,7 @@
 import "server-only";
 import { getAccountsFilings, type AccountsFiling } from "@/lib/companies-house";
 import { quota } from "@/lib/ch-quota";
-import { latestAccounts, madeUpDate } from "./accounts-filing";
+import { accountsTypeOf, latestAccounts, madeUpDate } from "./accounts-filing";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { CompanyFinancials } from "./financials-types";
 import { parseIxbrlConcepts } from "./ixbrl-parse";
@@ -30,19 +30,6 @@ export function isFinancialsConfigured(): boolean {
 function authHeader(): string {
   const key = process.env.COMPANIES_HOUSE_API_KEY || "";
   return "Basic " + Buffer.from(`${key}:`).toString("base64");
-}
-
-// Human accounts-type from the CH filing description code.
-function accountsTypeOf(description?: string): string | null {
-  if (!description) return null;
-  const d = description.toLowerCase();
-  if (d.includes("micro")) return "micro-entity";
-  if (d.includes("dormant")) return "dormant";
-  if (d.includes("small")) return "small";
-  if (d.includes("full")) return "full";
-  if (d.includes("total-exemption")) return "total-exemption";
-  if (d.includes("group")) return "group";
-  return "accounts";
 }
 
 const notAssessed = (n: string): CompanyFinancials => ({
