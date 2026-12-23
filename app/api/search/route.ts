@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { search, explore } from "@/lib/data";
 import { checkStep, hasChecks, readCursor, type CheckFilters } from "@/lib/checked-list";
 import { rateLimit } from "@/lib/rate-limit";
+import type { SearchResult } from "@/lib/types";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { hasProAccess } from "@/lib/access";
 import { readRegisterQuery } from "@/lib/register-search";
+import { readTrigger } from "@/lib/triggers";
+import { withStoredSignals } from "@/lib/lead-signals";
+import { readContactFilter } from "@/lib/contact-filter";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60; // a step of the filing, accounts and owner checks
@@ -30,7 +34,11 @@ export async function GET(req: NextRequest) {
     minTurnover: pro ? amount("minTurnover") : undefined,
     minEmployees: pro ? amount("minEmployees") : undefined,
     hasAccounts: (pro && sp.get("hasAccounts") === "1") || undefined,
+    trading: (pro && sp.get("trading") === "1") || undefined,
+    trigger: pro ? readTrigger(sp.get("trigger")) : undefined,
+    contact: pro ? readContactFilter(sp.get("contact")) : undefined,
   };
+  const labelled = async <T extends { results: SearchResult[] }>(r: T) => NextResponse.json(pro ? { ...r, results: await withStoredSignals(r.results) } : r);
   const cursor = readCursor(sp.get("cursor"));
 
   try {
@@ -49,7 +57,7 @@ export async function GET(req: NextRequest) {
     const newest = sp.get("sort") === "new";
     if (q && !hasFacets && !newest) {
       const r = await search(q, startIndex);
-      return NextResponse.json(r);
+      return labelled(r);
     }
     const r = await explore({
       ...facets,
@@ -60,7 +68,7 @@ export async function GET(req: NextRequest) {
       // On-site search wants the real register total for sector searches.
       sectorBySic: true,
     });
-    return NextResponse.json(r);
+    return labelled(r);
   } catch (e) {
     console.error("search failed", e);
     return NextResponse.json(

@@ -25,7 +25,7 @@ import { QuarterBars } from "@/components/public/QuarterBars";
 import { RecordsPanel } from "@/components/report/RecordsPanel";
 import { ReportDownload } from "@/components/report/ReportDownload";
 import { WhyNow } from "@/components/report/WhyNow";
-import { addressLine, buildReasons, decisionMakers, headline, personName } from "@/lib/report-brief";
+import { addressLine, buildReasons, decisionMakers, headline, personName, tradingCheck, type Sibling } from "@/lib/report-brief";
 import { FilingStatusCard } from "@/components/report/FilingStatusCard";
 import { SummaryBar } from "@/components/report/SummaryBar";
 import { ReportTour } from "@/components/report/ReportTour";
@@ -128,6 +128,8 @@ export function CompanyProfile({
   signedIn = false,
   watched = false,
   network = null,
+  sibling = null,
+  noWebsiteOn = null,
   savedLens = null,
   filingLimit = null,
   metered = false,
@@ -153,6 +155,8 @@ export function CompanyProfile({
   signedIn?: boolean;
   watched?: boolean;
   network?: DirectorNetwork | null;
+  sibling?: Sibling | null;
+  noWebsiteOn?: string | null;
   savedLens?: string | null;
   /** How many filings to DISPLAY; null = the full history. Scoring always uses all of them. */
   filingLimit?: number | null;
@@ -215,7 +219,8 @@ export function CompanyProfile({
   const lensCard = useMemo(() => buildLensCard(lensInput, score), [lensInput, score]);
   const relevant = useMemo(() => relevantTo(lensInput, lensKey), [lensInput, lensKey]);
   const weakest = useMemo(() => weakestRow(score), [score]);
-  const reasons = useMemo(() => buildReasons(lensInput, financials, lensKey), [lensInput, financials, lensKey]);
+  const reasons = useMemo(() => buildReasons({ ...lensInput, sibling, noWebsiteOn }, financials, lensKey), [lensInput, sibling, noWebsiteOn, financials, lensKey]);
+  const trading = useMemo(() => tradingCheck(lensInput, financials, null), [lensInput, financials]);
   const people = useMemo(() => decisionMakers(officers, pscs), [officers, pscs]);
   const factNotes = useMemo(() => keyFactNotes(lensInput), [lensInput]);
 
@@ -712,7 +717,7 @@ export function CompanyProfile({
           unmounted, so crawlers and no-JS readers get all five. */}
       <section {...panelProps("intelligence")}>
         <div className="intel">
-          {openToReader ? <WhyNow headline={headline(c, reasons, score.warning)} reasons={reasons} people={people} /> : null}
+          {openToReader ? <WhyNow headline={headline(c, reasons, score.warning)} reasons={reasons} people={people} trading={trading} /> : null}
 
           {/* The one thing that stays open to everyone, Googlebot included:
               the score. It is the hook, and on its own it is not the product —

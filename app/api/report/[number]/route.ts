@@ -12,6 +12,8 @@ import { getSimilarCompanies } from "@/lib/similar";
 import { getAccountsHistory, getCompanyFinancials } from "@/lib/enrichment/financials";
 import { getCompanyContacts } from "@/lib/enrichment/contact";
 import { DEFAULT_PROFILE, PROFILE_BY_KEY } from "@/lib/lens";
+import { siblingFor } from "@/lib/lead-signals";
+import { contactsOnFile } from "@/lib/contactable";
 import { buildSalesReport } from "@/lib/report-brief";
 import { renderReportPdf } from "@/lib/report-pdf";
 import { rateLimit } from "@/lib/rate-limit";
@@ -46,7 +48,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ number:
   const mayShowContacts = !!allowance?.allowed && (!!allowance.counted || allowance.limit === -1);
 
   try {
-    const [similar, financials, years, contacts] = await Promise.all([
+    const [similar, financials, years, contacts, sibling, onFile] = await Promise.all([
       getSimilarCompanies(c.number, c.sicCodes[0], c.geo?.region, 24, c.geo?.locality ?? c.address?.locality),
       getCompanyFinancials(c.number, { name: c.name }).catch(() => null),
       getAccountsHistory(c.number).catch(() => null),
@@ -54,6 +56,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ number:
       mayShowContacts
         ? getCompanyContacts({ number: c.number, name: c.name, postcode: c.address?.postcode ?? c.geo?.postcode }).catch(() => null)
         : null,
+      siblingFor(c, bundle.officers),
+      contactsOnFile([c.number]).catch(() => null),
     ]);
 
     const report = buildSalesReport({
@@ -65,6 +69,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ number:
       financials,
       similar,
       contacts,
+      sibling,
+      noWebsiteOn: onFile?.get(c.number)?.noWebsiteOn ?? null,
       // The several-years read failed: fall back to the two years already held.
       years: years ?? (financials?.periodEnd ? [
         { periodEnd: financials.periodEnd, type: financials.accountsType, turnover: financials.turnover, netAssets: financials.netAssets, cash: financials.cash, employees: financials.employees },

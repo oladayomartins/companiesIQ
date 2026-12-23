@@ -5,6 +5,11 @@ import { Card, CardBody, Checkbox, Tag, StatusPill, Badge, CompanyAvatar, Icon, 
 import { FactualTags } from "@/components/app/Tags";
 import { ExplorerGrid } from "@/components/app/ExplorerGrid";
 import { BulkAddToProspect } from "@/components/app/BulkAddToProspect";
+import { ContactLookup } from "@/components/app/ContactLookup";
+import { TradingBadge } from "@/components/app/TradingBadge";
+import { CONTACT_FILTERS } from "@/lib/contact-filter";
+import { TRIGGERS, triggerFor } from "@/lib/triggers";
+import { fmtDate } from "@/lib/format";
 import { CheckProgress, useListCheck } from "@/components/search/CheckProgress";
 import { fmtNumber, ageLabel } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -12,6 +17,7 @@ import { ALL_SECTORS } from "@/lib/sic";
 import { COMMON_NATIONALITIES } from "@/lib/nationalities";
 import type { EnrichedResult } from "@/lib/data";
 import { downloadCSV } from "@/lib/csv";
+import { LOOK_BATCH } from "@/lib/list-check";
 import { exportMessage, fetchFullList, fetchListDetails, listCsv } from "@/lib/list-export";
 import { readTextSearch } from "@/lib/search-query";
 import { CHIP_LABEL } from "@/lib/search-parse";
@@ -111,10 +117,15 @@ export function SearchScreen() {
   const [minNetWorth, setMinNetWorth] = useState("0");
   const [minTurnover, setMinTurnover] = useState("0");
   const [hasAccounts, setHasAccounts] = useState(false);
+  // Lead filters: is it trading, why now, can they be reached.
+  const [trading, setTrading] = useState(false);
+  const [trigger, setTrigger] = useState("");
+  const [contact, setContact] = useState("");
+  const [reload, setReload] = useState(0);
   const [data, setData] = useState<{ total: number; results: EnrichedResult[]; live: boolean; about?: boolean; sampled?: boolean; scan?: number }>({ total: 0, results: [], live: true });
   // Companies House can't apply these filters, so companies are checked one by
   // one, a step at a time (lib/checked-list.ts). Further steps add matches here.
-  const deepMode = accountsOverdue || accountsDueSoon || confirmationDue || !!ownerNationality || minNetWorth !== "0" || minTurnover !== "0" || hasAccounts;
+  const deepMode = accountsOverdue || accountsDueSoon || confirmationDue || !!ownerNationality || minNetWorth !== "0" || minTurnover !== "0" || hasAccounts || trading || !!trigger || !!contact;
   const list = useListCheck(
     useCallback(
       (more) =>
@@ -188,9 +199,12 @@ export function SearchScreen() {
     if (minNetWorth !== "0") sp.set("minNetWorth", minNetWorth);
     if (minTurnover !== "0") sp.set("minTurnover", minTurnover);
     if (hasAccounts) sp.set("hasAccounts", "1");
+    if (trading) sp.set("trading", "1");
+    if (trigger) sp.set("trigger", trigger);
+    if (contact) sp.set("contact", contact);
     if (newest) sp.set("sort", "new");
     return sp;
-  }, [newest, name, place, activeStatuses, incWindow, sicKey, ctype, sector, activeRegions, accountsOverdue, accountsDueSoon, confirmationDue, ownerNationality, minNetWorth, minTurnover, hasAccounts]);
+  }, [newest, name, place, activeStatuses, incWindow, sicKey, ctype, sector, activeRegions, accountsOverdue, accountsDueSoon, confirmationDue, ownerNationality, minNetWorth, minTurnover, hasAccounts, trading, trigger, contact]);
 
   useEffect(() => {
     let cancelled = false;
@@ -213,7 +227,7 @@ export function SearchScreen() {
     return () => {
       cancelled = true;
     };
-  }, [buildParams, beginCheck]);
+  }, [buildParams, beginCheck, reload]);
 
   // Append the next page of results (selection + loaded rows are preserved).
   async function loadMore() {
@@ -318,6 +332,9 @@ export function SearchScreen() {
     setMinNetWorth("0");
     setMinTurnover("0");
     setHasAccounts(false);
+    setTrading(false);
+    setTrigger("");
+    setContact("");
     setOwnerNationality("");
     setName("");
     setPlace("");
@@ -334,6 +351,20 @@ export function SearchScreen() {
             Reset
           </button>
         </div>
+        <FilterGroup title="Reason to contact">
+          <Select size="sm" value={trigger} onChange={(e) => setTrigger(e.target.value)} options={[{ value: "", label: "Any reason" }, ...TRIGGERS.map((t) => ({ value: t.id, label: t.name }))]} />
+          {triggerFor(trigger) ? (
+            <p className="filter-note">
+              {triggerFor(trigger)!.rule} Suits {triggerFor(trigger)!.suits}.
+            </p>
+          ) : null}
+        </FilterGroup>
+        <FilterGroup title="Trading check">
+          <Checkbox label="Trading or probably trading" checked={trading} onChange={(e) => setTrading(e.target.checked)} />
+        </FilterGroup>
+        <FilterGroup title="Contact details">
+          <Select size="sm" value={contact} onChange={(e) => setContact(e.target.value)} options={[{ value: "", label: "Any or none" }, ...CONTACT_FILTERS]} />
+        </FilterGroup>
         <FilterGroup title="Industry">
           <Select size="sm" value={sector} onChange={(e) => setSector(e.target.value)} options={[{ value: "", label: "All industries" }, ...ALL_SECTORS.map((s) => ({ value: s, label: s }))]} />
         </FilterGroup>
@@ -450,6 +481,12 @@ export function SearchScreen() {
 
         {loading ? null : <CheckProgress list={list} matches={data.results.length} canContinue />}
 
+        {!loading && (contact || trigger === "no-website") && list.check?.lookNext?.length && !list.running ? (
+          <div className="bulk-bar">
+            <ContactLookup numbers={list.check.lookNext} label={`Look up the next ${list.check.lookNext.length}`} onDone={() => setReload((n) => n + 1)} />
+          </div>
+        ) : null}
+
         {selected.size > 0 ? (
           <div className="bulk-bar">
             <span className="bulk-bar__count">{selected.size} selected</span>
@@ -457,6 +494,11 @@ export function SearchScreen() {
               Clear
             </button>
             <div className="bulk-bar__action">
+              <ContactLookup
+                numbers={selectedCompanies.map((c) => c.number)}
+                label={selected.size > LOOK_BATCH ? `Look up contacts for the first ${LOOK_BATCH}` : "Look up contacts"}
+                onDone={(found) => setData((prev) => ({ ...prev, results: prev.results.map((r) => (found.has(r.number) ? { ...r, onFile: found.get(r.number) } : r)) }))}
+              />
               <BulkAddToProspect companies={selectedCompanies} onDone={() => setSelected(new Set())} />
             </div>
           </div>
@@ -531,6 +573,14 @@ export function SearchScreen() {
                         <td>
                           <div className="cell-tags">
                             <FactualTags incorporated={c.incorporated} sector={c.classification?.sector} sicCodes={c.sicCodes} status={c.status} />
+                            {c.trigger ? (
+                              <Badge tone="accent" title={c.trigger.detail}>
+                                {c.trigger.name}
+                                {c.trigger.date ? ` · ${fmtDate(c.trigger.date)}` : ""}
+                              </Badge>
+                            ) : null}
+                            {c.trading ? <TradingBadge label={c.trading} note={c.tradingNote} /> : null}
+                            {c.onFile ? <Badge tone="info">{c.onFile}</Badge> : null}
                             {c.accountsOverdue ? <Badge tone="warn">Accounts overdue</Badge> : null}
                             {!c.accountsOverdue && c.accountsNextDue ? <Badge tone="neutral">Accounts due {c.accountsNextDue.slice(0, 10)}</Badge> : null}
                             {c.confirmationOverdue ? <Badge tone="warn">Conf. stmt overdue</Badge> : null}

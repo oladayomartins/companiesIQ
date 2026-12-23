@@ -75,6 +75,11 @@ export function listCsv(rows: ExportRow[], { details, directors }: ListDetails):
     ["Net assets (£)", (r) => r.finNetAssets ?? undefined],
     ["Turnover (£)", (r) => r.finTurnover ?? undefined],
     ["Employees", (r) => r.finEmployees ?? undefined],
+    ["Trading check", (r) => r.trading],
+    ["Trading check, why", (r) => r.tradingNote],
+    ["Reason to contact", (r) => (r.trigger ? `${r.trigger.name}: ${r.trigger.detail}` : undefined)],
+    ["Reason date", (r) => r.trigger?.date?.slice(0, 10)],
+    ["Contact details", (r) => r.onFile],
     ["Owner nationality", (r) => r.pscNationalities?.join("; ") || undefined],
   ];
   cols.push(...looked.filter(([, get]) => rows.some((r) => get(r) != null)));
