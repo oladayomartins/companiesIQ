@@ -4,10 +4,10 @@
 // ask for a new one.
 //
 // Companies House use: one request per client not read in the last month (at
-// most 100), then up to 16 searches. All low priority.
+// most 100), then up to 16 searches. The customer is waiting: member priority.
 // ============================================================
 import "server-only";
-import { canAffordLow, CompaniesHouseError } from "@/lib/companies-house";
+import { canAffordLow, CompaniesHouseError, waitForLow } from "@/lib/companies-house";
 import { readTraits } from "@/lib/company-traits";
 import { explore } from "@/lib/data";
 import { storedSignals } from "@/lib/lead-signals";
@@ -75,12 +75,14 @@ export async function savedLookalikes(userId: string): Promise<LookalikeList | n
 
 /** Active companies in one trade: all of them, or those in the clients' towns when there are too many to read at once. */
 async function inTrade(code: string, towns: string[]): Promise<SearchResult[]> {
-  const base = { sicCodes: [code], status: ["active"], size: WHOLE, priority: "low" as const };
+  const base = { sicCodes: [code], status: ["active"], size: WHOLE, priority: "member" as const };
   const all = await explore(base);
   if (all.total <= WHOLE || !towns.length) return all.results;
   const near = await Promise.all(towns.map((location) => explore({ ...base, location, sectorBySic: true })));
   return [...near.flatMap((r) => r.results), ...all.results];
 }
+
+const busy = () => new CompaniesHouseError("Companies House budget near reserve.", 429, "deferred");
 
 export type MakeResult = { ok: true; list: LookalikeList } | { ok: false; reason: "few-clients" | "unread" | "no-trade" };
 
@@ -90,11 +92,16 @@ export async function makeLookalikes(userId: string, pasted: string[] = []): Pro
   const clients = [...new Set([...pasted, ...saved.clients])];
   const known = new Set([...saved.known, ...pasted]);
   if (clients.length < FEWEST_CLIENTS) return { ok: false, reason: "few-clients" };
-  const traits = [...(await readTraits(clients.slice(0, MOST_CLIENTS), READ_MS)).values()];
-  if (traits.length < FEWEST_CLIENTS) return { ok: false, reason: "unread" };
+  const ends = Date.now() + READ_MS;
+  const traits = [...(await readTraits(clients.slice(0, MOST_CLIENTS), READ_MS, "member")).values()];
+  if (traits.length < FEWEST_CLIENTS) {
+    // Nothing wrong with their numbers when the register had no room for us.
+    if (!canAffordLow(1, "member")) throw busy();
+    return { ok: false, reason: "unread" };
+  }
   const shared = sharedBy(traits);
   if (!shared.trades.length) return { ok: false, reason: "no-trade" };
-  if (!canAffordLow(shared.trades.length * (1 + shared.towns.length))) throw new CompaniesHouseError("Companies House budget near reserve.", 429, "deferred");
+  if (!(await waitForLow(Math.max(0, ends - Date.now()), "member", shared.trades.length * (1 + shared.towns.length)))) throw busy();
 
   const found = (await Promise.all(shared.trades.map((t) => inTrade(t.code, shared.towns)))).flat();
   let companies = rankLookalikes(shared, found, known);

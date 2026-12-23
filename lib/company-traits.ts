@@ -1,11 +1,12 @@
 // ============================================================
 // The few facts that say what kind of company this is: its trade, where it is
 // and how old. Used to compare companies with a customer's clients and results.
-// One Companies House request each, low priority, kept for a month.
+// One Companies House request each, kept for a month.
 // ============================================================
 import "server-only";
 import { getCompany, CompaniesHouseError, waitForLow } from "@/lib/companies-house";
 import { postcodeArea } from "@/lib/geography";
+import type { Yielding } from "@/lib/ch-quota";
 import { chunksOf } from "@/lib/lead-signals";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -25,7 +26,7 @@ const TTL_MS = 30 * 86_400_000;
 const CONCURRENCY = 5;
 
 /** Traits of these companies, reading the ones not kept until `maxMs` is up. A company that couldn't be read is left out. */
-export async function readTraits(numbers: string[], maxMs: number): Promise<Map<string, CompanyTraits>> {
+export async function readTraits(numbers: string[], maxMs: number, priority: Yielding = "low"): Promise<Map<string, CompanyTraits>> {
   const out = new Map<string, CompanyTraits>();
   const db = getSupabaseAdmin();
   if (!db) return out;
@@ -41,11 +42,11 @@ export async function readTraits(numbers: string[], maxMs: number): Promise<Map<
   const ends = Date.now() + maxMs;
   const worker = async () => {
     while (queue.length && Date.now() < ends) {
-      if (!(await waitForLow(Math.max(0, ends - Date.now())))) return;
+      if (!(await waitForLow(Math.max(0, ends - Date.now()), priority))) return;
       const number = queue.shift();
       if (!number) return;
       try {
-        const c = await getCompany(number, "low");
+        const c = await getCompany(number, priority);
         read.push({
           number,
           name: c.name,

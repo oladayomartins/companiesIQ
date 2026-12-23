@@ -130,18 +130,27 @@ test("pasted clients count for one list, are left out of it, and are not saved a
   assert.equal(await m.savedLookalikes("someone"), null);
 });
 
-test("a trade too big for one read is searched in the clients' towns, low priority", async () => {
+test("a trade too big for one read is searched in the clients' towns, as work a customer is waiting for", async () => {
   const asked = [];
   const m = await lookalikes(base(), {}, async (p) => (asked.push(p), { total: p.location ? 10 : 9000, results: [row(p.location ?? "uk")] }));
   await m.makeLookalikes("u", ["p1"]);
   assert.deepEqual(asked.map((p) => p.location), [undefined, "Leeds"]);
-  assert.ok(asked.every((p) => p.priority === "low" && p.status[0] === "active"));
+  assert.ok(asked.every((p) => p.priority === "member" && p.status[0] === "active"));
 });
 
 test("a busy register is reported as busy, and nothing is overwritten", async () => {
   const tables = base();
-  const m = await lookalikes(tables, { canAffordLow: () => false });
-  await assert.rejects(m.makeLookalikes("u", ["p1"]), (e) => e.kind === "deferred");
+  // Full before the clients are read, and full before the search.
+  const none = async () => false;
+  const room = async (_ms, _p, cost = 1) => cost === 1;
+  for (const over of [{ waitForLow: none, canAffordLow: () => false }, { waitForLow: room }]) {
+    const m = await lookalikes(tables, over);
+    await assert.rejects(m.makeLookalikes("u", ["p1"]), (e) => e.kind === "deferred");
+  }
+  // Room, but the numbers are wrong: that is not called busy.
+  const wrong = await lookalikes(tables, { getCompany: async () => { throw new CompaniesHouseError("no", 404, "not_found"); } });
+  tables.company_traits.length = 0;
+  assert.deepEqual(await wrong.makeLookalikes("u", ["p1"]), { ok: false, reason: "unread" });
   assert.equal(tables.lookalikes.length, 0);
 });
 
@@ -189,7 +198,7 @@ test("a region is counted once, 20 requests, then read from storage", async () =
   assert.equal((await m.readTerritory(choice)).missing, 20);
   assert.deepEqual(await m.fillTerritory(choice), { left: 0 });
   assert.equal(asked.length, 20);
-  assert.ok(asked.every((p) => p.priority === "low" && p.regions[0] === "North West" && p.status[0] === "active"));
+  assert.ok(asked.every((p) => p.priority === "member" && p.regions[0] === "North West" && p.status[0] === "active"));
   await m.fillTerritory(choice);
   assert.equal(asked.length, 20);
   const { rows, missing } = await m.readTerritory(choice);
@@ -206,7 +215,7 @@ test("when the register gets busy, what was counted is kept and the rest is left
   const m = await load("lib/territory.ts", stubs({}));
   assert.deepEqual(await m.fillTerritory(choice), { left: 14 });
   assert.equal(tables.territory_counts.length, 6);
-  const full = await load("lib/territory.ts", stubs({ canAffordLow: () => false }));
+  const full = await load("lib/territory.ts", stubs({ waitForLow: async () => false }));
   assert.deepEqual(await full.fillTerritory(choice), { left: 14 });
 });
 

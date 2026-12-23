@@ -15,7 +15,7 @@ const src = readFileSync(new URL("../lib/ch-quota.ts", import.meta.url), "utf8")
 const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const file = join(mkdtempSync(join(tmpdir(), "ch-quota-")), "ch-quota.mjs");
 writeFileSync(file, js);
-const { QuotaGuard } = await import(file);
+const { QuotaGuard, MEMBER_RESERVE } = await import(file);
 
 const clock = (start = 1_000_000_000_000) => {
   let t = start;
@@ -145,4 +145,23 @@ test("waitMsForLow: zero when allowed, time-to-reset (+1s) when blocked", () => 
   assert.ok(w >= 90_000 && w <= 91_000, `expected ~91s, got ${w}`);
   c.advance(95_000);
   assert.equal(g.waitMsForLow(), 0);
+});
+
+test("work a customer is waiting for goes on below the background reserve, down to its own", () => {
+  const c = clock();
+  const g = new QuotaGuard(250, 6, c.now);
+  g.observe(120, secs(c.now() + 90_000));
+  assert.equal(g.allowsLow(20), false, "background work waits");
+  assert.equal(g.allowsLow(20, "member"), true);
+  assert.equal(g.waitMsForLow(20, "member"), 0);
+  assert.equal(g.allowsLow(120 - MEMBER_RESERVE, "member"), true);
+  assert.equal(g.allowsLow(121 - MEMBER_RESERVE, "member"), false, "company pages keep theirs");
+  assert.ok(g.waitMsForLow(100, "member") >= 90_000);
+  g.exhausted(null);
+  assert.equal(g.allowsLow(1, "member"), false, "nothing left is nothing left");
+});
+
+test("a customer is never refused while anonymous visits are served", () => {
+  const cold = readFileSync(new URL("../lib/agent-telemetry.ts", import.meta.url), "utf8").match(/COLD_RESERVE = (\d+)/);
+  assert.ok(MEMBER_RESERVE < Number(cold[1]));
 });

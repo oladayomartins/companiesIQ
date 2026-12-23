@@ -22,7 +22,7 @@ export type Outcome = "ok" | "cached" | "not_found" | "rate_limited" | "deferred
 export interface CallRecord {
   caller: string;
   endpoint: string;
-  priority: "high" | "low";
+  priority: "high" | "member" | "low";
   outcome: Outcome;
   remain: number | null;
 }

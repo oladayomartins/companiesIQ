@@ -14,7 +14,7 @@ export const maxDuration = 60;
 const MAX_TEXT = 100_000;
 const WHY = {
   "few-clients": `At least ${FEWEST_CLIENTS} clients are needed to see what they have in common.`,
-  unread: "Too few of your clients could be read from Companies House. Check the numbers, or try again in about five minutes.",
+  unread: "Too few of your clients could be read from Companies House. Check the numbers and try again.",
   "no-trade": "Your clients' records don't say what trade they are in, so there is nothing to match on.",
 };
 

@@ -16,7 +16,7 @@ import type { Company, Officer, Filing, Charge, SearchResult, OfficerAppointment
 import { classifyMany, classifySic } from "./sic";
 import { resolveGeo } from "./geography";
 import { titleCaseName } from "./format";
-import { quota, type Priority } from "./ch-quota";
+import { quota, type Priority, type Yielding } from "./ch-quota";
 import { cacheSecondsFor } from "./ch-cache-policy";
 import { FIRST_FILINGS, type FilingPage } from "./filings";
 import { accountsTypeOf, isOwnAccounts, madeUpDate } from "./enrichment/accounts-filing";
@@ -48,7 +48,8 @@ export function hasApiKey(): boolean {
  * One Companies House GET. `priority: "low"` marks aggregate work (sector
  * counts, trends, market summaries) that must never starve company lookups:
  * it is refused — without spending a request — once the key's 5-minute budget
- * drops to the reserve, and limited in concurrency. See lib/ch-quota.ts.
+ * drops to the reserve, and limited in concurrency. `"member"` is the same with
+ * a smaller reserve, for a customer who is waiting. See lib/ch-quota.ts.
  */
 async function chFetch<T>(path: string, init?: RequestInit, requested: Priority = "high", cacheSeconds?: number): Promise<T> {
   // During `next build` (every deploy) ~290 pages are pre-rendered from the
@@ -72,15 +73,15 @@ async function chFetch<T>(path: string, init?: RequestInit, requested: Priority 
       throw e;
     }
   };
-  if (priority === "low") {
-    if (!quota.allowsLow()) {
+  if (priority !== "high") {
+    if (!quota.allowsLow(1, priority)) {
       note("deferred");
       throw deferred();
     }
     const release = await quota.acquireLow();
     try {
       // The budget may have fallen while this call waited for a slot.
-      if (!quota.allowsLow()) {
+      if (!quota.allowsLow(1, priority)) {
         note("deferred");
         throw deferred();
       }
@@ -93,18 +94,18 @@ async function chFetch<T>(path: string, init?: RequestInit, requested: Priority 
 }
 
 /** Can low-priority work needing about `cost` requests start now? */
-export function canAffordLow(cost: number): boolean {
-  if (quota.allowsLow(cost)) return true;
+export function canAffordLow(cost: number, priority: Yielding = "low"): boolean {
+  if (quota.allowsLow(cost, priority)) return true;
   if (quota.shouldWarn()) {
     console.warn(`[companies-house] deferring a ${cost}-request job: ${quota.remaining()} left in this window, reserve kept for company lookups`);
   }
   return false;
 }
 
-/** For batch jobs: wait until low-priority work may start, up to `maxMs`.
- *  False if the budget won't be back in time. */
-export async function waitForLow(maxMs: number): Promise<boolean> {
-  const wait = quota.waitMsForLow();
+/** Wait until low-priority or member work needing about `cost` requests may
+ *  start, up to `maxMs`. False if the budget won't be back in time. */
+export async function waitForLow(maxMs: number, priority: Yielding = "low", cost = 1): Promise<boolean> {
+  const wait = quota.waitMsForLow(cost, priority);
   if (wait > maxMs) return false;
   if (wait) await new Promise((r) => setTimeout(r, wait));
   return true;
@@ -240,7 +241,7 @@ export interface AdvancedSearchParams {
   dissolvedTo?: string;
   size?: number;
   startIndex?: number;
-  /** Not a query param — "low" for aggregate counts (see chFetch). */
+  /** Not a query param — "low" for aggregate counts, "member" when a customer is waiting for them (see chFetch). */
   priority?: Priority;
   /** Not a query param — cache window override (seconds) for shared lookups. */
   cacheSeconds?: number;
