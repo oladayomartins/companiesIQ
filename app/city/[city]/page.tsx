@@ -55,8 +55,8 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
   if (!city) notFound();
   const region = REGION_STATS[city.region];
 
-  const read = await readOrRetry(explore({ location: city.name, incorporatedFrom: isoDaysAgo(90), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 }));
-  const recent = read?.results.slice(0, 10) ?? [];
+  const read = await readOrRetry(explore({ location: city.name, newest: true, incorporatedFrom: isoDaysAgo(90), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 10 }));
+  const recent = read?.results ?? [];
 
   return (
     <PublicShell>

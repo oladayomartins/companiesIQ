@@ -180,14 +180,14 @@ async function getActiveSubscribers(): Promise<Subscriber[]> {
 
 // ---- Weekly digest ----
 /** New (last `days`) companies for a sector/region scope: the real total, and
- *  the newest `limit`. Companies House returns oldest first, so read a full
- *  page and sort, rather than showing week-old companies as the latest. */
+ *  the newest `limit`, even when a week holds more than one read can. */
 async function newCompaniesFor(sector: string, region: string, days = 7, limit = 10) {
   const { total, results } = await explore({
     sector: sector || undefined,
     // Every SIC code in the sector, not whichever of 100 sampled companies
     // happened to be in it.
     sectorBySic: true,
+    newest: true,
     region: region || undefined,
     incorporatedFrom: isoDaysAgo(days),
     incorporatedTo: isoDaysAgo(0),
@@ -195,8 +195,7 @@ async function newCompaniesFor(sector: string, region: string, days = 7, limit =
     size: 1000,
     regionTermSize: 1000,
   });
-  const rows = [...results]
-    .sort((a, b) => (b.incorporated ?? "").localeCompare(a.incorporated ?? ""))
+  const rows = results
     .slice(0, limit)
     .map((r) => ({
       number: r.number,

@@ -67,8 +67,8 @@ export default async function IndustryPage({ params }: { params: Promise<{ secto
     .sort((a, b) => Math.abs(a.businesses - stat.businesses) - Math.abs(b.businesses - stat.businesses))
     .slice(0, 5);
 
-  const read = await readOrRetry(explore({ sector: stat.sector, incorporatedFrom: isoDaysAgo(120), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 100 }));
-  const recent = read?.results.slice(0, 8) ?? [];
+  const read = await readOrRetry(explore({ sector: stat.sector, sectorBySic: true, newest: true, incorporatedFrom: isoDaysAgo(120), incorporatedTo: isoDaysAgo(0), status: ["active"], size: 8 }));
+  const recent = read?.results ?? [];
 
   return (
     <PublicShell>

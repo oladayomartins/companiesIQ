@@ -158,6 +158,8 @@ const NEWEST_READ = 1000;
 /** Newest companies a window should hold: many pages, and still one request. */
 const NEWEST_TARGET = 600;
 const NEWEST_ENOUGH = 200;
+/** Going day by day, stop once there is a page to show. */
+const NEWEST_PAGE = 40;
 const NEWEST_CACHE = 15 * 60;
 const DAY_MS = 86_400_000;
 const isoDay = (daysBefore: number, end: number) => new Date(end - daysBefore * DAY_MS).toISOString().slice(0, 10);
@@ -180,8 +182,10 @@ async function newestMatching(run: Run, params: ExploreParams): Promise<{ total:
   if (first.total <= NEWEST_READ) return { total: first.total, rows: [...first.results].sort(byNewest) };
 
   const end = max ? Date.parse(max) : Date.now();
-  // About 5.4m live companies and 3,000 new ones a day: a first guess only.
-  let days = Math.max(1, Math.round((NEWEST_TARGET * 1800) / first.total));
+  // A first guess only. With a start date, the matches are spread over that
+  // stretch; without one, about 5.4m live companies and 3,000 new ones a day.
+  const spread = min ? Math.max(1, (end - Date.parse(min)) / DAY_MS) : 1800;
+  let days = Math.max(1, Math.round((NEWEST_TARGET * spread) / first.total));
   let low = 0; // longest stretch known to fit
   let high = Infinity; // shortest known not to
   let best: EnrichedResult[] = [];
@@ -200,10 +204,13 @@ async function newestMatching(run: Run, params: ExploreParams): Promise<{ total:
     }
   }
   // A single day can hold more than one read (the whole UK), so go day by day.
-  for (let d = 0; !best.length && d < 7; d++) {
-    const day = isoDay(d, end);
-    if (min && day < min) break;
-    best = (await read(day, day)).results;
+  // Early in the morning today has only a handful, so keep going for a full page.
+  if (!best.length) {
+    for (let d = 0; best.length < NEWEST_PAGE && d < 7; d++) {
+      const day = isoDay(d, end);
+      if (min && day < min) break;
+      best = [...best, ...(await read(day, day)).results];
+    }
   }
   return { total: first.total, rows: [...(best.length ? best : first.results)].sort(byNewest) };
 }
@@ -317,7 +324,7 @@ export async function explore(params: ExploreParams): Promise<ExploreResult> {
 
   // No region/sector refine → one query, keep Companies House's true total.
   if (!filtering) {
-    if (params.newest) return newestPage(params, await newestMatching((p) => ch.advancedSearch({ ...params, ...p }), params));
+    if (params.newest) return newestPage(params, await newestMatching((p) => ch.advancedSearchAcross({ ...params, ...p }), params));
     const r = await ch.advancedSearch({ ...params, size: params.size ?? 40 });
     return { total: r.total, results: r.results, live: true, exact: true };
   }
@@ -346,6 +353,7 @@ export async function explore(params: ExploreParams): Promise<ExploreResult> {
     if (regions.length) results = results.filter((x) => x.region && regions.includes(x.region));
   }
   if (params.sector) results = results.filter((x) => x.classification?.sector === params.sector);
+  if (params.newest) results = [...results].sort(byNewest);
 
   const start = params.startIndex ?? 0;
   const size = params.size ?? 40;
