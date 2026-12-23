@@ -32,9 +32,9 @@ const within = (iso: string | null | undefined, days: number) => {
 };
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 export const gbp = (n: number | null | undefined) => (n == null ? "—" : `${n < 0 ? "-" : ""}£${Math.abs(n).toLocaleString("en-GB")}`);
-const joinAnd = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-const isClosed = (c: Company) => /dissolved|closed|removed/i.test(c.status);
-const isInsolvent = (c: Company) => /liquidation|administration|receiver|insolvency|voluntary-arrangement/i.test(c.status);
+export const joinAnd = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+export const isClosed = (c: Company) => /dissolved|closed|removed/i.test(c.status);
+export const isInsolvent = (c: Company) => /liquidation|administration|receiver|insolvency|voluntary-arrangement/i.test(c.status);
 const accountsWords = (type: string | null | undefined) => (accountsLabel(type ?? null, null, []) ?? "Accounts").toLowerCase();
 
 // ---- People -----------------------------------------------------------------
@@ -141,7 +141,7 @@ function latestAccountsType(filings: Filing[], fin: CompanyFinancials | null): s
 }
 
 /** A strike-off notice from the last year that nothing filed since has stopped. */
-function strikeOff(filings: Filing[]) {
+export function strikeOff(filings: Filing[]) {
   const events = toTimeline(filings, null);
   const notice = events.find((e) => e.label === "Strike-off notice");
   const stopped = events.find((e) => e.label === "Strike-off action stopped");
@@ -406,7 +406,7 @@ export interface SalesReport {
   health: { k: string; v: string }[];
   timeline: { date: string; label: string }[];
   needs: Need[];
-  opening: { message: string; questions: string[] } | null;
+  opening: Opening | null;
   openingNote: string;
   market: { intro: string; peers: SimilarCompany[] };
   risks: string[];
@@ -448,8 +448,7 @@ export function buildSalesReport(input: ReportInput): SalesReport {
   const events = toTimeline(filings, null);
   const chargesUnread = !!c.hasCharges && !charges.length;
   const outstanding = charges.filter((x) => /outstanding/i.test(x.status)).length;
-  const other = input.profileKey === "other" ? input.otherText?.trim().slice(0, 80) : "";
-  const service = SERVICE[input.profileKey] ?? (other || "[what you do]");
+  const other = otherSells(input.profileKey, input.otherText);
 
   // --- contact routes
   const site = contacts?.website ?? null;
@@ -482,7 +481,7 @@ export function buildSalesReport(input: ReportInput): SalesReport {
   const lenders = [...new Set(charges.filter((x) => /outstanding/i.test(x.status)).flatMap((x) => x.personsEntitled ?? []))].slice(0, 3).join("; ");
   if (lenders) health.push({ k: "Money owed to", v: lenders });
 
-  const opening = closed || score.warning || isInsolvent(c) || all.some((r) => r.id === "strike-off") ? null : buildOpening(c, all, people[0], lens, service);
+  const opening = suggestOpening({ company: c, reasons: all, people, profileKey: input.profileKey, otherText: input.otherText, warning: score.warning });
   const oldest = filings[filings.length - 1]?.date;
 
   // --- market
@@ -539,7 +538,7 @@ export function buildSalesReport(input: ReportInput): SalesReport {
     timeline: timeline(filings),
     needs: closed || score.warning ? [] : buildNeeds(input, all, lens),
     opening,
-    openingNote: closed ? "The company is closed, so there is no message to suggest." : "First confirm that it is still trading. We don't suggest a message for a company that looks inactive or in difficulty.",
+    openingNote: noOpening(c),
     market: { intro, peers: similar.slice(0, 8) },
     risks,
     sources,
@@ -632,19 +631,52 @@ const QUESTIONS: Record<LensKey, [string, string]> = {
   general: ["What is the main thing you want to change in the business this year?", "Who supplies this for you at the moment?"],
 };
 
-function buildOpening(c: Company, reasons: Reason[], person: Contactable | undefined, lens: LensKey, service: string): { message: string; questions: string[] } {
+export interface Opening {
+  message: string;
+  /** The same opener, to say on the phone. */
+  call: string;
+  questions: string[];
+  /** What the message relies on, and where each fact is recorded. */
+  facts: { text: string; source: string; date: string | null }[];
+}
+
+export const CALLING_RULES = "Before a sales call, check the number against the Telephone Preference Service and its corporate register. You are responsible for following marketing and data protection rules.";
+
+const otherSells = (profileKey: string, otherText?: string) => (profileKey === "other" ? otherText?.trim().slice(0, 80) : "") || "";
+
+export const noOpening = (c: Company) =>
+  isClosed(c) ? "The company is closed, so there is no message to suggest." : "First confirm that it is still trading. We don't suggest a message for a company that looks inactive or in difficulty.";
+
+/** A first message built from what changed, for the screen and the PDF alike.
+ *  Null for a company that has closed, stopped filing or is in difficulty. */
+export function suggestOpening({ company: c, reasons, people, profileKey, otherText, warning }: { company: Company; reasons: Reason[]; people: Contactable[]; profileKey: string; otherText?: string; warning: string | null }): Opening | null {
+  if (isClosed(c) || warning || isInsolvent(c) || reasons.some((r) => r.id === "strike-off")) return null;
+  const lens = lensForProfile(profileKey);
+  const service = SERVICE[profileKey] ?? (otherSells(profileKey, otherText) || "[what you do]");
+  const person: Contactable | undefined = people[0];
   // Never open with bad news. Public or not, it reads as a threat.
   const lead = reasons.find((r) => !r.caution && OPENERS[r.id]);
   const town = c.geo?.locality ?? c.address?.locality;
   const line = lead ? OPENERS[lead.id]!(c, lead) : `I came across ${c.name} while looking at companies${town ? ` in ${town}` : " in your trade"}.`;
   const [q1, q2] = QUESTIONS[lens];
-  const first = lead?.id === "woke" && lens === "accountancy" ? "Who looks after your books now that the business is active?" : q1;
+  const first =
+    lens !== "accountancy" ? q1
+    : lead?.id === "woke" ? "Who looks after your books now that the business is active?"
+    : lead?.id === "due" && isAccounts(lead) ? "Do you have someone preparing them?"
+    : q1;
+  const facts: Opening["facts"] = [];
+  if (lead) facts.push({ text: `${lead.title}. ${lead.detail}`, source: lead.source, date: lead.id === "due" ? null : lead.date }); // a deadline is already in the words
+  else if (town) facts.push({ text: `Registered office in ${town}.`, source: REGISTER, date: null });
+  if (person?.first) facts.push({ text: `${person.name}: ${person.role.toLowerCase()}.`, source: REGISTER, date: person.since });
   return {
     message: `Hello ${person?.first || "there"},\n\n${line} We help companies with ${service}.\n\nWould a ten-minute call be useful? If not, just say and I won't contact you again.\n\n[Your name], [your company]`,
+    call: `Hello, ${person?.first ? `is that ${person.first}?` : "could I speak to whoever runs the business?"} My name is [your name], from [your company].\n\n${line} We help companies with ${service}.\n\n${first}`,
     questions: [first, q2],
+    facts,
   };
 }
 
+const isAccounts = (r: Reason) => r.title.startsWith("Accounts");
 const monthOf = (r: Reason) => (r.date ? ` in ${new Date(r.date).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}` : "");
 const OPENERS: Partial<Record<ReasonId, (c: Company, r: Reason) => string>> = {
   woke: (c) => `I saw on Companies House that ${c.name} is now filing active accounts.`,
@@ -655,5 +687,5 @@ const OPENERS: Partial<Record<ReasonId, (c: Company, r: Reason) => string>> = {
   "new-director": (c, r) => `I saw on Companies House that ${c.name} added to its board${monthOf(r)}.`,
   "new-name": (c, r) => `I saw on Companies House that you became ${c.name}${monthOf(r)}.`,
   "new-office": (c, r) => `I saw on Companies House that ${c.name} moved its registered office${monthOf(r)}.`,
-  due: (c, r) => `I saw on Companies House that ${c.name} has a filing due by ${fmtDate(r.date ?? undefined)}.`,
+  due: (c, r) => `I saw on Companies House that ${c.name} has its ${isAccounts(r) ? `${c.accounts?.lastMadeUpTo ? "" : "first "}accounts` : "confirmation statement"} due by ${fmtDate(r.date ?? undefined)}.`,
 };

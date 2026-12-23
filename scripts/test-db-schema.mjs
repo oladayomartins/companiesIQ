@@ -44,7 +44,7 @@ test("every create table in supabase/*.sql is understood", () => {
 test("names a missing column or table, and the file that defines it", () => {
   assert.deepEqual(findGaps(expectedSchema(files), complete()), []);
   assert.deepEqual(findGaps(expectedSchema(files), without("alerts", "sic")), ['column "alerts.sic" is missing (defined in supabase/schema.sql)']);
-  assert.deepEqual(findGaps(expectedSchema(files), without("watchlist_checks")), ['table "watchlist_checks" is missing (defined in supabase/watchlist-monitoring.sql)']);
+  assert.deepEqual(findGaps(expectedSchema(files), without("daily_leads")), ['table "daily_leads" is missing (defined in supabase/lead-signals.sql)']);
 });
 
 test("a gap stops a production deploy, and only warns on previews and locally", async () => {

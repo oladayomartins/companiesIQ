@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const data = await getProspectList(listId);
   if (!data) return NextResponse.json({ error: "List not found." }, { status: 404 });
 
-  const csv = itemsToCsv(data.list.name, data.items);
+  const csv = itemsToCsv(data.items);
   const filename = `${data.list.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "prospects"}.csv`;
   return new NextResponse(csv, {
     headers: {

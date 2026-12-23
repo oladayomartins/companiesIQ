@@ -25,7 +25,8 @@ import { QuarterBars } from "@/components/public/QuarterBars";
 import { RecordsPanel } from "@/components/report/RecordsPanel";
 import { ReportDownload } from "@/components/report/ReportDownload";
 import { WhyNow } from "@/components/report/WhyNow";
-import { addressLine, buildReasons, decisionMakers, headline, personName, tradingCheck, type Sibling } from "@/lib/report-brief";
+import { OpeningCard } from "@/components/report/OpeningCard";
+import { addressLine, buildReasons, decisionMakers, headline, personName, tradingCheck, type Sibling, noOpening, suggestOpening } from "@/lib/report-brief";
 import { FilingStatusCard } from "@/components/report/FilingStatusCard";
 import { SummaryBar } from "@/components/report/SummaryBar";
 import { ReportTour } from "@/components/report/ReportTour";
@@ -222,6 +223,10 @@ export function CompanyProfile({
   const reasons = useMemo(() => buildReasons({ ...lensInput, sibling, noWebsiteOn }, financials, lensKey), [lensInput, sibling, noWebsiteOn, financials, lensKey]);
   const trading = useMemo(() => tradingCheck(lensInput, financials, null), [lensInput, financials]);
   const people = useMemo(() => decisionMakers(officers, pscs), [officers, pscs]);
+  const opening = useMemo(
+    () => suggestOpening({ company: c, reasons, people, profileKey, otherText, warning: score.warning }),
+    [c, reasons, people, profileKey, otherText, score.warning]
+  );
   const factNotes = useMemo(() => keyFactNotes(lensInput), [lensInput]);
 
   // Kept for the Pro intelligence report, which still reads the original model.
@@ -718,6 +723,8 @@ export function CompanyProfile({
       <section {...panelProps("intelligence")}>
         <div className="intel">
           {openToReader ? <WhyNow headline={headline(c, reasons, score.warning)} reasons={reasons} people={people} trading={trading} named={unlocked} plansHref={signedIn ? "/app/upgrade" : "/pricing"} /> : null}
+
+          {unlocked ? <OpeningCard opening={opening} none={noOpening(c)} companyNumber={c.number} /> : null}
 
           {/* The one thing that stays open to everyone, Googlebot included:
               the score. It is the hook, and on its own it is not the product —

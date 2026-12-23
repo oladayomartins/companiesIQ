@@ -15,7 +15,11 @@ export default async function WatchlistsPage() {
         shape="list"
         icon="bookmark"
         title="Watchlists"
-        features={["Track companies you care about", "Jump back into any report", "One place for every saved company"]}
+        features={[
+          "A daily email when a watched company files something new",
+          "Warning signs at your own clients: strike-off notices, insolvency and late accounts",
+          "One place for every company you watch",
+        ]}
       />
     );
   }

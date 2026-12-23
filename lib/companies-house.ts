@@ -447,8 +447,9 @@ const TYPE_LABELS: Record<string, string> = {
  */
 export const getCompany = cache(getCompanyLive);
 
-async function getCompanyLive(number: string, priority?: Priority): Promise<Company> {
-  const p = await chFetch<CHProfile>(`/company/${encodeURIComponent(number)}`, undefined, priority);
+/** `fresh`: low priority and never from the shared cache; for the daily client check. */
+async function getCompanyLive(number: string, priority?: Priority, fresh = false): Promise<Company> {
+  const p = await chFetch<CHProfile>(`/company/${encodeURIComponent(number)}`, undefined, priority ?? (fresh ? "low" : undefined), fresh ? 0 : undefined);
   const classifications = classifyMany(p.sic_codes || []);
   const geo = resolveGeo({ postcode: p.registered_office_address?.postal_code, locality: p.registered_office_address?.locality });
   return {

@@ -19,6 +19,7 @@
     "test:trust": "node --test scripts/test-trust.mjs",
     "test:report": "node --test scripts/test-report.mjs",
     "test:leads": "node --test scripts/test-lead-value.mjs",
+    "test:daily": "node --test scripts/test-daily-use.mjs",
     "test:promises": "node --test scripts/test-promises.mjs",
     "test:dashboard": "node --test scripts/test-dashboard.mjs scripts/test-register-snapshot.mjs",
     "test:sitemap": "node --test scripts/test-company-sitemap.mjs scripts/test-search-intent.mjs scripts/test-unread-figures.mjs",
