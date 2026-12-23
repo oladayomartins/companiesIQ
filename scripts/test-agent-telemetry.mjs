@@ -12,7 +12,7 @@ const src = readFileSync(new URL("../lib/agent-telemetry.ts", import.meta.url), 
 const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const file = join(mkdtempSync(join(tmpdir(), "agent-tel-")), "agent-telemetry.mjs");
 writeFileSync(file, js);
-const { classifyAgent, AgentCounter, classifyVisitor, mustWait, CRAWLER_RESERVE, COLD_RESERVE, AHREFS_GAP_MS, isAhrefs, Pace } = await import(file);
+const { classifyAgent, AgentCounter, classifyVisitor, mustWait, CRAWLER_RESERVE, COLD_RESERVE, SEARCH_RESERVE, AHREFS_GAP_MS, isAhrefs, Pace } = await import(file);
 
 test("known crawlers by name", () => {
   const cases = {
@@ -75,12 +75,22 @@ test("customers and people never wait, even with nothing left", () => {
   for (const v of people) assert.equal(mustWait(v.tier, 0), false);
 });
 
-test("search engines and pages opened by ChatGPT never wait", () => {
-  for (const ua of ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "Mozilla/5.0 (compatible; bingbot/2.0)", "ChatGPT-User/1.0"]) {
+test("search engines wait last, and leave the end of the allowance for people", () => {
+  for (const ua of ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "Mozilla/5.0 (compatible; bingbot/2.0)"]) {
     const v = visit({ "user-agent": ua });
     assert.equal(v.tier, "search", ua);
-    assert.equal(mustWait(v.tier, 0), false);
+    assert.equal(mustWait(v.tier, COLD_RESERVE), false);
+    assert.equal(mustWait(v.tier, SEARCH_RESERVE + 1), false);
+    assert.equal(mustWait(v.tier, SEARCH_RESERVE), true);
+    assert.equal(mustWait(v.tier, null), false);
   }
+  assert.ok(COLD_RESERVE > SEARCH_RESERVE);
+});
+
+test("a page someone asked ChatGPT to open never waits", () => {
+  const v = visit({ "user-agent": "ChatGPT-User/1.0" });
+  assert.deepEqual(v, { tier: "person", label: "ChatGPT-User" });
+  assert.equal(mustWait(v.tier, 0), false);
 });
 
 test("a script wearing a browser's user agent is treated as a crawler", () => {
