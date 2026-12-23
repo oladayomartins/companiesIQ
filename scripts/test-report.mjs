@@ -196,3 +196,42 @@ test("the download needs a paid plan, and never spends a lookup by itself", asyn
   await post({ contacts: false });
   assert.equal(lookups, 1);
 });
+
+// A deployment holds only the files its packager can see are needed. Everything
+// is on disk locally, so a missing one shows up nowhere but the live site.
+test("the PDF can be made from only the files that ship with it", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const os = await import("node:os");
+  const { execFileSync } = await import("node:child_process");
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { nodeFileTrace } = require("next/dist/compiled/@vercel/nft");
+  const { sync: glob } = require("next/dist/compiled/glob"); // what the build itself matches with
+  const root = fs.realpathSync(process.cwd());
+  const config = (await load("next.config.ts")).default;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ciq-pdf-"));
+  try {
+    const { fileList } = await nodeFileTrace([path.join(root, "node_modules/@react-pdf/renderer/lib/react-pdf.js")], { base: root });
+    const files = new Set([...fileList, "node_modules/@react-pdf/renderer/package.json"]);
+    for (const pattern of config.outputFileTracingIncludes["/api/report/[number]"]) {
+      const found = glob(pattern, { cwd: root });
+      assert.ok(found.length, `${pattern} matches nothing`);
+      for (const f of found) files.add(f);
+    }
+    for (const f of files) {
+      if (!fs.statSync(path.join(root, f)).isFile()) continue;
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      fs.copyFileSync(path.join(root, f), path.join(dir, f));
+    }
+    fs.writeFileSync(
+      path.join(dir, "make.mjs"),
+      `import React from "react"; import { Document, Page, Text, renderToBuffer } from "@react-pdf/renderer";
+       const pdf = await renderToBuffer(React.createElement(Document, null, React.createElement(Page, null, React.createElement(Text, null, "Hello"))));
+       console.log(pdf.subarray(0, 5).toString());`
+    );
+    assert.equal(execFileSync(process.execPath, ["make.mjs"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim(), "%PDF-");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
