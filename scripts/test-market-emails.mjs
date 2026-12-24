@@ -62,7 +62,7 @@ test("market emails: asks for that market's last week, and sends each company on
   assert.ok(asked[0].getAll("sic_codes").includes("41202"));
   assert.equal(asked[0].get("incorporated_from"), day(7));
   assert.equal(mail[0].to, "ana@example.com");
-  assert.equal(mail[0].subject, "2 new companies: Market 1");
+  assert.equal(mail[0].subject, "Market 1: 2 new companies");
   assert.match(mail[0].html, new RegExp(`stop\\?token=${uuid(901)}`));
   assert.ok(db.market_emails[0].checked_at);
 
@@ -70,7 +70,7 @@ test("market emails: asks for that market's last week, and sends each company on
   assert.equal(mail.length, 1, "nothing new, so no email");
   register = () => [company(1), company(3)];
   await run(db);
-  assert.equal(mail[1].subject, "1 new company: Market 1");
+  assert.equal(mail[1].subject, "Market 1: 1 new company");
   assert.deepEqual(db.market_emails[0].seen, ["10000001", "10000003"], "numbers past the window are dropped");
 });
 
@@ -127,9 +127,11 @@ test("market emails: names and labels can't inject HTML; long lists are cut and 
   const m = market(1, "ana");
   m.search.label = '<img src=x onerror="1">';
   await run(tables([m]));
-  assert.doesNotMatch(mail[0].html, /<img|<b>/i);
-  assert.match(mail[0].html, /40 new companies, newest 25 shown/);
-  assert.match(mail[0].html, /See all 40/);
+  assert.doesNotMatch(mail[0].html, /<img src=x|<b>/i);
+  assert.match(mail[0].html, /40 new companies/);
+  assert.match(mail[0].html, /3 to start with/);
+  assert.equal(mail[0].html.split("/company/").length - 1, 3, "a start, not the whole list");
+  assert.match(mail[0].html, /\/app\/companies\?sector=Construction&amp;place=Leeds&amp;inc=30d&amp;utm_source=alerts/, "the button opens the same list in the app");
 });
 
 test("market emails: the job refuses callers without the cron secret", async () => {

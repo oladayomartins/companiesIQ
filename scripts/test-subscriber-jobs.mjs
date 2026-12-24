@@ -84,7 +84,9 @@ test("alerts: a busy rule is read past the first page", async () => {
   const db = { alerts: [alert()], subscriptions: [TEAM] };
   await runAlerts(fakeDb(db));
   assert.equal(db.alert_hits.length, 1500);
-  assert.match(mail[0].html, /1500 new, showing 100/);
+  assert.match(mail[0].html, /1,500 new companies/);
+  assert.equal(mail[0].html.split("/company/").length - 1, 3, "names a few, not all 1,500");
+  assert.match(mail[0].html, /href="[^"]*\/app\/companies\?sector=Technology&amp;region=London&amp;inc=30d&amp;utm_source=alerts/);
 });
 
 test("alerts: a rejected email is not recorded, shows as a failed run, and is retried", async () => {

@@ -13,15 +13,12 @@ import { explore } from "@/lib/data";
 import { isoDaysAgo } from "@/lib/companies-house";
 import { deriveIdentity } from "@/lib/identity";
 import { alertScopeLabel } from "@/lib/alert-options";
+import { emailPage, esc, listEmailHtml, type ListedCompany } from "@/lib/list-email";
+import { marketSearchHref } from "@/lib/market-link";
 import { SITE_URL } from "@/lib/site";
 import { sendProductEmail } from "@/lib/send-email";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const FROM_LABEL = "Market data from Companies House, ONS & Nomis · CompaniesIQ";
-
-function esc(s: string): string {
-  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-}
 
 export interface Subscriber {
   id: string;
@@ -41,58 +38,43 @@ const unsubscribeUrl = (token: string) => `${SITE_URL}/api/free-alerts/unsubscri
 const unsubscribeHeaders = (token?: string) =>
   token ? { "List-Unsubscribe": `<${unsubscribeUrl(token)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined;
 
-// ---- Email templates (on-brand, inline styles) ----
-function shell(inner: string, unsubToken?: string): string {
-  const unsub = unsubToken
-    ? `<p style="margin:22px 0 0;font-family:Arial,sans-serif;font-size:12px;color:#52617B">
-         You’re getting this because you asked for new-company alerts.
-         <a href="${unsubscribeUrl(unsubToken)}" style="color:#52617B">Unsubscribe</a>.
-       </p>`
-    : "";
-  return `<div style="margin:0;padding:0;background:#F6F8FB">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F8FB;padding:32px 0">
-      <tr><td align="center">
-        <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:520px;max-width:92%">
-          <tr><td style="padding:0 4px 20px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:21px;font-weight:700;color:#0B1730">
-            <span style="display:inline-block;width:26px;height:26px;background:#D9531F;border-radius:7px;vertical-align:middle;margin-right:8px"></span>
-            CompaniesIQ
-          </td></tr>
-          <tr><td style="background:#fff;border:1px solid #E2E8F1;border-radius:16px;padding:32px">
-            ${inner}
-            ${unsub}
-          </td></tr>
-          <tr><td style="padding:16px 8px 0;font-family:Arial,sans-serif;font-size:12px;color:#52617B">${FROM_LABEL}</td></tr>
-        </table>
-      </td></tr>
-    </table>
-  </div>`;
-}
+// ---- Email templates (design shared with the daily emails) ----
+const shell = (inner: string, preview: string, unsubToken?: string) =>
+  emailPage({
+    preview,
+    inner: `<div style="font-size:15px;line-height:1.6;color:#33435F">${inner}</div>`,
+    footer: `Sourced from Companies House.${unsubToken ? ` You’re getting this because you asked for new-company alerts. <a href="${unsubscribeUrl(unsubToken)}" style="color:#52617B">Unsubscribe</a>` : ""}`,
+  });
 
-function welcomeHtml(greeting: string, scope: string, token?: string): string {
+function welcomeHtml(greeting: string, scope: string, href: string, token?: string): string {
   return shell(
-    `<h1 style="margin:0 0 12px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:23px;color:#0B1730">You’re subscribed ✓</h1>
-     <p style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#33435F">${esc(greeting)}, you’ll now get a free weekly email of <strong>${esc(scope)}</strong> — straight from the Companies House register, the day they form.</p>
-     <p style="margin:0;font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#33435F">Your first digest lands within a week. Want more — filters, watchlists, exports and daily alerts? <a href="${SITE_URL}/pricing" style="color:#2457D6">See the plans</a>.</p>`,
+    `<div style="font-size:22px;font-weight:700;letter-spacing:-0.02em;color:#0B1730;margin-bottom:8px">You’re subscribed</div>
+     ${esc(greeting)}, once a week we’ll email you a short summary of <strong>${esc(scope)}</strong>, straight from the Companies House register.
+     <div style="margin-top:20px"><a href="${esc(SITE_URL + href)}" style="display:block;background:#C2410C;color:#ffffff;text-align:center;padding:13px 18px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px">See the newest ones now</a></div>`,
+    "Your first email arrives within a week.",
     token,
   );
 }
 
-function digestHtml(greeting: string, scope: string, rows: { number: string; name: string; sub: string }[], total: number, token: string): string {
-  const items = rows
-    .map(
-      (r) => `<tr><td style="padding:12px 0;border-bottom:1px solid #E2E8F1">
-        <a href="${SITE_URL}/company/${r.number}" style="font-family:Arial,sans-serif;font-size:15px;font-weight:700;color:#0B1730;text-decoration:none">${esc(r.name)}</a>
-        <div style="font-family:Arial,sans-serif;font-size:12.5px;color:#52617B;margin-top:2px">${esc(r.sub)}</div>
-      </td></tr>`,
-    )
-    .join("");
-  return shell(
-    `<h1 style="margin:0 0 6px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:23px;color:#0B1730">${total.toLocaleString("en-GB")} new ${total === 1 ? "company" : "companies"} this week</h1>
-     <p style="margin:0 0 18px;font-family:Arial,sans-serif;font-size:14px;color:#33435F">${esc(greeting)} — here are ${total > rows.length ? `${rows.length} of the` : "the"} <strong>${esc(scope)}</strong> added to the register.</p>
-     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>
-     <p style="margin:22px 0 0"><a href="${SITE_URL}/search" style="background:#C2410C;color:#fff;padding:11px 18px;border-radius:9px;text-decoration:none;font-family:Arial,sans-serif;font-size:14px;font-weight:600">Search all new companies →</a></p>`,
-    token,
-  );
+/** Opens without an account, unlike the workspace. */
+const scopeHref = (sector: string, region: string) =>
+  sector || region ? marketSearchHref({ sector: sector || undefined, region: region || undefined, incorporated: "30d" }) : "/new-companies";
+
+function digestHtml(greeting: string, scope: string, found: { total: number; companies: ListedCompany[] }, s: Subscriber): string {
+  return listEmailHtml({
+    lists: [
+      {
+        label: `${scope[0].toUpperCase()}${scope.slice(1)}, this week`,
+        ...found,
+        href: scopeHref(s.sector, s.region),
+        stop: { url: unsubscribeUrl(s.token), label: "Unsubscribe" },
+      },
+    ],
+    campaign: "weekly_alert",
+    greeting,
+    note: `Want these every morning? <a href="${SITE_URL}/pricing" style="color:#2457D6">See the plans</a>`,
+    footer: "You’re getting this because you asked for new-company alerts. Sourced from Companies House.",
+  });
 }
 
 // ---- Subscribe ----
@@ -155,7 +137,7 @@ export async function subscribeFreeAlert(input: SubscribeInput): Promise<{ ok: b
 
   // Welcome email (also serves as the opt-in confirmation). Best-effort.
   if (welcome) {
-    await sendProductEmail("free-alert welcome", email, "You’re subscribed to CompaniesIQ new-company alerts", welcomeHtml(id.greeting, scope, token), {
+    await sendProductEmail("free-alert welcome", email, "You’re subscribed to CompaniesIQ new-company alerts", welcomeHtml(id.greeting, scope, scopeHref(sector, region), token), {
       headers: unsubscribeHeaders(token),
     });
   }
@@ -180,8 +162,8 @@ async function getActiveSubscribers(): Promise<Subscriber[]> {
 
 // ---- Weekly digest ----
 /** New (last `days`) companies for a sector/region scope: the real total, and
- *  the newest `limit`, even when a week holds more than one read can. */
-async function newCompaniesFor(sector: string, region: string, days = 7, limit = 10) {
+ *  the newest 1,000 when a week holds more. */
+async function newCompaniesFor(sector: string, region: string, days = 7) {
   const { total, results } = await explore({
     sector: sector || undefined,
     // Every SIC code in the sector, not whichever of 100 sampled companies
@@ -195,16 +177,7 @@ async function newCompaniesFor(sector: string, region: string, days = 7, limit =
     size: 1000,
     regionTermSize: 1000,
   });
-  const rows = results
-    .slice(0, limit)
-    .map((r) => ({
-      number: r.number,
-      name: r.name,
-      sub: [r.classification?.sector, r.locality || r.region, r.incorporated ? `formed ${r.incorporated}` : null]
-        .filter(Boolean)
-        .join(" · "),
-    }));
-  return { total: Math.max(total, rows.length), rows };
+  return { total: Math.max(total, results.length), companies: results };
 }
 
 export interface DigestRun {
@@ -248,12 +221,12 @@ export async function runFreeAlertDigest(): Promise<DigestRun> {
       console.error(`[free-alert] search failed for "${scope}"`, e instanceof Error ? e.message : e);
       continue;
     }
-    if (!found.rows.length) continue; // nothing new → don't send an empty email
+    if (!found.companies.length) continue; // nothing new → don't send an empty email
     for (const s of group) {
       const greeting = deriveIdentity(s.email, { firstName: s.first_name, company: s.company }).greeting;
       // Without a sector the scope already reads "new companies in …".
       const subject = `${found.total.toLocaleString("en-GB")} ${sector ? "new " : ""}${scope} this week`;
-      const r = await sendProductEmail("free-alert digest", s.email, subject, digestHtml(greeting, scope, found.rows, found.total, s.token), {
+      const r = await sendProductEmail("free-alert digest", s.email, subject, digestHtml(greeting, scope, found, s), {
         headers: unsubscribeHeaders(s.token),
       });
       if (!r.ok) {

@@ -14,7 +14,7 @@
     "check:db": "node --env-file=.env.local scripts/check-db-schema.mjs --strict",
     "test:db": "node --test scripts/test-db-schema.mjs",
     "test:quota": "node --test scripts/test-ch-quota.mjs scripts/test-ch-telemetry.mjs scripts/test-ch-cache-policy.mjs scripts/test-agent-telemetry.mjs",
-    "test:subscribers": "node --test scripts/test-subscriber-jobs.mjs scripts/test-market-emails.mjs scripts/test-team-seats.mjs scripts/test-follow-up-emails.mjs scripts/test-safe-next.mjs",
+    "test:subscribers": "node --test scripts/test-subscriber-jobs.mjs scripts/test-market-emails.mjs scripts/test-list-email.mjs scripts/test-team-seats.mjs scripts/test-follow-up-emails.mjs scripts/test-safe-next.mjs",
     "test:lists": "node --test scripts/test-full-lists.mjs scripts/test-list-checks.mjs scripts/test-search-words.mjs",
     "test:trust": "node --test scripts/test-trust.mjs",
     "test:report": "node --test scripts/test-report.mjs",
