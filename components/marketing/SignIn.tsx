@@ -1,12 +1,11 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { safeNext } from "@/lib/safe-next";
-import { Button, Input, Badge } from "@/components/ds";
+import { Button, Checkbox, Input, Badge } from "@/components/ds";
 import { getSupabaseBrowser, isSupabaseConfigured } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
-import { sendSignupAttribution } from "@/lib/growth/visit";
+import { sendEmailChoice, sendSignupAttribution } from "@/lib/growth/visit";
 import { track } from "@/lib/track";
 
 // Passwordless sign-in via a one-time email CODE (not a magic link). A code
@@ -32,6 +31,7 @@ export function SignInForm() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [refuseEmails, setRefuseEmails] = useState(false);
 
   // If the user arrived here from an old/expired magic link (Supabase reports it
   // in the URL hash; our callback via ?auth_error), explain it and steer them to
@@ -105,7 +105,9 @@ export function SignInForm() {
     track(isNew ? "sign_up" : "login", { method: "otp" });
     // Record where this new account's visit started (landing page, referrer,
     // UTM) — the landing page → signup → revenue link on the Revenue screen.
-    if (isNew) await sendSignupAttribution();
+    // The same form signs people in, so a refusal counts from anyone; not
+    // refusing only means something on a new account.
+    await Promise.all([isNew ? sendSignupAttribution() : null, isNew || refuseEmails ? sendEmailChoice(refuseEmails) : null]);
     // verifyOtp has written the session cookies. Do a full navigation (not a
     // client push) so middleware + server components pick up the new session.
     toast("Signed in — taking you in…", { tone: "info" });
@@ -127,39 +129,31 @@ export function SignInForm() {
           </div>
         ) : step === "code" ? (
           <form onSubmit={verifyCode} className="auth-form">
-            <div className="auth-note" role="status" style={{ marginBottom: 16 }}>
-              <Badge tone="pos" dot>
-                Check your inbox
-              </Badge>
-              <p>
-                We&apos;ve emailed a sign-in code to <strong>{email}</strong>. Enter it below to sign in. The code
-                expires shortly.
-              </p>
-            </div>
+            <p className="auth-sent" role="status">
+              We sent a code to <strong>{email}</strong>.
+            </p>
             <Input
-              label="Sign-in code"
+              aria-label="Sign-in code"
               inputMode="numeric"
               autoComplete="one-time-code"
               pattern="[0-9]*"
               maxLength={8}
-              placeholder="Enter the code"
+              placeholder="Code from your email"
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
               autoFocus
               required
-              iconLeft="shield"
               error={error ?? undefined}
             />
             <Button variant="primary" block type="submit" disabled={busy} iconRight="arrowRight">
-              {busy ? "Verifying…" : "Verify & sign in"}
+              {busy ? "Verifying…" : "Sign in"}
             </Button>
-            <div className="auth-hint" style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <div className="auth-hint">
               <button
                 type="button"
                 className="auth-linkbtn"
                 onClick={() => sendCode()}
                 disabled={busy || cooldown > 0}
-                style={{ background: "none", border: 0, padding: 0, cursor: cooldown > 0 ? "default" : "pointer", color: "inherit", textDecoration: "underline" }}
               >
                 {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
               </button>
@@ -171,7 +165,6 @@ export function SignInForm() {
                   setCode("");
                   setError(null);
                 }}
-                style={{ background: "none", border: 0, padding: 0, cursor: "pointer", color: "inherit", textDecoration: "underline" }}
               >
                 Use a different email
               </button>
@@ -186,25 +179,26 @@ export function SignInForm() {
               </div>
             ) : null}
             <Input
-              label="Email address"
+              aria-label="Email address"
               type="email"
               placeholder="you@company.co.uk"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
               required
-              iconLeft="users"
               error={error ?? undefined}
             />
             <Button variant="primary" block type="submit" disabled={busy} iconRight="arrowRight">
-              {busy ? "Sending…" : "Email me a sign-in code"}
+              {busy ? "Sending…" : "Email me a code"}
             </Button>
-            <p className="auth-hint">Passwordless · the same code signs you in and signs you up.</p>
+            <Checkbox
+              className="auth-choice"
+              label="Don’t email me CompaniesIQ tips and offers"
+              checked={refuseEmails}
+              onChange={(e) => setRefuseEmails(e.target.checked)}
+            />
           </form>
         )}
-
-      <p className="auth-foot">
-        Free to search · no card required · <Link href="/pricing">see plans</Link>
-      </p>
     </>
   );
 }

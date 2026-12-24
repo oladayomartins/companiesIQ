@@ -48,21 +48,23 @@ function readVisit(): Visit | null {
   }
 }
 
-/** Send this visit's attribution for a just-created account. Best-effort, quick. */
-export async function sendSignupAttribution(): Promise<void> {
-  const visit = readVisit();
-  if (!visit) return;
+/** POST to our own API just before leaving the page. Best-effort, quick. */
+async function post(path: string, body: unknown): Promise<void> {
   try {
     await Promise.race([
-      fetch("/api/growth/attribution", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(visit),
-        keepalive: true,
-      }),
+      fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true }),
       new Promise((r) => setTimeout(r, 1500)), // never hold up the redirect
     ]);
   } catch {
     /* ignore */
   }
 }
+
+/** Send this visit's attribution for a just-created account. */
+export async function sendSignupAttribution(): Promise<void> {
+  const visit = readVisit();
+  if (visit) await post("/api/growth/attribution", visit);
+}
+
+/** Record the tips-and-offers choice. If it's lost for a new account, that account is never emailed. */
+export const sendEmailChoice = (refuse: boolean): Promise<void> => post("/api/growth/email-choice", { refuse });

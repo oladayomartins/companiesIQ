@@ -82,6 +82,8 @@ export interface UserSnapshot {
   paid: boolean; // active/trialing paid subscription
   comped: boolean; // admin, partner or on a paid team — never marketed to
   optOut: boolean;
+  /** Offered the choice to refuse these emails when they signed up. UK rules (PECR) require it. */
+  offeredChoice: boolean;
   events: UserEvent[]; // newest first
   activity: number; // product actions (exports, watch adds, saved searches, lookups) in 30d
   lastActivityAt: number | null;
@@ -199,7 +201,7 @@ const sentTemplate = (s: UserSnapshot, t: Template, ref?: string) =>
   s.emails.find((e) => e.template === t && (ref === undefined || e.ref === ref));
 
 function decide(s: UserSnapshot, now: number): Decision | null {
-  if (s.paid || s.comped || s.optOut || !s.email) return null;
+  if (s.paid || s.comped || s.optOut || !s.offeredChoice || !s.email) return null;
   if (s.emails[0] && now - s.emails[0].at < MIN_GAP_MS) return null;
 
   const open = openCheckout(s);

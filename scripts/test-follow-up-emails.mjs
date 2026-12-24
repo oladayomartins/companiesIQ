@@ -15,7 +15,7 @@ const { renderEmail } = await load("lib/growth/emails.ts");
 const { PLANS } = await load("lib/subscription.ts");
 
 const ev = (event, ref = null, ago = HOUR, extra = {}) => ({ event, ref, plan: null, billing: null, at: NOW - ago, ...extra });
-const person = (over = {}) => ({ userId: "u", email: "u@example.com", name: "Sam Lee", signedUpAt: NOW - 10 * DAY, paid: false, comped: false, optOut: false, events: [], activity: 0, lastActivityAt: null, emails: [], ...over });
+const person = (over = {}) => ({ userId: "u", email: "u@example.com", name: "Sam Lee", signedUpAt: NOW - 10 * DAY, paid: false, comped: false, optOut: false, offeredChoice: true, events: [], activity: 0, lastActivityAt: null, emails: [], ...over });
 const next = (over) => assess(person(over), NOW).next;
 const render = (decision) => renderEmail({ decision: { ref: "", plan: "analyst", billing: "monthly", reason: "", ...decision }, name: "Sam Lee", token: TOKEN });
 const words = (html) => html.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
@@ -107,7 +107,7 @@ const engine = async (tables, { fail, accept = true } = {}) => {
 const iso = (ago) => new Date(NOW - ago).toISOString();
 const world = (mode, emails = []) => ({
   growth_settings: [{ id: 1, mode }],
-  profiles: ["a", "b"].map((id) => ({ id, email: `${id}@example.com`, full_name: null, created_at: iso(10 * DAY), marketing_opt_out: false, growth_token: TOKEN })),
+  profiles: ["a", "b"].map((id) => ({ id, email: `${id}@example.com`, full_name: null, created_at: iso(10 * DAY), marketing_opt_out: false, email_choice_at: iso(10 * DAY), growth_token: TOKEN })),
   growth_events: ["a", "b"].flatMap((id) => [1, 2].map((h) => ({ user_id: id, event: "paywall_view", ref: "Company search", plan: null, billing: null, meta: null, created_at: iso(h * HOUR) }))),
   growth_emails: emails,
 });
@@ -135,6 +135,44 @@ test("an email repeated after a month is dated again, so it isn't sent daily fro
   const { run } = await engine(world("live", old));
   assert.equal((await run()).sent, 2);
   assert.equal((await run()).sent, 0);
+});
+
+test("only people offered the choice at sign-up, who didn't refuse, are emailed", async () => {
+  const hits = { events: [ev("paywall_view", "Company search"), ev("paywall_view", "Company search", 2 * HOUR)] };
+  assert.ok(next(hits));
+  assert.equal(next({ ...hits, offeredChoice: false }), null);
+  assert.equal(next({ ...hits, optOut: true }), null);
+  assert.equal(next({ offeredChoice: false, events: [ev("checkout_started", "cs_1", 2 * HOUR)] }), null);
+  const t = world("live");
+  t.profiles[0].email_choice_at = null;
+  t.profiles[1].marketing_opt_out = true;
+  const { run, sent } = await engine(t);
+  assert.equal((await run()).sent, 0);
+  assert.equal(toCustomers(sent).length, 0);
+});
+
+test("the sign-up choice: a refusal always counts, silence only for a new account, and nothing turns emails back on", async () => {
+  const choose = async (body, { ago = HOUR / 2, out = false, user = true, opts } = {}) => {
+    const t = { profiles: [{ id: "a", marketing_opt_out: out }, { id: "b", marketing_opt_out: false }] };
+    const { POST } = await load("app/api/growth/email-choice/route.ts", {
+      "lib/supabase/server": { getSupabaseAdmin: () => fakeDb(t, opts), getCurrentUser: async () => (user ? { id: "a", created_at: new Date(Date.now() - ago).toISOString() } : null) },
+    });
+    const res = await POST(new NextRequest("https://x.test/api/growth/email-choice", { method: "POST", body: JSON.stringify(body) }));
+    const [a, b] = t.profiles;
+    assert.deepEqual(b, { id: "b", marketing_opt_out: false }, "nobody else changes");
+    return [res.status, a.marketing_opt_out, !!a.email_choice_at];
+  };
+  assert.deepEqual(await choose({ refuse: false }), [204, false, true]);
+  assert.deepEqual(await choose({ refuse: true }), [204, true, true]);
+  assert.deepEqual(await choose({ refuse: false }, { ago: 5 * DAY }), [204, false, false]);
+  assert.deepEqual(await choose({ refuse: true }, { ago: 5 * DAY }), [204, true, false]);
+  assert.deepEqual(await choose({ refuse: false }, { out: true }), [204, true, true]);
+  assert.deepEqual(await choose({}), [400, false, false]);
+  assert.deepEqual(await choose({ refuse: true }, { user: false }), [401, false, false]);
+  const quiet = console.error;
+  console.error = () => {};
+  assert.deepEqual(await choose({ refuse: true }, { opts: { fail: new Set(["profiles.update"]) } }), [500, false, false]);
+  console.error = quiet;
 });
 
 test("the run stops if a sent email can't be recorded", async () => {

@@ -80,7 +80,7 @@ export default function PrivacyPage() {
         <h2>Data we collect about you</h2>
         <ul>
           <li>
-            <strong>Account</strong> — your email address, when you sign in via magic link (processed by our auth
+            <strong>Account</strong> — your email address, when you sign in with an emailed code (processed by our auth
             provider, Supabase).
           </li>
           <li>
@@ -100,7 +100,12 @@ export default function PrivacyPage() {
             run, plan pages you view and checkout steps, plus how the visit in which you signed up began (the first
             page, the referring website and any campaign tags). It is kept in your browser&rsquo;s session storage
             until you sign up and never stored for visitors who don&rsquo;t create an account. We use it to improve
-            the product and to send relevant service emails, which you can unsubscribe from at any time.
+            the product and, unless you refuse, to choose which tips and offers to email you.
+          </li>
+          <li>
+            <strong>Tips and offers by email</strong> — we may email you about CompaniesIQ features and plans. You can
+            refuse when you sign up, and every one of these emails has an unsubscribe link. We don&rsquo;t send them to
+            accounts that weren&rsquo;t offered that choice. Sign-in codes, receipts and alerts you set up are separate.
           </li>
         </ul>
 
@@ -108,7 +113,8 @@ export default function PrivacyPage() {
         <p>
           We process account and billing data to perform our contract with you; enquiry data on the basis of your
           consent / our legitimate interest in responding; and analytics on the basis of legitimate interest in
-          improving the service.
+          improving the service. We send tips and offers on the basis of our legitimate interest in telling people who
+          signed up about our own product, and stop as soon as you object.
         </p>
 
         <h2>Sharing &amp; processors</h2>
