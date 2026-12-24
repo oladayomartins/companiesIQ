@@ -66,6 +66,10 @@ jobs:
       - name: Unit tests (company financials)
         run: npm run test:financials
 
+      # No network: a contract win is never credited to the wrong company.
+      - name: Unit tests (public contract wins)
+        run: npm run test:contracts
+
       # No network: search engines are given the full intended list of pages.
       - name: Unit tests (company sitemap)
         run: npm run test:sitemap

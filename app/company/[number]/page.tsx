@@ -34,6 +34,7 @@ import { RelatedGuides } from "@/components/RelatedGuides";
 import { guidesForCompany } from "@/lib/guides";
 import { linksForCompany } from "@/lib/company-links";
 import { getCompanyFinancials } from "@/lib/enrichment/financials";
+import { winsForCompany } from "@/lib/contracts/read";
 import { getSectorFormationTrend } from "@/lib/sector-trend";
 import { PublicReportChrome } from "@/components/report/PublicChrome";
 import { PublicShell } from "@/components/public/PublicShell";
@@ -205,7 +206,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
   const metered = !signedIn && h.get("x-ciq-meter") === "allow";
   const meterLeft = Number(h.get("x-ciq-meter-left") ?? 0) || 0;
 
-  const [economicLive, similar, enrichment, network, financials, trend, sibling, onFile] = await Promise.all([
+  const [economicLive, similar, enrichment, network, financials, trend, sibling, onFile, contractWins] = await Promise.all([
     getRegionLive(c.geo?.region),
     // 24 peers (not 6) so the Competitors tab has a table AND a score
     // chart worth drawing — it is one shared request per SIC code either way.
@@ -235,6 +236,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
       : Promise.resolve(null),
     unlocked ? siblingFor(c, bundle.officers) : null,
     unlocked ? contactsOnFile([c.number]).catch(() => null) : null,
+    // Public contract wins, from our own table (open data, shown to everyone).
+    winsForCompany(c.number).catch(() => []),
   ]);
   const report = buildIntelligenceReport(c, economicLive);
   const watched = unlocked ? await isWatched(c.number).catch(() => false) : false;
@@ -358,6 +361,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ number
           metered={metered}
           meterLeft={meterLeft}
           financials={financials}
+          contractWins={contractWins}
           contactEntitled={!!contacts && contacts.limit !== 0}
           contactRemaining={contacts?.remaining ?? null}
           contactCounted={!!contacts?.counted}
