@@ -92,7 +92,7 @@ export function SettingsScreen({ email, fullName, billing, team = null, comped =
             <label className="set-field__label">Email</label>
             <div className="set-field__static">
               <span className="mono">{email}</span>
-              <span className="set-field__hint">Sign-in email · magic-link only</span>
+              <span className="set-field__hint">Sign-in email · we email you a code</span>
             </div>
           </div>
           <Input label="Display name" value={name} onChange={(e) => { setName(e.target.value); setNameSaved(false); }} placeholder="Your name" />
@@ -200,7 +200,7 @@ export function SettingsScreen({ email, fullName, billing, team = null, comped =
       <section className="set-section">
         <div className="set-section__head">
           <h2 className="set-section__title">Account</h2>
-          <p className="set-section__sub">Signed in via magic link — there&apos;s no password to manage.</p>
+          <p className="set-section__sub">You sign in with a code we email you, so there&apos;s no password to manage.</p>
         </div>
         <div className="set-section__body">
           <Button variant="ghost" onClick={signOut} disabled={!!busy}>
