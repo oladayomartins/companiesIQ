@@ -22,6 +22,7 @@ import { getCompany, getFilingHistory, waitForLow, CompaniesHouseError } from "@
 import { toTimeline, type ChangeEvent } from "@/lib/changes";
 import { filingKey, newFilings, type WatchCheck } from "@/lib/watch-changes";
 import { clientWarnings, missingProfile, needsProfile, newWarnings, toClientProfile, warningSentence, type ClientProfile, type ClientWarning } from "@/lib/client-risk";
+import { emailPage } from "@/lib/list-email";
 import { sendProductEmail } from "@/lib/send-email";
 import { fmtDate } from "@/lib/format";
 import { SITE_URL } from "@/lib/site";
@@ -105,15 +106,14 @@ export function watchDigestHtml(companies: CompanyChanges[]): string {
   const intro = warned
     ? `${warned === 1 ? "One of your clients shows" : `${warned} of your clients show`} a warning sign at Companies House.${n > warned ? ` ${n - warned} other compan${n - warned === 1 ? "y has" : "ies have"} new filings.` : ""}`
     : `New filings at Companies House for ${n} compan${n === 1 ? "y" : "ies"} you watch.`;
-  return `<div style="background:#F6F8FB;padding:32px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0B1730">
-    <div style="max-width:560px;margin:0 auto">
-      <div style="font-size:20px;font-weight:800;margin-bottom:4px">CompaniesIQ</div>
-      <div style="font-size:22px;font-weight:800;margin:12px 0 4px">${warned ? "Client warnings" : "Changes on your watchlist"}</div>
-      <div style="font-size:14px;color:#33435F;margin-bottom:24px">${intro}</div>
+  return emailPage({
+    preview: intro,
+    inner: `<div style="font-size:24px;font-weight:700;letter-spacing:-0.02em;line-height:1.25">${warned ? "Client warnings" : "Changes on your watchlist"}</div>
+      <div style="font-size:14px;line-height:1.55;color:#33435F;margin:4px 0 24px">${intro}</div>
       ${blocks}
-      <div style="color:#52617B;font-size:12px;margin-top:24px;border-top:1px solid #E2E8F1;padding-top:14px">You get this because you watch these companies. To stop, remove them from <a href="${SITE_URL}/app/watchlists" style="color:#52617B">your watchlist</a>. Sourced from Companies House.</div>
-    </div>
-  </div>`;
+      <a href="${SITE_URL}/app/watchlists?utm_source=alerts&amp;utm_medium=email&amp;utm_campaign=watchlist" style="display:block;background:#C2410C;color:#ffffff;text-align:center;padding:13px 18px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px">Open your watchlist</a>`,
+    footer: `You get this because you watch these companies. To stop, remove them from <a href="${SITE_URL}/app/watchlists" style="color:#52617B">your watchlist</a>. Sourced from Companies House.`,
+  });
 }
 
 export async function runWatchMonitor(now: () => number = Date.now): Promise<WatchRun> {

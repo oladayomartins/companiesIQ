@@ -20,6 +20,7 @@ import { downloadCSV } from "@/lib/csv";
 import { LOOK_BATCH } from "@/lib/list-check";
 import { exportMessage, fetchFullList, fetchListDetails, listCsv } from "@/lib/list-export";
 import { readTextSearch } from "@/lib/search-query";
+import { parsePreset } from "@/lib/market-link";
 import { CHIP_LABEL } from "@/lib/search-parse";
 import { windowLabel } from "@/lib/inc-window";
 
@@ -81,6 +82,24 @@ function filtersFor(query: string) {
   };
 }
 
+/** The filters in the address: typed words (?q=), or a list opened from an email
+ *  or another page (?sector=&region=&inc=), which words can't always express. */
+function filtersFromUrl(params: URLSearchParams) {
+  const words = params.get("q") ?? "";
+  const f = filtersFor(words);
+  if (words) return f;
+  const preset = parsePreset(Object.fromEntries(params));
+  const inc = params.get("inc");
+  return {
+    ...f,
+    place: preset?.place ?? "",
+    sector: preset?.sector ?? "",
+    sic: preset?.sic?.split(",").join(", ") ?? "",
+    regions: (preset?.region ? { [preset.region]: true } : {}) as Record<string, boolean>,
+    incWindow: INC_WINDOWS.find((w) => w.value === inc)?.value ?? "any",
+  };
+}
+
 function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="filter-group">
@@ -97,7 +116,7 @@ export function SearchScreen() {
 
   // The words in the URL (?q=, from either search box) set the filters; from
   // there each filter can be changed by hand.
-  const [initial] = useState(() => filtersFor(query));
+  const [initial] = useState(() => filtersFromUrl(params));
   const [name, setName] = useState(initial.name);
   const [place, setPlace] = useState(initial.place);
   const [status, setStatus] = useState(initial.status);
@@ -144,9 +163,8 @@ export function SearchScreen() {
   const [nl, setNl] = useState(query);
   const readAs = useMemo(() => filtersFor(query).chips, [query]);
 
-  function applyWords(words: string) {
-    const f = filtersFor(words);
-    setNl(words);
+  function applyFilters(f: ReturnType<typeof filtersFor>) {
+    setNl(query);
     setName(f.name);
     setPlace(f.place);
     setSector(f.sector);
@@ -159,15 +177,16 @@ export function SearchScreen() {
   }
   // Applied while rendering, not in an effect, so a new query never first runs
   // with the previous query's filters.
-  const [applied, setApplied] = useState(query);
-  if (applied !== query) {
-    setApplied(query);
-    applyWords(query);
+  const address = params.toString();
+  const [applied, setApplied] = useState(address);
+  if (applied !== address) {
+    setApplied(address);
+    applyFilters(filtersFromUrl(params));
   }
 
   function runNL(phrase: string) {
     const p = phrase.trim();
-    if (p === query) applyWords(p); // same words again: put their filters back
+    if (p && p === query) applyFilters(filtersFor(p)); // same words again: put their filters back
     else router.push(p ? `/app/companies?q=${encodeURIComponent(p)}` : "/app/companies");
   }
 

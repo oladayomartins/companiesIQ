@@ -91,6 +91,9 @@ export function marketSearchHref(p: MarketPreset): string {
   return `/search?${sp.toString()}`;
 }
 
+/** The same list inside the signed-in workspace, where it can be saved and exported. */
+export const appHref = (searchHref: string) => searchHref.replace(/^\/search(?=\?|$)/, "/app/companies");
+
 /** /api/search params for a preset — active companies only, as a prospect list should be. */
 export function presetApiParams(p: MarketPreset): URLSearchParams {
   const sp = new URLSearchParams();
