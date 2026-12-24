@@ -61,13 +61,15 @@ export async function loadAccounts(admin: Admin, now = Date.now()): Promise<Load
     signup_landing?: string | null;
     signup_referrer?: string | null;
     signup_utm?: Record<string, unknown> | null;
+    email_choice_at?: string | null;
   };
   const BASE = "id,email,full_name,created_at,marketing_opt_out,growth_token";
   let profiles: Profile[];
   try {
-    profiles = await all<Profile>((a, b) => admin.from("profiles").select(`${BASE},signup_landing,signup_referrer,signup_utm`).order("created_at").range(a, b));
+    profiles = await all<Profile>((a, b) => admin.from("profiles").select(`${BASE},signup_landing,signup_referrer,signup_utm,email_choice_at`).order("created_at").range(a, b));
   } catch {
-    // Before supabase/growth-attribution.sql runs, the columns don't exist.
+    // Before growth-attribution.sql and email-choice.sql run, the columns don't
+    // exist. Without the second, nobody counts as offered the choice.
     profiles = await all<Profile>((a, b) => admin.from("profiles").select(BASE).order("created_at").range(a, b));
   }
   const subs = await all<{ user_id: string; plan: string; status: string; seats: number }>((a, b) =>
@@ -123,6 +125,7 @@ export async function loadAccounts(admin: Admin, now = Date.now()): Promise<Load
       paid: !!sub && sub.plan !== "free" && PAID.has(sub.status),
       comped: isAdminEmail(email) || isPartnerEmail(email) || covered.has(p.id),
       optOut: !!p.marketing_opt_out,
+      offeredChoice: !!p.email_choice_at,
       events: (evBy.get(p.id) ?? []).map((e) => ({ event: e.event, plan: e.plan, billing: e.billing, ref: e.ref, meta: e.meta, at: Date.parse(e.created_at) })),
       attribution: {
         landing: p.signup_landing ?? null,
@@ -205,7 +208,7 @@ export async function runAutopilot(opts: { trigger: string; now?: number } = { t
         score: x.score,
         stage: x.stage,
         signals: x.signals,
-        action: x.next ? `${mode === "live" ? "Emailed" : "Would email"}: ${TEMPLATE_LABELS[x.next.template]}` : "No automated email — reach out personally",
+        action: x.next ? `${mode === "live" ? "Emailed" : "Would email"}: ${TEMPLATE_LABELS[x.next.template]}` : a.optOut ? "Refused offers: don't email them one" : !a.offeredChoice ? "Joined before we asked about offers: check the rules before emailing one" : "No automated email — reach out personally",
       }));
       const summary = `${mode === "live" ? "Live" : "Dry run"} · ${result.accounts} accounts checked · ${result.sent} sent · ${result.dryRun} would send`;
       const { subject, html } = renderDigest(leads, summary);

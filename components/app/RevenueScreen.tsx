@@ -19,7 +19,7 @@ const when = (iso: string | null) =>
 const MODES: { id: AutopilotMode; label: string; hint: string }[] = [
   { id: "off", label: "Off", hint: "Nothing runs." },
   { id: "dry_run", label: "Dry run", hint: "Logs what it would send — no customer emails. You still get the hot-lead digest." },
-  { id: "live", label: "Live", hint: "Sends lifecycle emails via Resend, one per account at most every 48h." },
+  { id: "live", label: "Live", hint: "Sends lifecycle emails via Resend, one per account at most every 48h. Only to people who signed up after the email choice was added and didn't refuse." },
 ];
 
 const TIER_TONE: Record<string, BadgeTone> = { hot: "neg", warm: "warn", cold: "neutral" };
