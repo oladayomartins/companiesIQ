@@ -25,6 +25,7 @@
     "test:dashboard": "node --test scripts/test-dashboard.mjs scripts/test-register-snapshot.mjs",
     "test:sitemap": "node --test scripts/test-company-sitemap.mjs scripts/test-search-intent.mjs scripts/test-unread-figures.mjs",
     "test:onboarding": "node --test scripts/test-onboarding.mjs",
+    "test:contracts": "node --test scripts/test-contracts.mjs",
     "test:contacts": "node --test scripts/test-contacts.mjs",
     "test:financials": "node --test scripts/test-financials.mjs scripts/test-backfill-financials.mjs"
   },

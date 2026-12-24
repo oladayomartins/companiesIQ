@@ -48,6 +48,7 @@ const ROUTES = process.env.ROUTES?.split(",").map((r) => r.trim()).filter(Boolea
   "/app",
   "/app/upgrade",
   "/app/watchlists",
+  "/app/contracts",
   "/not-a-real-page",
 ];
 

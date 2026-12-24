@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
   { id: "industries", label: "Industries", icon: "building", href: "/app/industries" },
   { id: "territory", label: "Territory", icon: "pin", href: "/app/territory" },
   { id: "lookalikes", label: "Similar to clients", icon: "users", href: "/app/lookalikes" },
+  { id: "contracts", label: "Contract wins", icon: "briefcase", href: "/app/contracts" },
   { id: "prospects", label: "Prospects", icon: "bookmark", href: "/app/prospects" },
   { id: "enrich", label: "Enrich a list", icon: "file", href: "/app/enrich" },
   { id: "alerts", label: "Alerts", icon: "bell", href: "/app/alerts" },

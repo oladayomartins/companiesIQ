@@ -23,7 +23,7 @@ export default function SourcesPage() {
         <p className="pricing-hero__sub">
           Nothing here asks for your trust. Every figure is computed from public records, and this page shows the
           working — the source, whether it&apos;s pulled live, and how it&apos;s calculated. If a number can&apos;t be
-          traced to a Companies House filing, an ONS release, or a computation described below, we don&apos;t publish it.
+          traced to a Companies House filing, an ONS release, an official contract notice, or a computation described below, we don&apos;t publish it.
         </p>
         <div className="hero-facts">
           <Badge tone="pos" dot>

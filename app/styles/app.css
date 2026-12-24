@@ -743,3 +743,23 @@
   .data-table--still th, .data-table--still td { padding: 10px 8px; }
   .data-table--still th { letter-spacing: 0; white-space: normal; }
 }
+
+/* ---------- Contract wins ---------- */
+.contract-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; margin-bottom: 18px; }
+.contract-filters label { display: flex; flex-direction: column; gap: 6px; font-family: var(--font-sans); font-size: var(--text-sm); color: var(--text-muted); min-width: 0; max-width: 100%; }
+.contract-filters .contract-filters__check { flex-direction: row; align-items: center; gap: 8px; min-height: 40px; color: var(--text-body); }
+.contract-count { font-family: var(--font-sans); font-size: var(--text-sm); color: var(--text-muted); margin: 0 0 10px; }
+.contract-table { table-layout: fixed; }
+.table-scroll .contract-table { min-width: 900px; }
+.contract-table th:nth-child(1) { width: 27%; }
+.contract-table th:nth-child(3) { width: 13%; }
+.contract-table th:nth-child(4) { width: 15%; }
+.contract-table th:nth-child(5) { width: 14%; }
+.contract-table td { vertical-align: top; overflow-wrap: anywhere; }
+.contract-table tbody tr { cursor: default; }
+.contract-table a { color: var(--accent); }
+.contract-table a.cell-co__name { color: var(--text-strong); }
+.contract-sub { font-family: var(--font-sans); font-size: var(--text-sm); color: var(--text-muted); margin-top: 3px; }
+.contract-pages { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-family: var(--font-sans); font-size: var(--text-sm); color: var(--text-muted); }
+.contract-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.contract-list a { font-family: var(--font-sans); font-weight: 600; font-size: var(--text-ui); color: var(--accent); overflow-wrap: anywhere; }

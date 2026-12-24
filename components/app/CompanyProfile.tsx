@@ -34,6 +34,8 @@ import type { IntelligenceReport as Report, SimilarCompany } from "@/lib/analyti
 import type { CompanyEnrichment } from "@/lib/enrichment/types";
 import type { CompanyFinancials } from "@/lib/enrichment/financials-types";
 import { FinancialsCard } from "@/components/app/FinancialsCard";
+import { ContractWinsCard } from "@/components/app/ContractWinsCard";
+import type { ContractWin } from "@/lib/contracts/types";
 import { buildOpportunity } from "@/lib/opportunity";
 import { WatchButton } from "@/components/app/WatchButton";
 import type { DirectorNetwork } from "@/lib/network";
@@ -136,6 +138,7 @@ export function CompanyProfile({
   metered = false,
   meterLeft = 0,
   financials = null,
+  contractWins = [],
   contactEntitled = false,
   contactRemaining = null,
   contactCounted = false,
@@ -167,6 +170,8 @@ export function CompanyProfile({
   /** Figures from the latest filed accounts. Rendered inside the Intelligence
    *  tab rather than beneath the whole page — see the note at the call site. */
   financials?: CompanyFinancials | null;
+  /** Latest public contract wins; the card is omitted when there are none. */
+  contractWins?: ContractWin[];
   /** Does this reader's plan include verified contact discovery? */
   contactEntitled?: boolean;
   /** Contact lookups left this month; -1 = unlimited, null = not applicable. */
@@ -743,6 +748,12 @@ export function CompanyProfile({
           {financials ? (
             <div className="intel__solo">
               <FinancialsCard financials={financials} company={c.name} filings={filings} />
+            </div>
+          ) : null}
+
+          {contractWins.length ? (
+            <div className="intel__solo">
+              <ContractWinsCard wins={contractWins} />
             </div>
           ) : null}
 
